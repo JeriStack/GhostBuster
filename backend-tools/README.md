@@ -27,7 +27,7 @@ external ffmpeg (optional, see "Convert WAV to MP3").
 - Windows PowerShell 5.1 (`powershell.exe`, ships with Windows).
 - **No third-party Python packages** (`requirements.txt` documents this; heavy ML libraries are deferred and commented out).
 - No GPU, no model download, no network, no credentials. Disk use is negligible (a 3 s clip is ~135 KB).
-- `.env.example` is **not consumed by any script** today; you do not need a `.env`.
+- No `.env` file is required; all options are passed via CLI flags.
 
 ## Setup (PowerShell, from the repository root)
 
@@ -132,11 +132,11 @@ sample file, and the output location. The flag is a self-declaration, not proof 
 1. Generate into `output_assets/` (dry-run first).
 2. Run `audio_validation.py`; fix errors, review warnings.
 3. **A human listens** and confirms intelligibility (the tools cannot do this).
-4. Confirm license/consent (below) and record it in `docs/phase-8-voice-asset-tools.md`.
-5. Run `stage_asset.py` with the exact filename the app expects (currently
-   `assets/audio/peer_mom.mp3`, `peer_landlord.mp3`, `ringtone_ios.mp3`; see
-   `frontend-client/lib/models/call_state.dart`, `lib/services/api_client.dart`,
-   `lib/services/audio_service.dart`). The app expects **`.mp3`** names: convert with ffmpeg
+4. Confirm license/consent (below) and record it in `frontend-client/assets/audio/README.md`.
+5. Run `stage_asset.py` with the exact filename the app expects (e.g.
+   `peer_mom.mp3` or `peer_landlord.mp3`; see
+   `frontend-client/lib/models/call_state.dart` and
+   `frontend-client/assets/audio/README.md`). The app expects **`.mp3`** names: convert with ffmpeg
    (above), supply an MP3 from an authorized source, or change the Flutter mapping deliberately
    (a separate, reviewed change).
 6. `assets/audio/` is already registered in `pubspec.yaml` (directory entry), so no

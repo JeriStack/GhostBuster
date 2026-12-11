@@ -143,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
     Path(args.assets_dir).mkdir(parents=True, exist_ok=True)
     shutil.copyfile(args.source, destination)
     print(f"[SUCCESS] Staged {destination.name}.")
-    print("[NEXT] 1) Record this approval in docs/phase-8-voice-asset-tools.md.")
+    print("[NEXT] 1) Record this approval in frontend-client/assets/audio/README.md.")
     print("       2) assets/audio/ is already registered in pubspec.yaml (directory entry).")
     print("       3) .gitignore ignores assets/audio/*.mp3|wav by default: add an explicit")
     print(f"          '!frontend-client/assets/audio/{destination.name}' rule only if approved to commit.")

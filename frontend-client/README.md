@@ -1,102 +1,89 @@
 # GhostBuster - Frontend Client (Flutter)
 
-The frontend client for **GhostBuster** is an offline-first, mobile-responsive Flutter application designed to simulate hyper-realistic phone calls for tactical social escapes.
+The frontend client for **GhostBuster** is an offline-first Flutter application that simulates incoming and active phone calls for tactical social escapes.
 
 ---
 
 ## Architecture Overview
 
-The frontend follows a clean, modular, provider-driven architecture separating UI screens, shared widgets, state providers, localization, and audio services:
-
 ```text
 lib/
-├── main.dart                 # Application entry point, theme & provider injection
-├── l10n/                     # Internationalization (i18n / l10n)
-│   ├── app_en.arb            # English translation resources
-│   ├── app_tl.arb            # Tagalog translation resources
-│   ├── app_ceb.arb           # Cebuano / Bisaya translation resources
-│   └── app_localizations.dart# Strongly-typed localization delegates
+├── main.dart                                   # Entry point, theme, localization & Provider root
+├── l10n/                                       # ARB translation sources (en, tl, ceb) & generated Dart
 ├── models/
-│   └── call_state.dart       # CallLifecycleState enum, persona profiles, session data
+│   ├── call_state.dart                         # CallLifecycleState, CallerPersona, RingtoneOption, CallSession
+│   ├── voice_scenario.dart                     # User-recorded voice scenario metadata model
+│   └── api_models.dart                         # Optional companion API DTOs
 ├── providers/
-│   └── call_provider.dart    # Centralized state provider (timers, lifecycle, audio triggers, locale)
+│   ├── call_provider.dart                      # Single-owner call state machine, timers, wake-lock & audio triggers
+│   └── voice_script_manager_controller.dart    # On-device recording, preview & CRUD controller
 ├── services/
-│   └── audio_service.dart    # Safe audio playback interface & fallback simulator
+│   ├── audio_service.dart                      # Ringtone, voice & preview players with race-safe sequencing
+│   ├── device_services.dart                    # Android FLAG_KEEP_SCREEN_ON channel & AssetProbe
+│   ├── voice_recorder.dart                     # Local AAC (.m4a) microphone recorder wrapper
+│   ├── voice_scenario_store.dart               # App-private audio file + SharedPreferences metadata store
+│   └── api_client.dart                         # Optional companion server client with offline fallback
 ├── screens/
-│   ├── stealth_trigger.dart  # Countdown config, persona selector, trigger controls
-│   ├── incoming_call_ui.dart # Simulated incoming call screen (slide to answer)
-│   └── active_call_ui.dart   # Simulated in-call screen with timer & dial pad
+│   ├── screen_preview_host.dart                # Lifecycle observer & state-driven screen router
+│   ├── stealth_trigger.dart                    # Setup screen (caller, delay, ringtone, voice scripts, language, theme)
+│   ├── countdown_screen.dart                   # Live foreground countdown & cancel controls
+│   ├── incoming_call_ui.dart                   # Simulated incoming call UI (slide or tap to answer)
+│   ├── active_call_ui.dart                     # Simulated active call UI, duration timer, script card & dial pad
+│   ├── call_ended_screen.dart                  # Summary screen & config-preserving return to setup
+│   └── voice_script_manager_screen.dart        # In-app voice recorder & saved scenario manager
+├── theme/
+│   └── app_theme.dart                          # Light & dark GhostPalette theme extensions + persistence
 └── widgets/
-    ├── slide_button.dart     # Reusable gesture-slider widget scaffold
-    └── dial_pad_button.dart  # Reusable circular phone dial pad button widget
+    ├── call_screen_components.dart             # Shared dark call-screen UI primitives
+    ├── dial_pad_button.dart                    # Circular dial-pad button widget
+    ├── ghost_logo.dart                         # Brand header logo widget
+    └── slide_button.dart                       # Accessible slide-to-answer control
 ```
 
----
-
-## State Management Architecture
-
-State is managed using the official **Provider** package (`CallProvider` extending `ChangeNotifier`).
-- **Encapsulated Business Logic**: Widgets do not manage raw timers. Countdown ticking, active call duration, audio events, and lifecycle state changes are handled entirely inside `CallProvider`.
-- **Safe Lifecycle & Cleanup**: Timers and audio streams are automatically canceled and cleaned up when calls end or when `dispose()` is invoked.
-- **Dynamic Localization**: `CallProvider` maintains the active `Locale` and notifies listeners when the user switches languages between English, Tagalog, and Cebuano.
+See [`../docs/architecture/overview.md`](../docs/architecture/overview.md) for the full state-machine contract, [`../docs/features/voice-script-manager.md`](../docs/features/voice-script-manager.md) for on-device recording details, and [`../docs/engineering/testing-ci-and-backlog.md`](../docs/engineering/testing-ci-and-backlog.md) for testing, CI, and the v2 backlog.
 
 ---
 
 ## Localization (English, Tagalog, Cebuano)
 
-The application supports three languages:
-1. **English (`en`)**: Default international language.
-2. **Tagalog (`tl`)**: Filipino national language.
-3. **Cebuano / Bisaya (`ceb`)**: Regional language spoken across Visayas and Mindanao.
+Supported locales:
+1. **English (`en`)** — default fallback
+2. **Tagalog (`tl`)**
+3. **Cebuano / Bisaya (`ceb`)**
+
+Translations are generated from `lib/l10n/app_<locale>.arb` via `flutter gen-l10n` (also run automatically on build via `generate: true` in `pubspec.yaml`).
 
 ### Adding a New Language
-1. Create a new ARB file in `lib/l10n/app_<locale>.arb` (e.g. `app_es.arb`).
-2. Copy all keys from `app_en.arb` and supply the translated values.
-3. Add the locale to `AppLocalizations.supportedLocales` in `lib/l10n/app_localizations.dart`.
-4. Register the new locale translation class in `_AppLocalizationsDelegate`.
+1. Create `lib/l10n/app_<locale>.arb` matching all keys in `lib/l10n/app_en.arb`.
+2. Run `flutter gen-l10n`.
+3. Verify parity and layout tests with `flutter test test/localization_and_assets_test.dart`.
 
 ---
 
-## Supported Platforms
+## Setup & Verification
 
-- **Android** (API 21+)
-- **iOS** (iOS 12+)
-- **Web** (Chrome, Safari, Firefox, Edge)
+From `frontend-client/`:
 
----
-
-## Setup & Running
-
-### 1. Install Dependencies
-From within the `frontend-client/` directory:
 ```bash
 flutter pub get
-```
-
-### 2. Run Code Analysis & Tests
-```bash
-# Analyze Dart code for syntax, style, and potential bugs
+flutter gen-l10n
+dart format --output=none --set-exit-if-changed lib test
 flutter analyze
-
-# Run automated widget and unit tests
 flutter test
+flutter build apk --debug
 ```
 
-### 3. Launch Development Server / App
-```bash
-# Run on Chrome (Web)
-flutter run -d chrome
+Run locally:
 
-# Run on connected mobile device or emulator
-flutter run
+```bash
+flutter run            # Connected Android device or emulator
+flutter run -d chrome  # Web preview
 ```
 
 ---
 
 ## Assets & Safe Fallback
 
-Optional audio and font assets are configured under:
-- `assets/audio/` (e.g. `ringtone_ios.mp3`, `peer_mom.mp3`)
-- `assets/fonts/` (e.g. `SF-Pro-Display.ttf`)
-
-Both folders contain documentation and are registered in `pubspec.yaml`. The app incorporates safe fallback logic in `AudioService` and default system typography, ensuring missing optional media files will never crash or prevent building the application.
+- **Ringtones (`assets/audio/`)**: Five licensed Pixabay MP3 ringtones are bundled out of the box (`telephone`, `ringing`, `classic`, `modern1`, `modern2`). See [`assets/audio/README.md`](assets/audio/README.md).
+- **Voice Audio**: Users can record custom voices directly inside the app via **Voice scripts**, or stage optional bundled persona tracks (`peer_mom.mp3`, `peer_landlord.mp3`). Missing tracks degrade gracefully without crashing.
+- **Fonts (`assets/fonts/`)**: System typography fallback is used by default. See [`assets/fonts/README.md`](assets/fonts/README.md).
