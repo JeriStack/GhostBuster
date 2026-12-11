@@ -15,7 +15,7 @@ real call. The repository has three modules:
 | `backend-tools/` | Local Python developer CLI for preparing and validating audio. Not a server. |
 | `backend-server/` | Optional FastAPI + SQLite companion service. The app runs fully without it. |
 
-See [`README.md`](README.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for details.
+See [`README.md`](README.md) and the [`docs/`](docs/README.md) hub for details.
 
 ## Development setup
 
@@ -88,8 +88,9 @@ Update relevant documentation in the same change set:
 | Change | Documentation to update |
 | :--- | :--- |
 | Project features, setup, or layout | [`README.md`](README.md), [`frontend-client/README.md`](frontend-client/README.md) |
-| State transitions, audio, lifecycle, or CI | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
-| In-app voice recording or local scenarios | [`docs/VOICE_SCRIPT_MANAGER.md`](docs/VOICE_SCRIPT_MANAGER.md) |
+| State transitions, audio, or lifecycle | [`docs/architecture/overview.md`](docs/architecture/overview.md) |
+| In-app voice recording or local scenarios | [`docs/features/voice-script-manager.md`](docs/features/voice-script-manager.md) |
+| Tests, CI, limitations, or roadmap | [`docs/engineering/testing-ci-and-backlog.md`](docs/engineering/testing-ci-and-backlog.md) |
 | Bundled audio or font assets | [`frontend-client/assets/audio/README.md`](frontend-client/assets/audio/README.md), [`frontend-client/assets/fonts/README.md`](frontend-client/assets/fonts/README.md) |
 | Python voice-asset CLI | [`backend-tools/README.md`](backend-tools/README.md) |
 | Optional FastAPI companion service | [`backend-server/README.md`](backend-server/README.md) |

@@ -40,7 +40,7 @@ lib/
     └── slide_button.dart                       # Accessible slide-to-answer control
 ```
 
-See [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) for the full state-machine contract and [`../docs/VOICE_SCRIPT_MANAGER.md`](../docs/VOICE_SCRIPT_MANAGER.md) for on-device recording details.
+See [`../docs/architecture/overview.md`](../docs/architecture/overview.md) for the full state-machine contract, [`../docs/features/voice-script-manager.md`](../docs/features/voice-script-manager.md) for on-device recording details, and [`../docs/engineering/testing-ci-and-backlog.md`](../docs/engineering/testing-ci-and-backlog.md) for testing, CI, and the v2 backlog.
 
 ---
 

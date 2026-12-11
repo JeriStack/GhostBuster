@@ -4,7 +4,9 @@ In-app recording, previewing, saving, renaming, and deleting of user voice
 scripts for simulated calls. Recordings are stored on-device only (no cloud, no
 backend) and persist across app restarts.
 
-## User flow
+---
+
+## 1. User Flow
 
 1. On the setup screen, tap the **Voice scripts** row (below the ringtone row).
 2. Tap **Create Recording** (grants microphone permission on first use).
@@ -18,7 +20,9 @@ backend) and persist across app restarts.
 
 Recording is blocked while a simulated call is ringing or active.
 
-## Architecture
+---
+
+## 2. Architecture
 
 | Layer | File (`frontend-client/`) | Responsibility |
 | :--- | :--- | :--- |
@@ -30,37 +34,35 @@ Recording is blocked while a simulated call is ringing or active.
 | Call wiring | `lib/providers/call_provider.dart` | `selectRecordedVoice` / `clearRecordedVoice`; `answerCall` prefers the recorded file over the persona asset. |
 | UI | `lib/screens/voice_script_manager_screen.dart` | Full manager screen matching the GhostBuster setup theme. |
 
-## Playback sequence (unchanged contract)
+---
+
+## 3. Playback Sequence
 
 `countdown` -> `ringing` (ringtone loops) -> `answer` (ringtone stops) ->
 selected voice plays (recorded file **or** bundled persona asset) -> `hang up`
 -> cleanup.
 
-## Permissions
+---
 
-- Android: `RECORD_AUDIO` in `frontend-client/android/app/src/main/AndroidManifest.xml`.
-- Denied / permanently-denied states surface localized messages; permanently
+## 4. Permissions, Dependencies & Privacy
+
+- **Android permission:** `RECORD_AUDIO` in `frontend-client/android/app/src/main/AndroidManifest.xml`.
+  Denied and permanently-denied states surface localized messages; permanently
   denied directs the user to system settings.
+- **Dependencies:** `record`, `path_provider`, `shared_preferences`, `permission_handler`.
+- **Privacy:** Recordings never leave the device and are stored in app-private
+  storage (not the bundled asset directory, not a public/shared directory).
+  Deleting a scenario removes both metadata and the audio file. File paths are
+  never logged.
 
-## Dependencies
+---
 
-`record`, `path_provider`, `shared_preferences`, `permission_handler`.
+## 5. Localization & Tests
 
-## Privacy
-
-Recordings never leave the device and are stored in app-private storage (not the
-bundled asset directory, not a public/shared directory). Delete removes both the
-metadata and the audio file. File paths are not logged.
-
-## Localization
-
-`voice*` keys in `frontend-client/lib/l10n/app_en.arb`, `app_tl.arb`, and
-`app_ceb.arb`. Regenerate with `flutter gen-l10n` (or any `flutter` build, since
-`generate: true`).
-
-## Tests (`frontend-client/test/`)
-
-- `voice_scenario_store_test.dart` — serialization, persistence, CRUD, corruption tolerance.
-- `voice_script_manager_controller_test.dart` — permissions, record/stop/save, retake/cancel, preview, delete, missing/empty file, persistence.
-- `call_provider_recorded_voice_test.dart` — selecting a recording plays the file (not the asset), fallback, mid-call guards.
-- `voice_script_manager_widget_test.dart` — empty state, record->save rendering, delete-with-confirm.
+- **Localization:** `voice*` keys in `frontend-client/lib/l10n/app_en.arb`,
+  `app_tl.arb`, and `app_ceb.arb`. Regenerate with `flutter gen-l10n`.
+- **Tests (`frontend-client/test/`):**
+  - `voice_scenario_store_test.dart` — serialization, persistence, CRUD, corruption tolerance.
+  - `voice_script_manager_controller_test.dart` — permissions, record/stop/save, retake/cancel, preview, delete, missing/empty file, persistence.
+  - `call_provider_recorded_voice_test.dart` — selecting a recording plays the file (not the asset), fallback, mid-call guards.
+  - `voice_script_manager_widget_test.dart` — empty state, record->save rendering, delete-with-confirm.

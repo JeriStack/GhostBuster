@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Pinned to match the locally verified Flutter toolchain (see docs/ARCHITECTURE.md).
+  # Pinned to match the locally verified Flutter toolchain (see docs/engineering/testing-ci-and-backlog.md).
   FLUTTER_VERSION: 3.47.7
 
 jobs:

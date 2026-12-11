@@ -26,9 +26,14 @@ GhostBuster/
 ├── .github/
 │   └── workflows/
 │       └── flutter-ci.yml          # CI: Flutter format, analyze, test, Android debug APK & Python checks
-├── docs/
-│   ├── ARCHITECTURE.md             # State machine, audio pipeline, platform policies & backlog
-│   └── VOICE_SCRIPT_MANAGER.md     # On-device voice recording architecture & privacy spec
+├── docs/                           # Categorized documentation hub
+│   ├── README.md                   # Documentation index
+│   ├── architecture/
+│   │   └── overview.md             # System layout, state machine, audio & lifecycle policies
+│   ├── features/
+│   │   └── voice-script-manager.md # On-device voice recording architecture & privacy spec
+│   └── engineering/
+│       └── testing-ci-and-backlog.md # Automated tests, CI, platform limitations & v2 backlog
 ├── frontend-client/                # Primary Flutter application (Android, iOS, Web)
 │   ├── android/                    # Android project & keep-screen-on platform channel
 │   ├── ios/                        # iOS runner configuration
@@ -111,8 +116,10 @@ The Flutter app runs completely offline without `backend-server/`. If you want t
 
 ## 5. Documentation Hub
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — State machine contract, transition table, audio lifecycle, platform policies, CI, and open backlog.
-- [`docs/VOICE_SCRIPT_MANAGER.md`](docs/VOICE_SCRIPT_MANAGER.md) — On-device voice recording workflow, storage, permissions, and privacy guarantees.
+- [`docs/README.md`](docs/README.md) — Categorized documentation index.
+- [`docs/architecture/overview.md`](docs/architecture/overview.md) — System architecture, state machine contract, audio lifecycle, and platform policies.
+- [`docs/features/voice-script-manager.md`](docs/features/voice-script-manager.md) — On-device voice recording workflow, storage, permissions, and privacy guarantees.
+- [`docs/engineering/testing-ci-and-backlog.md`](docs/engineering/testing-ci-and-backlog.md) — Automated tests, CI pipeline, known limitations, and prioritized v2 backlog.
 - [`frontend-client/README.md`](frontend-client/README.md) — Flutter client structure, localization, and platform notes.
 - [`frontend-client/assets/audio/README.md`](frontend-client/assets/audio/README.md) — Bundled ringtone licenses and optional voice asset rules.
 - [`backend-tools/README.md`](backend-tools/README.md) — Local Python voice-asset CLI and consent guidelines.

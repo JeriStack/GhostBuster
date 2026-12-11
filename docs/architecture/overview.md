@@ -1,6 +1,6 @@
-# GhostBuster Architecture & Technical Reference
+# GhostBuster Architecture & State Machine
 
-This document captures the living architecture, state-machine contract, audio lifecycle, platform policies, CI checks, and known limitations for **GhostBuster**.
+This document describes the repository layout, layered Flutter client design, call state-machine contract, audio sequencing pipeline, and platform lifecycle policies.
 
 ---
 
@@ -8,14 +8,16 @@ This document captures the living architecture, state-machine contract, audio li
 
 ```text
 GhostBuster/
-├── .github/workflows/flutter-ci.yml   # CI: Flutter format, analyze, test, Android APK, Python tools
-├── docs/                              # Consolidated project documentation
-│   ├── ARCHITECTURE.md                # System architecture, state machine, audio & platform policies
-│   └── VOICE_SCRIPT_MANAGER.md        # On-device voice recording & local scenario storage
+├── .github/workflows/flutter-ci.yml   # CI: Flutter format, analyze, test, Android APK & Python checks
+├── docs/                              # Categorized documentation hub
+│   ├── README.md                      # Documentation index
+│   ├── architecture/                  # System architecture, state machine & lifecycle specs
+│   ├── features/                      # Feature-specific designs & privacy specs
+│   └── engineering/                   # Testing, CI, platform limitations & v2 backlog
 ├── frontend-client/                   # Primary Flutter client (Android, iOS, Web)
-├── backend-tools/                     # Local Python dev CLI for offline TTS, validation & asset staging
+├── backend-tools/                     # Local Python dev CLI for offline TTS, validation & staging
 ├── backend-server/                    # Optional FastAPI + SQLite companion service (not required offline)
-├── CONTRIBUTING.md                    # Branching, commit, PR & documentation workflow
+├── CONTRIBUTING.md                    # Branching, commit & PR workflow
 ├── LICENSE                            # MIT License
 └── README.md                          # Project overview & quickstart
 ```
@@ -30,7 +32,7 @@ GhostBuster/
 | **Models** | `models/call_state.dart`, `models/voice_scenario.dart`, `models/api_models.dart` | `CallLifecycleState` (`CallState`), `CallerPersona`, `RingtoneOption`, `CallSession`, `VoiceScenario`. |
 | **State Controllers** | `providers/call_provider.dart`, `providers/voice_script_manager_controller.dart` | Single-owner call state machine, countdown/active timers, wake-lock toggle, recording/preview controller. |
 | **Services** | `services/audio_service.dart`, `services/device_services.dart`, `services/voice_recorder.dart`, `services/voice_scenario_store.dart`, `services/api_client.dart` | Dual-player audio sequencing, Android keep-screen-on channel, asset probe, AAC recording, local storage, optional API fallback client. |
-| **Screens** | `screens/screen_preview_host.dart`, `screens/stealth_trigger.dart`, `screens/countdown_screen.dart`, `screens/incoming_call_ui.dart`, `screens/active_call_ui.dart`, `screens/call_ended_screen.dart`, `screens/voice_script_manager_screen.dart` | Presentation & user intent forwarding (no independent call timers in screens). |
+| **Screens** | `screens/screen_preview_host.dart`, `screens/stealth_trigger.dart`, `screens/countdown_screen.dart`, `screens/incoming_call_ui.dart`, `screens/active_call_ui.dart`, `screens/call_ended_screen.dart`, `screens/voice_script_manager_screen.dart` | Presentation and user intent forwarding (no independent call timers in screens). |
 | **Widgets** | `widgets/slide_button.dart`, `widgets/dial_pad_button.dart`, `widgets/call_screen_components.dart`, `widgets/ghost_logo.dart` | Reusable call UI primitives, accessible slide-to-answer control, brand logo. |
 | **Localization** | `l10n/app_{en,tl,ceb}.arb` + generated `app_localizations*.dart` | English (`en`), Tagalog (`tl`), and Cebuano/Bisaya (`ceb`) resources via `flutter gen-l10n`. |
 
@@ -78,36 +80,16 @@ configuration ──[startCountdown]──▶ countdown ──[timer reaches 0]�
 
 `AudioService` maintains isolated players for looping ringtones, call voice playback, and voice-manager previews:
 
-1. **Ringtones (5 bundled, Pixabay license):** `telephone` (default), `ringing`, `classic`, `modern1`, `modern2` under `frontend-client/assets/audio/`. See [`frontend-client/assets/audio/README.md`](../frontend-client/assets/audio/README.md) for license details.
+1. **Ringtones (5 bundled, Pixabay license):** `telephone` (default), `ringing`, `classic`, `modern1`, `modern2` under `frontend-client/assets/audio/`. See [`frontend-client/assets/audio/README.md`](../../frontend-client/assets/audio/README.md) for licensing details.
 2. **Voice Audio Precedence on Answer:**
-   - First: user-selected on-device recording from the [Voice Script Manager](VOICE_SCRIPT_MANAGER.md) (`DeviceFileSource`).
+   - First: user-selected on-device recording from the [Voice Script Manager](../features/voice-script-manager.md) (`DeviceFileSource`).
    - Fallback: bundled persona asset (`CallerPersona.audioTrackAsset`), if staged.
    - Missing assets never crash the app; `AudioService` logs and degrades safely, and `AssetProbe` surfaces a non-blocking audio readiness warning on setup.
 
 ---
 
-## 5. Lifecycle, Keep-Screen-On & Platform Policies
+## 5. Lifecycle & Keep-Screen-On Policy
 
 - **Foreground-only countdown:** Dart `Timer.periodic` runs while the app is foregrounded. Leaving the app (`paused`, `hidden`, `detached`) cancels active timers and audio cleanly. Brief `inactive` overlays (e.g., pulling down the notification shade) do not cancel the countdown.
 - **Android Keep-Screen-On:** `CallProvider` toggles `FLAG_KEEP_SCREEN_ON` over the `ghostbuster/screen` platform channel (`MainActivity.kt`) during `countdown`, `ringing`, and `active`, and clears it on return/cancel/dispose.
 - **Honest simulation:** GhostBuster never places cellular calls, never spoofs carrier telephony, and does not guarantee background/locked-device timer execution.
-
----
-
-## 6. Verification & CI
-
-CI is defined in [`.github/workflows/flutter-ci.yml`](../.github/workflows/flutter-ci.yml) (pinned to Flutter `3.47.7` and Python `3.11`) and runs three jobs:
-
-1. **`flutter-verify`** (`frontend-client/`): `flutter pub get`, `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze`, `flutter test`.
-2. **`android-build`** (`frontend-client/`): `flutter build apk --debug` (gated on `flutter-verify`).
-3. **`python-verify`** (`backend-tools/`): `python -m compileall scripts tests`, `python -m unittest discover -s tests -v`.
-
----
-
-## 7. Known Limitations & Open Backlog
-
-- **Default persona voice tracks:** `peer_mom.mp3` and `peer_landlord.mp3` are not bundled by default; users either record voices in-app via the Voice Script Manager or stage licensed tracks via `backend-tools/scripts/stage_asset.py`.
-- **Physical-device & platform matrix:** Core flows were verified on an Android emulator; physical Android audio routing (earpiece vs. speaker, real-call interruption), iOS (`isIdleTimerDisabled`, Xcode build), and Web recording compatibility remain to be verified on target hardware.
-- **Accessibility & typography:** Layouts fit `320×568` up to `1.5×` text scale in `en`/`tl`/`ceb`; `≥1.75×` text scales can overflow on some screens, and some `Semantics` labels still need Tagalog/Cebuano localization.
-- **Preferences persistence:** Theme mode and voice recordings persist across restarts via `shared_preferences`, while setup fields (caller, ringtone, delay, language) currently persist across calls within a session only.
-- **Optional backend client:** `GhostBusterApiClient` attempts local HTTP calls (`generateScript`, `recordSession`) that fall back offline silently when `backend-server/` is not running. Deciding whether to keep it opt-in or decouple it completely is tracked for v2.
