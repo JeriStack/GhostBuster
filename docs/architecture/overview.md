@@ -11,12 +11,13 @@ GhostBuster/
 ├── .github/workflows/flutter-ci.yml   # CI: Flutter format, analyze, test, Android APK & Python checks
 ├── docs/                              # Categorized documentation hub
 │   ├── README.md                      # Documentation index
+│   ├── assets/                        # Official mascot & documentation artwork
 │   ├── architecture/                  # System architecture, state machine & lifecycle specs
 │   ├── features/                      # Feature-specific designs & privacy specs
 │   └── engineering/                   # Testing, CI, platform limitations & v2 backlog
 ├── frontend-client/                   # Primary Flutter client (Android, iOS, Web)
 ├── backend-tools/                     # Local Python dev CLI for offline TTS, validation & staging
-├── backend-server/                    # Optional FastAPI + SQLite companion service (not required offline)
+├── backend-server/                    # Optional FastAPI + SQLite companion service (unused by default offline app)
 ├── CONTRIBUTING.md                    # Branching, commit & PR workflow
 ├── LICENSE                            # MIT License
 └── README.md                          # Project overview & quickstart
@@ -28,11 +29,11 @@ GhostBuster/
 
 | Layer | Directory / Files | Responsibility |
 | :--- | :--- | :--- |
-| **Entry & Theme** | `main.dart`, `theme/app_theme.dart` | App bootstrap, `GhostPalette` light/dark theme extension, locale delegates. |
+| **Entry & Theme** | `main.dart`, `theme/app_theme.dart` | App bootstrap, startup setup preference hydration, `GhostPalette` light/dark theme extension, locale delegates. |
 | **Models** | `models/call_state.dart`, `models/voice_scenario.dart`, `models/api_models.dart` | `CallLifecycleState` (`CallState`), `CallerPersona`, `RingtoneOption`, `CallSession`, `VoiceScenario`. |
-| **State Controllers** | `providers/call_provider.dart`, `providers/voice_script_manager_controller.dart` | Single-owner call state machine, countdown/active timers, wake-lock toggle, recording/preview controller. |
-| **Services** | `services/audio_service.dart`, `services/device_services.dart`, `services/voice_recorder.dart`, `services/voice_scenario_store.dart`, `services/api_client.dart` | Dual-player audio sequencing, Android keep-screen-on channel, asset probe, AAC recording, local storage, optional API fallback client. |
-| **Screens** | `screens/screen_preview_host.dart`, `screens/stealth_trigger.dart`, `screens/countdown_screen.dart`, `screens/incoming_call_ui.dart`, `screens/active_call_ui.dart`, `screens/call_ended_screen.dart`, `screens/voice_script_manager_screen.dart` | Presentation and user intent forwarding (no independent call timers in screens). |
+| **State Controllers** | `providers/call_provider.dart`, `providers/voice_script_manager_controller.dart` | Single-owner call state machine, persisted setup state, countdown/active timers, wake-lock toggle, recording/preview controller. |
+| **Services** | `services/audio_service.dart`, `services/setup_preferences_store.dart`, `services/device_services.dart`, `services/voice_recorder.dart`, `services/voice_scenario_store.dart`, `services/api_client.dart` | Isolated ringtone/voice/preview audio sequencing (`playPreviewFile` & `playPreviewAsset`), validated `shared_preferences` setup persistence, Android keep-screen-on channel, asset probe, AAC recording, local voice store, and optional companion API client (unused by default). |
+| **Screens** | `screens/screen_preview_host.dart`, `screens/stealth_trigger.dart`, `screens/countdown_screen.dart`, `screens/incoming_call_ui.dart`, `screens/active_call_ui.dart`, `screens/call_ended_screen.dart`, `screens/voice_script_manager_screen.dart` | Presentation and user intent forwarding (no independent call timers and zero background network calls in mobile screens). |
 | **Widgets** | `widgets/slide_button.dart`, `widgets/dial_pad_button.dart`, `widgets/call_screen_components.dart`, `widgets/ghost_logo.dart` | Reusable call UI primitives, accessible slide-to-answer control, brand logo. |
 | **Localization** | `l10n/app_{en,tl,ceb}.arb` + generated `app_localizations*.dart` | English (`en`), Tagalog (`tl`), and Cebuano/Bisaya (`ceb`) resources via `flutter gen-l10n`. |
 
@@ -78,17 +79,30 @@ configuration ──[startCountdown]──▶ countdown ──[timer reaches 0]�
 
 ## 4. Audio Pipeline & Assets
 
-`AudioService` maintains isolated players for looping ringtones, call voice playback, and voice-manager previews:
+`AudioService` maintains three isolated players—looping ringtone, call voice playback, and preview playback—so preview actions never interfere with active call sequencing:
 
 1. **Ringtones (5 bundled, Pixabay license):** `telephone` (default), `ringing`, `classic`, `modern1`, `modern2` under `frontend-client/assets/audio/`. See [`frontend-client/assets/audio/README.md`](../../frontend-client/assets/audio/README.md) for licensing details.
-2. **Voice Audio Precedence on Answer:**
+2. **Isolated Preview Playback (`playPreviewFile` & `playPreviewAsset`):**
+   - `playPreviewFile(String path)` previews saved local voice recordings inside the [Voice Script Manager](../features/voice-script-manager.md).
+   - `playPreviewAsset(String assetPath)` auditions bundled ringtones directly on the setup screen (`stealth_trigger.dart`). Both preview paths are generation-guarded against stale async callbacks, degrade safely if an asset/file is missing, and are blocked while a simulated call is `ringing` or `active`.
+   - Ringtone previews stop automatically when the user switches ringtones, navigates to the Voice Script Manager, arms the countdown, or leaves the setup screen.
+3. **Voice Audio Precedence on Answer:**
    - First: user-selected on-device recording from the [Voice Script Manager](../features/voice-script-manager.md) (`DeviceFileSource`).
    - Fallback: bundled persona asset (`CallerPersona.audioTrackAsset`), if staged.
-   - Missing assets never crash the app; `AudioService` logs and degrades safely, and `AssetProbe` surfaces a non-blocking audio readiness warning on setup.
+   - Missing assets never crash the app; `AudioService` logs and degrades safely, and `AssetProbe` surfaces a non-blocking, **actionable** audio readiness banner on setup with a direct button to open the Voice Script Manager and record a voice clip.
 
 ---
 
-## 5. Lifecycle & Keep-Screen-On Policy
+## 5. Setup Persistence & Zero-Telemetry Offline Policy
+
+- **`SetupPreferencesStore` (`frontend-client/lib/services/setup_preferences_store.dart`):** Persists user setup choices—caller `personaId`, `ringtoneId`, `delaySeconds` (`10..180`), `scriptLanguage`, and `localeOverride` (or device default when `null`)—using `shared_preferences` with an injectable storage backend for deterministic unit testing.
+  - Hydrated once at app startup (`main.dart` → `CallProvider.loadPreferences()`) and auto-persisted on setup updates (`setPersona`, `setRingtone`, `setDelaySeconds`, `setScriptLanguage`, `setLocale`, `useSystemLocale`).
+  - Loaded values are validated against allowed bounds and catalogs; missing, corrupt, or out-of-range entries safely fall back to defaults without throwing.
+- **Strictly Offline-First & Zero-Telemetry Mobile Flow:** The Flutter mobile call flow makes **zero** network requests at runtime. Setup escape scripts are generated from local offline trilingual templates (`en`/`tl`/`ceb`), and `CallEndedScreen` does not transmit session telemetry. `backend-server/` and `services/api_client.dart` remain in the repository strictly as an optional companion module unused by default.
+
+---
+
+## 6. Lifecycle & Keep-Screen-On Policy
 
 - **Foreground-only countdown:** Dart `Timer.periodic` runs while the app is foregrounded. Leaving the app (`paused`, `hidden`, `detached`) cancels active timers and audio cleanly. Brief `inactive` overlays (e.g., pulling down the notification shade) do not cancel the countdown.
 - **Android Keep-Screen-On:** `CallProvider` toggles `FLAG_KEEP_SCREEN_ON` over the `ghostbuster/screen` platform channel (`MainActivity.kt`) during `countdown`, `ringing`, and `active`, and clears it on return/cancel/dispose.

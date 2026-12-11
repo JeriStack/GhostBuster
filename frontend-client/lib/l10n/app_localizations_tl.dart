@@ -431,4 +431,13 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get themeDark => 'Madilim';
+
+  @override
+  String get setupPreviewRingtone => 'Pakinggan ang ringtone';
+
+  @override
+  String get setupStopRingtonePreview => 'Itigil ang preview ng ringtone';
+
+  @override
+  String get setupRecordVoiceCta => 'Mag-record ng voice script';
 }

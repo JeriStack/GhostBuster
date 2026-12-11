@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -6,7 +8,6 @@ import '../models/call_state.dart';
 import '../models/voice_scenario.dart';
 import '../providers/call_provider.dart';
 import '../providers/voice_script_manager_controller.dart';
-import '../services/api_client.dart';
 import '../services/audio_service.dart';
 import '../services/voice_recorder.dart';
 import '../services/voice_scenario_store.dart';
@@ -18,11 +19,137 @@ class StealthTriggerScreen extends StatefulWidget {
   const StealthTriggerScreen({
     super.key,
     this.onPreviewCountdown,
-    this.apiClient,
+    this.audioService,
+    this.voiceManagerControllerFactory,
   });
 
   final void Function(int delaySeconds, String script)? onPreviewCountdown;
-  final GhostBusterApiClient? apiClient;
+  final AudioServiceBase? audioService;
+  final VoiceScriptManagerController Function()? voiceManagerControllerFactory;
+
+  /// Pure local offline escape script generator supporting English (`en`),
+  /// Tagalog (`tl`), and Cebuano (`ceb`) with zero network requests.
+  static String generateOfflineScript({
+    required String languageCode,
+    String situation = '',
+    int variantIndex = 0,
+  }) {
+    final trimmed = situation.trim();
+    final lang = switch (languageCode) {
+      'tl' || 'ceb' => languageCode,
+      _ => 'en',
+    };
+    final category = _detectSituationCategory(trimmed);
+
+    if (trimmed.isNotEmpty && category == 'generic') {
+      final words = trimmed
+          .split(RegExp(r'\W+'))
+          .where((word) => word.length > 3)
+          .toList();
+      if (words.isNotEmpty && variantIndex % 2 == 0) {
+        return switch (lang) {
+          'tl' =>
+            'Uy, tungkol doon sa $trimmed... may biglang nangyari! Kailangan mong lumabas at tawagan ako agad.',
+          'ceb' =>
+            'Uy, bahin atong $trimmed... naay kalit nga nahitabo! Kinahanglan mogawas ka ug tawagan ko dayon.',
+          _ =>
+            'Hey, regarding $trimmed... something urgent just came up! Please step out and call me right away.',
+        };
+      }
+    }
+
+    final variants = _offlineScriptTemplates[lang]![category]!;
+    return variants[variantIndex % variants.length];
+  }
+
+  static String _detectSituationCategory(String situation) {
+    final text = situation.toLowerCase();
+    const partyWords = [
+      'party',
+      'drink',
+      'bar',
+      'club',
+      'inuman',
+      'barkada',
+      'tagay',
+      'gimik',
+    ];
+    if (partyWords.any(text.contains)) return 'party';
+
+    const meetingWords = [
+      'meeting',
+      'work',
+      'boss',
+      'office',
+      'client',
+      'trabaho',
+      'opisina',
+      'pulong',
+    ];
+    if (meetingWords.any(text.contains)) return 'meeting';
+
+    const dateWords = ['date', 'dinner', 'lunch', 'ka-date'];
+    if (dateWords.any(text.contains)) return 'date';
+
+    return 'generic';
+  }
+
+  static const _offlineScriptTemplates = <String, Map<String, List<String>>>{
+    'en': {
+      'party': [
+        'Hey! Are you still at that party? A pipe just burst at home and water is leaking everywhere. You need to come back right now!',
+        'Hey, sorry to interrupt your night, but something urgent came up at home. Can you head back right away?',
+      ],
+      'meeting': [
+        'Hi, calling from support. A critical alert just went off on the main server and we need you to step out and review it immediately.',
+        'Excuse me, dispatch just called about an urgent delivery at the gate that needs your signature right away.',
+      ],
+      'date': [
+        'Hey! Sorry to interrupt, our roommate locked themselves out in the rain without keys. Can you bring the spare keys home ASAP?',
+        'Hi! Mom just called and needs a ride right away. Please step outside and call her back as soon as you can.',
+      ],
+      'generic': [
+        'Hey, can you call me? I need a reason to step out.',
+        'Hey, sorry to interrupt — something urgent just came up. Can you step outside and call me back right away?',
+      ],
+    },
+    'tl': {
+      'party': [
+        'Uy! Nandoon ka pa ba sa party? Pumutok ang tubo sa bahay at bumabaha na rito! Kailangan mo nang umuwi agad!',
+        'Uy, pasensya na sa abala pero may biglang emergency sa bahay. Puwede ka bang umuwi na ngayon din?',
+      ],
+      'meeting': [
+        'Magandang araw po, tumatawag mula sa opisina. May emergency sa main server natin at kailangan po kayo agad.',
+        'Pasensya na sa istorbo, tumawag ang dispatch. May delivery na kailangan ng pirma ninyo agad bago umalis ang courier.',
+      ],
+      'date': [
+        'Uy! Nandiyan ka pa ba? Tumawag si Mama, kailangan niya ng sundo agad. Lumabas ka muna at tawagan mo siya!',
+        'Uy, naiwan ko ang susi sa loob ng bahay at umuulan dito sa labas! Puwede mo ba akong buksan saglit?',
+      ],
+      'generic': [
+        'Uy, puwede mo ba akong tawagan? Kailangan ko ng dahilan para makalabas.',
+        'Uy, lumabas ka muna saglit — may importanteng balita na kailangan kong sabihin sa iyo agad.',
+      ],
+    },
+    'ceb': {
+      'party': [
+        'Uy! Naa pa ka sa party? Nibuto ang tubo sa tubig sa balay ug nagbaha na diri! Kinahanglan mouli ka dayon karon!',
+        'Uy, pasensya sa distorbo pero naay kalit nga emergency sa balay. Makapauli ba ka karon dayon?',
+      ],
+      'meeting': [
+        'Maayong adlaw, nanawag ko gikan sa opisina. Naay dakong problema sa atong sistema ug kinahanglan ka namo dayon.',
+        'Pasensya sa samok, nanawag ang dispatch kay naay delivery nga kinahanglan og pirma nimo karon dayon.',
+      ],
+      'date': [
+        'Uy! Nanawag si Mama, kinahanglan siya og kuyog karon dayon. Gawas una ug tawagi siya inig kahigayon nimo!',
+        'Uy, nabilin akong yawe sa sulod unya nag-ulan diri sa gawas! Mahimo bang mouli ka kadiyot para maablihan?',
+      ],
+      'generic': [
+        'Uy, matawagan ko nimo? Kinahanglan kog rason para makagawas.',
+        'Uy, gawas sa una kadiyot — naay importanteng butang nga kinahanglan natong istoryahan dayon.',
+      ],
+    },
+  };
 
   @override
   State<StealthTriggerScreen> createState() => _StealthTriggerScreenState();
@@ -31,8 +158,6 @@ class StealthTriggerScreen extends StatefulWidget {
 class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
   GhostPalette get c => GhostPalette.of(context);
 
-  late final GhostBusterApiClient _apiClient =
-      widget.apiClient ?? GhostBusterApiClient();
   final _situationController = TextEditingController();
   final _scriptController = TextEditingController();
 
@@ -44,6 +169,10 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
   String _selectedMode = 'own';
   String _selectedRingtone = RingtoneOption.defaultId;
   bool _hasInitializedScript = false;
+  bool _isPreviewingRingtone = false;
+  int _previewSeq = 0;
+  int _offlineTemplateVariant = 0;
+  AudioServiceBase? _activePreviewAudio;
 
   /// The provider is optional so the screen still works in preview harnesses.
   CallProvider? _readProvider() {
@@ -74,9 +203,67 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
 
   @override
   void dispose() {
+    _stopRingtonePreview(updateState: false);
     _situationController.dispose();
     _scriptController.dispose();
     super.dispose();
+  }
+
+  void _toggleRingtonePreview() {
+    if (_readProvider()?.isCallAudioActive ?? false) {
+      _stopRingtonePreview();
+      return;
+    }
+    if (_isPreviewingRingtone) {
+      _stopRingtonePreview();
+      return;
+    }
+    final audio = widget.audioService ?? AudioService();
+    final seq = ++_previewSeq;
+    _activePreviewAudio = audio;
+    setState(() => _isPreviewingRingtone = true);
+    unawaited(
+      _playRingtonePreview(
+        audio,
+        RingtoneOption.assetFor(_selectedRingtone),
+        seq,
+      ),
+    );
+  }
+
+  Future<void> _playRingtonePreview(
+    AudioServiceBase audio,
+    String assetPath,
+    int seq,
+  ) async {
+    try {
+      await audio.playPreviewAsset(assetPath);
+    } catch (_) {
+      if (mounted && seq == _previewSeq) {
+        setState(() => _isPreviewingRingtone = false);
+      }
+      return;
+    }
+    if (!mounted || seq != _previewSeq) return;
+    if (!audio.isPreviewPlaying && _isPreviewingRingtone) {
+      setState(() => _isPreviewingRingtone = false);
+    }
+  }
+
+  void _stopRingtonePreview({bool updateState = true}) {
+    _previewSeq++;
+    final audio = _activePreviewAudio;
+    _activePreviewAudio = null;
+    if (_isPreviewingRingtone) {
+      if (updateState && mounted) {
+        setState(() => _isPreviewingRingtone = false);
+      } else {
+        _isPreviewingRingtone = false;
+      }
+    }
+    if (audio != null) {
+      unawaited(audio.stopPreview().catchError((Object _) {}));
+    }
   }
 
   @override
@@ -165,11 +352,13 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
   /// Opens the Voice Script Manager. A returned scenario is selected as the
   /// voice for the next call; recording is blocked while a call is active.
   Future<void> _openVoiceManager(CallProvider? provider) async {
-    final controller = VoiceScriptManagerController(
-      recorder: VoiceRecorder(),
-      store: VoiceScenarioStore(),
-      audio: AudioService(),
-    );
+    _stopRingtonePreview();
+    final controller = widget.voiceManagerControllerFactory?.call() ??
+        VoiceScriptManagerController(
+          recorder: VoiceRecorder(),
+          store: VoiceScenarioStore(),
+          audio: widget.audioService ?? AudioService(),
+        );
     final chosen = await Navigator.of(context).push<VoiceScenario>(
       MaterialPageRoute(
         builder: (_) => VoiceScriptManagerScreen(
@@ -302,6 +491,10 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
       themeController = null;
     }
     final persona = callProvider?.persona ?? CallerPersona.defaultPersona;
+    final isCallActive = callProvider?.isCallAudioActive ?? false;
+    if (isCallActive && _isPreviewingRingtone) {
+      _stopRingtonePreview(updateState: false);
+    }
 
     return Theme(
       data: Theme.of(context).copyWith(
@@ -560,7 +753,7 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
-                              vertical: 11,
+                              vertical: 6,
                             ),
                             decoration: BoxDecoration(
                               color: c.field,
@@ -574,7 +767,7 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                                   color: c.muted,
                                   size: 21,
                                 ),
-                                const SizedBox(width: 12),
+                                const SizedBox(width: 10),
                                 Expanded(
                                   flex: 3,
                                   child: Text(
@@ -586,12 +779,13 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 6),
                                 Expanded(
                                   flex: 4,
                                   child: PopupMenuButton<String>(
                                     initialValue: _selectedRingtone,
                                     onSelected: (value) {
+                                      _stopRingtonePreview();
                                       setState(() => _selectedRingtone = value);
                                       callProvider?.setRingtone(value);
                                     },
@@ -618,14 +812,43 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                                             ),
                                           ),
                                         ),
-                                        const SizedBox(width: 4),
+                                        const SizedBox(width: 2),
                                         Icon(
                                           Icons.chevron_right_rounded,
                                           color: c.muted,
-                                          size: 22,
+                                          size: 20,
                                         ),
                                       ],
                                     ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                IconButton(
+                                  key: const Key('ringtone_preview_button'),
+                                  tooltip: _isPreviewingRingtone
+                                      ? (l10n?.setupStopRingtonePreview ??
+                                          'Stop ringtone preview')
+                                      : (l10n?.setupPreviewRingtone ??
+                                          'Preview ringtone'),
+                                  onPressed: isCallActive
+                                      ? null
+                                      : _toggleRingtonePreview,
+                                  visualDensity: VisualDensity.compact,
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 36,
+                                    minHeight: 36,
+                                  ),
+                                  icon: Icon(
+                                    _isPreviewingRingtone
+                                        ? Icons.stop_circle_outlined
+                                        : Icons.play_circle_outline_rounded,
+                                    color: isCallActive
+                                        ? c.muted.withValues(alpha: 0.4)
+                                        : (_isPreviewingRingtone
+                                            ? c.accent
+                                            : c.muted),
+                                    size: 22,
                                   ),
                                 ),
                               ],
@@ -757,6 +980,13 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                             l10n?.setupAudioMissingVoice ??
                                 'No voice recording for this caller. Only the on-screen script will be shown.',
                         ],
+                        actionLabel: callProvider.voiceMissing
+                            ? (l10n?.setupRecordVoiceCta ??
+                                'Record a voice script')
+                            : null,
+                        onAction: callProvider.voiceMissing
+                            ? () => _openVoiceManager(callProvider)
+                            : null,
                       ),
                     ],
                     const SizedBox(height: 20),
@@ -797,6 +1027,7 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                                 );
                                 return;
                               }
+                              _stopRingtonePreview();
                               callProvider.setDelaySeconds(_selectedDelay);
                               callProvider
                                   .setSituationText(_situationController.text);
@@ -805,6 +1036,8 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                               callProvider.startCountdown(
                                 delaySeconds: _selectedDelay,
                               );
+                            } else {
+                              _stopRingtonePreview();
                             }
 
                             widget.onPreviewCountdown?.call(
@@ -859,7 +1092,10 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     return _SelectionChip(
       label: label,
       isSelected: isSelected,
-      onTap: () => setState(() => _selectedDelay = seconds),
+      onTap: () {
+        setState(() => _selectedDelay = seconds);
+        _readProvider()?.setDelaySeconds(seconds);
+      },
     );
   }
 
@@ -958,6 +1194,7 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
 
     if (chosen != null && mounted) {
       setState(() => _selectedDelay = chosen);
+      _readProvider()?.setDelaySeconds(chosen);
     }
   }
 
@@ -986,33 +1223,16 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     final isSelected = _selectedMode == mode;
     return InkWell(
       onTap: () {
-        setState(() => _selectedMode = mode);
-        if (mode != 'ai') return;
-
-        final sample = switch (_selectedLanguage) {
-          'tl' =>
-            'Uy, puwede mo ba akong tawagan? Kailangan ko ng dahilan para makalabas.',
-          'ceb' =>
-            'Uy, matawagan ko nimo? Kinahanglan kog rason para makagawas.',
-          _ => 'Hey, can you call me? I need a reason to step out.',
-        };
-        _scriptController.text = sample;
-
-        final situation = _situationController.text.trim();
-        if (situation.isNotEmpty) {
-          _apiClient
-              .generateScript(
-            situation: situation,
-            language: _selectedLanguage,
-          )
-              .then((aiScript) {
-            if (mounted && _selectedMode == 'ai' && aiScript.isNotEmpty) {
-              setState(() {
-                _scriptController.text = aiScript;
-              });
-            }
-          });
-        }
+        setState(() {
+          _selectedMode = mode;
+          if (mode == 'ai') {
+            _scriptController.text = StealthTriggerScreen.generateOfflineScript(
+              languageCode: _selectedLanguage,
+              situation: _situationController.text,
+              variantIndex: _offlineTemplateVariant++,
+            );
+          }
+        });
       },
       borderRadius: BorderRadius.circular(10),
       child: Container(
@@ -1205,9 +1425,15 @@ class _SectionCard extends StatelessWidget {
 
 /// Non-blocking notice shown when bundled call audio is missing.
 class _AudioWarning extends StatelessWidget {
-  const _AudioWarning({required this.messages});
+  const _AudioWarning({
+    required this.messages,
+    this.actionLabel,
+    this.onAction,
+  });
 
   final List<String> messages;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -1242,6 +1468,45 @@ class _AudioWarning extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (actionLabel != null && onAction != null) ...[
+                    const SizedBox(height: 8),
+                    TextButton(
+                      key: const Key('audio_warning_record_voice_cta'),
+                      onPressed: onAction,
+                      style: TextButton.styleFrom(
+                        foregroundColor: c.warning,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        backgroundColor: c.warning.withValues(alpha: 0.12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          side: BorderSide(
+                            color: c.warning.withValues(alpha: 0.4),
+                          ),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.mic_rounded, size: 16),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              actionLabel!,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

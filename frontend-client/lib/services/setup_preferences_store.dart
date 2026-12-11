@@ -1,0 +1,250 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/call_state.dart';
+
+/// Abstract key/value backend for setup preferences.
+///
+/// Injectable so unit tests can supply an in-memory map instead of real
+/// `shared_preferences` platform channels.
+abstract class SetupPreferencesBackend {
+  Future<String?> read(String key);
+  Future<void> write(String key, String value);
+}
+
+/// Default backend backed by `shared_preferences`.
+class SharedPreferencesSetupBackend implements SetupPreferencesBackend {
+  @override
+  Future<String?> read(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(key);
+  }
+
+  @override
+  Future<void> write(String key, String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(key, value);
+  }
+}
+
+/// Persisted snapshot of user setup choices from the configuration screen.
+///
+/// Covers caller persona, ringtone, countdown delay, simulated voice script
+/// language, and optional app locale override (`null` follows the device
+/// locale).
+@immutable
+class SetupPreferences {
+  static const String defaultPersonaId = 'riley_morgan';
+  static const String defaultRingtoneId = RingtoneOption.defaultId;
+  static const int defaultDelaySeconds = 10;
+  static const int minDelaySeconds = 10;
+  static const int maxDelaySeconds = 180;
+  static const String defaultScriptLanguage = 'en';
+  static const Set<String> supportedLanguageCodes = {'en', 'tl', 'ceb'};
+
+  final String personaId;
+  final String ringtoneId;
+  final int delaySeconds;
+  final String scriptLanguage;
+
+  /// App locale override (`'en'`, `'tl'`, `'ceb'`), or `null` for device
+  /// default.
+  final String? localeOverride;
+
+  const SetupPreferences({
+    this.personaId = defaultPersonaId,
+    this.ringtoneId = defaultRingtoneId,
+    this.delaySeconds = defaultDelaySeconds,
+    this.scriptLanguage = defaultScriptLanguage,
+    this.localeOverride,
+  });
+
+  static const SetupPreferences defaults = SetupPreferences();
+
+  /// Whether [id] matches one of [CallerPersona.defaultPersonas].
+  static bool isValidPersonaId(String? id) {
+    if (id == null) return false;
+    for (final persona in CallerPersona.defaultPersonas) {
+      if (persona.id == id) return true;
+    }
+    return false;
+  }
+
+  /// Resolves [id] to a known [CallerPersona], falling back to
+  /// [CallerPersona.defaultPersona].
+  static CallerPersona personaForId(String? id) {
+    if (id != null) {
+      for (final persona in CallerPersona.defaultPersonas) {
+        if (persona.id == id) return persona;
+      }
+    }
+    return CallerPersona.defaultPersona;
+  }
+
+  /// Whether [id] is a registered ringtone option.
+  static bool isValidRingtoneId(String? id) =>
+      id != null && RingtoneOption.assetPaths.containsKey(id);
+
+  /// Whether [seconds] falls within `[minDelaySeconds, maxDelaySeconds]`.
+  static bool isValidDelaySeconds(int? seconds) =>
+      seconds != null &&
+      seconds >= minDelaySeconds &&
+      seconds <= maxDelaySeconds;
+
+  /// Whether [code] is one of the supported language codes (`en`, `tl`, `ceb`).
+  static bool isValidLanguageCode(String? code) =>
+      code != null && supportedLanguageCodes.contains(code);
+
+  /// Returns a copy with all fields validated against allowed bounds.
+  SetupPreferences sanitized() => SetupPreferences(
+        personaId: isValidPersonaId(personaId) ? personaId : defaultPersonaId,
+        ringtoneId:
+            isValidRingtoneId(ringtoneId) ? ringtoneId : defaultRingtoneId,
+        delaySeconds: isValidDelaySeconds(delaySeconds)
+            ? delaySeconds
+            : defaultDelaySeconds,
+        scriptLanguage: isValidLanguageCode(scriptLanguage)
+            ? scriptLanguage
+            : defaultScriptLanguage,
+        localeOverride:
+            isValidLanguageCode(localeOverride) ? localeOverride : null,
+      );
+
+  SetupPreferences copyWith({
+    String? personaId,
+    String? ringtoneId,
+    int? delaySeconds,
+    String? scriptLanguage,
+    String? localeOverride,
+    bool clearLocaleOverride = false,
+  }) {
+    return SetupPreferences(
+      personaId: personaId ?? this.personaId,
+      ringtoneId: ringtoneId ?? this.ringtoneId,
+      delaySeconds: delaySeconds ?? this.delaySeconds,
+      scriptLanguage: scriptLanguage ?? this.scriptLanguage,
+      localeOverride:
+          clearLocaleOverride ? null : (localeOverride ?? this.localeOverride),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'persona_id': personaId,
+        'ringtone_id': ringtoneId,
+        'delay_seconds': delaySeconds,
+        'script_language': scriptLanguage,
+        'locale_override': localeOverride,
+      };
+
+  /// Parses [json], validating each field independently and falling back to
+  /// defaults for missing, wrong-type, or out-of-bounds values.
+  static SetupPreferences fromJson(Map<String, dynamic> json) {
+    final rawPersona = json['persona_id'];
+    final rawRingtone = json['ringtone_id'];
+    final rawDelay = json['delay_seconds'];
+    final rawScriptLanguage = json['script_language'];
+    final rawLocaleOverride = json['locale_override'];
+
+    return SetupPreferences(
+      personaId: rawPersona is String && isValidPersonaId(rawPersona)
+          ? rawPersona
+          : defaultPersonaId,
+      ringtoneId: rawRingtone is String && isValidRingtoneId(rawRingtone)
+          ? rawRingtone
+          : defaultRingtoneId,
+      delaySeconds: rawDelay is int && isValidDelaySeconds(rawDelay)
+          ? rawDelay
+          : defaultDelaySeconds,
+      scriptLanguage:
+          rawScriptLanguage is String && isValidLanguageCode(rawScriptLanguage)
+              ? rawScriptLanguage
+              : defaultScriptLanguage,
+      localeOverride:
+          rawLocaleOverride is String && isValidLanguageCode(rawLocaleOverride)
+              ? rawLocaleOverride
+              : null,
+    );
+  }
+
+  String encode() => jsonEncode(toJson());
+
+  /// Decodes a JSON string into validated [SetupPreferences].
+  ///
+  /// Any missing, blank, malformed, or non-object payload returns [defaults].
+  static SetupPreferences decode(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return defaults;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return defaults;
+      return fromJson(decoded);
+    } catch (_) {
+      return defaults;
+    }
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SetupPreferences &&
+          other.personaId == personaId &&
+          other.ringtoneId == ringtoneId &&
+          other.delaySeconds == delaySeconds &&
+          other.scriptLanguage == scriptLanguage &&
+          other.localeOverride == localeOverride;
+
+  @override
+  int get hashCode => Object.hash(
+        personaId,
+        ringtoneId,
+        delaySeconds,
+        scriptLanguage,
+        localeOverride,
+      );
+
+  @override
+  String toString() => 'SetupPreferences('
+      'personaId: $personaId, '
+      'ringtoneId: $ringtoneId, '
+      'delaySeconds: $delaySeconds, '
+      'scriptLanguage: $scriptLanguage, '
+      'localeOverride: $localeOverride)';
+}
+
+/// Persists setup configuration locally using [SetupPreferencesBackend].
+///
+/// Preferences are stored as a single JSON object under [storageKey]. All
+/// operations are defensive: corruption, invalid values, or storage errors
+/// degrade gracefully to [SetupPreferences.defaults] instead of throwing.
+class SetupPreferencesStore {
+  static const String storageKey = 'ghostbuster.setup_preferences.v1';
+
+  final SetupPreferencesBackend _backend;
+
+  SetupPreferencesStore({SetupPreferencesBackend? backend})
+      : _backend = backend ?? SharedPreferencesSetupBackend();
+
+  /// Loads and validates persisted setup preferences.
+  ///
+  /// Returns [SetupPreferences.defaults] if nothing has been saved yet, if
+  /// stored data is corrupt, or if storage read fails.
+  Future<SetupPreferences> load() async {
+    try {
+      final raw = await _backend.read(storageKey);
+      return SetupPreferences.decode(raw);
+    } catch (error) {
+      debugPrint('[SetupPreferencesStore] Failed to load preferences: $error');
+      return SetupPreferences.defaults;
+    }
+  }
+
+  /// Saves validated [preferences] to storage. Never throws on storage errors.
+  Future<void> save(SetupPreferences preferences) async {
+    try {
+      await _backend.write(storageKey, preferences.sanitized().encode());
+    } catch (error) {
+      debugPrint('[SetupPreferencesStore] Failed to save preferences: $error');
+    }
+  }
+}

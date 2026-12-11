@@ -7,13 +7,16 @@ Central index for all project documentation, organized by category.
 ## Categories
 
 ### 1. Architecture (`docs/architecture/`)
-- [**System Architecture & State Machine**](architecture/overview.md) — Repository layout, layered Flutter design, `CallLifecycleState` transition table, invariants, audio pipeline, and foreground/keep-screen-on policies.
+- [**System Architecture & State Machine**](architecture/overview.md) — Repository layout, layered Flutter design, `CallLifecycleState` transition table, invariants, `SetupPreferencesStore`, audio preview & sequencing pipeline, zero-telemetry offline policy, and foreground/keep-screen-on policies.
 
 ### 2. Features (`docs/features/`)
 - [**Voice Script Manager**](features/voice-script-manager.md) — In-app voice recording workflow, local app-private storage, permissions, privacy guarantees, and test coverage.
 
 ### 3. Engineering & Operations (`docs/engineering/`)
-- [**Testing, CI & Backlog**](engineering/testing-ci-and-backlog.md) — Automated Flutter & Python test suites, GitHub Actions CI workflow, known platform limitations, and prioritized v2 backlog.
+- [**Testing, CI & Backlog**](engineering/testing-ci-and-backlog.md) — Automated Flutter & Python test suites, GitHub Actions CI workflow, known platform limitations, v2.0 completed milestones, and prioritized v2.1–v2.3 roadmap.
+
+### 4. Brand Assets (`docs/assets/`)
+- **`docs/assets/ghostbuster-mascot.jpg`** — Official GhostBuster mascot artwork showcased in the root [`README.md`](../README.md).
 
 ---
 

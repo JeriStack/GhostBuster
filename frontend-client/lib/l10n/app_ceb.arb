@@ -133,5 +133,8 @@
   "theme": "Tema",
   "themeSystem": "Setting sa device",
   "themeLight": "Hayag",
-  "themeDark": "Ngitngit"
+  "themeDark": "Ngitngit",
+  "setupPreviewRingtone": "Paminawa ang ringtone",
+  "setupStopRingtonePreview": "Hunonga ang preview sa ringtone",
+  "setupRecordVoiceCta": "Pag-record og voice script"
 }

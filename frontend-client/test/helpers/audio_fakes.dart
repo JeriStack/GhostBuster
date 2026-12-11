@@ -97,6 +97,12 @@ class RecordingAudioService implements AudioServiceBase {
       });
 
   @override
+  Future<void> playPreviewAsset(String assetPath) =>
+      _record('playPreviewAsset:$assetPath', 'playPreviewAsset', () {
+        _preview = true;
+      });
+
+  @override
   Future<void> stopPreview() =>
       _record('stopPreview', 'stopPreview', () => _preview = false);
 

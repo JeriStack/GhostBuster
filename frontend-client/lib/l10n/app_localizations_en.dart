@@ -428,4 +428,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themeDark => 'Dark';
+
+  @override
+  String get setupPreviewRingtone => 'Preview ringtone';
+
+  @override
+  String get setupStopRingtonePreview => 'Stop ringtone preview';
+
+  @override
+  String get setupRecordVoiceCta => 'Record a voice script';
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/call_state.dart';
 import '../services/audio_service.dart';
 import '../services/device_services.dart';
+import '../services/setup_preferences_store.dart';
 
 /// Centralized state provider for the GhostBuster simulated call lifecycle.
 ///
@@ -12,6 +13,7 @@ class CallProvider extends ChangeNotifier {
   final AudioServiceBase _audioService;
   final ScreenWakeController _screenWake;
   final AssetProbe _assetProbe;
+  final SetupPreferencesStore? _preferencesStore;
 
   CallSession _session = const CallSession();
   Timer? _countdownTimer;
@@ -27,6 +29,7 @@ class CallProvider extends ChangeNotifier {
 
   /// Tracks active operation generation to invalidate stale asynchronous callbacks.
   int _operationGeneration = 0;
+  int _preferencesRevision = 0;
   bool _isDisposed = false;
 
   /// Delay boundaries according to UX specifications.
@@ -37,9 +40,11 @@ class CallProvider extends ChangeNotifier {
     AudioServiceBase? audioService,
     ScreenWakeController? screenWake,
     AssetProbe? assetProbe,
+    SetupPreferencesStore? preferencesStore,
   })  : _audioService = audioService ?? AudioService(),
         _screenWake = screenWake ?? const PlatformScreenWakeController(),
-        _assetProbe = assetProbe ?? bundleAssetExists;
+        _assetProbe = assetProbe ?? bundleAssetExists,
+        _preferencesStore = preferencesStore;
 
   CallSession get session => _session;
   CallLifecycleState get state => _session.state;
@@ -96,6 +101,94 @@ class CallProvider extends ChangeNotifier {
     return '$minutes:$seconds';
   }
 
+  /// Restores persisted setup preferences into the current configuration.
+  ///
+  /// Safe no-op when no [SetupPreferencesStore] was injected, when disposed,
+  /// or when storage fails. Ignored if a simulation starts or the user edits
+  /// preferences while the load is in flight.
+  Future<void> loadPreferences() async {
+    final store = _preferencesStore;
+    if (store == null || _isDisposed || !_canEditConfiguration) return;
+
+    final revision = _preferencesRevision;
+    final SetupPreferences loaded;
+    try {
+      loaded = (await store.load()).sanitized();
+    } catch (error) {
+      debugPrint('[CallProvider] Failed to load setup preferences: $error');
+      return;
+    }
+
+    if (_isDisposed ||
+        !_canEditConfiguration ||
+        revision != _preferencesRevision) {
+      return;
+    }
+
+    final persona = SetupPreferences.personaForId(loaded.personaId);
+    final ringtone = SetupPreferences.isValidRingtoneId(loaded.ringtoneId)
+        ? loaded.ringtoneId
+        : RingtoneOption.defaultId;
+    final delay = validateDelay(loaded.delaySeconds)
+        ? loaded.delaySeconds
+        : const CallSession().countdownSeconds;
+    final scriptLanguage =
+        SetupPreferences.isValidLanguageCode(loaded.scriptLanguage)
+            ? loaded.scriptLanguage
+            : const CallSession().languageCode;
+    final localeOverride =
+        SetupPreferences.isValidLanguageCode(loaded.localeOverride)
+            ? Locale(loaded.localeOverride!)
+            : null;
+
+    final personaChanged = _session.persona.id != persona.id;
+    final ringtoneChanged = _session.ringtoneId != ringtone;
+    final delayChanged = _session.countdownSeconds != delay;
+    final scriptChanged = _session.languageCode != scriptLanguage;
+    final localeChanged = _localeOverride != localeOverride;
+
+    if (!personaChanged &&
+        !ringtoneChanged &&
+        !delayChanged &&
+        !scriptChanged &&
+        !localeChanged) {
+      return;
+    }
+
+    _session = _session.copyWith(
+      persona: persona,
+      ringtoneId: ringtone,
+      countdownSeconds: delay,
+      remainingCountdown: delay,
+      languageCode: scriptLanguage,
+    );
+    _localeOverride = localeOverride;
+    if (personaChanged) _voiceAvailable = null;
+    if (ringtoneChanged) _ringtoneAvailable = null;
+    notifyListeners();
+  }
+
+  void _persistPreferences() {
+    _preferencesRevision++;
+    final store = _preferencesStore;
+    if (store == null) return;
+    final snapshot = SetupPreferences(
+      personaId: _session.persona.id,
+      ringtoneId: _session.ringtoneId,
+      delaySeconds: validateDelay(_session.countdownSeconds)
+          ? _session.countdownSeconds
+          : SetupPreferences.defaultDelaySeconds,
+      scriptLanguage: _session.languageCode,
+      localeOverride: _localeOverride?.languageCode,
+    );
+    unawaited(
+      Future<void>.sync(() => store.save(snapshot)).catchError((Object error) {
+        debugPrint(
+            '[CallProvider] Failed to persist setup preferences: $error');
+      }),
+    );
+  }
+
   /// Change active application locale between English, Tagalog, and Cebuano.
   void setLocale(Locale locale) {
     const supported = {'en', 'tl', 'ceb'};
@@ -104,6 +197,7 @@ class CallProvider extends ChangeNotifier {
     if (_localeOverride == effectiveLocale) return;
     _localeOverride = effectiveLocale;
     notifyListeners();
+    _persistPreferences();
   }
 
   /// Follow the device language again (resolved by MaterialApp).
@@ -111,6 +205,7 @@ class CallProvider extends ChangeNotifier {
     if (_localeOverride == null) return;
     _localeOverride = null;
     notifyListeners();
+    _persistPreferences();
   }
 
   /// Select one of [RingtoneOption.assetPaths] for the next call.
@@ -123,6 +218,7 @@ class CallProvider extends ChangeNotifier {
     _session = _session.copyWith(ringtoneId: ringtoneId);
     _ringtoneAvailable = null;
     notifyListeners();
+    _persistPreferences();
     unawaited(refreshAudioReadiness());
   }
 
@@ -164,6 +260,7 @@ class CallProvider extends ChangeNotifier {
 
     _session = _session.copyWith(languageCode: languageCode);
     notifyListeners();
+    _persistPreferences();
   }
 
   /// Select a caller persona for the simulated call.
@@ -176,6 +273,7 @@ class CallProvider extends ChangeNotifier {
     _session = _session.copyWith(persona: persona);
     _voiceAvailable = null;
     notifyListeners();
+    _persistPreferences();
     unawaited(refreshAudioReadiness());
   }
 
@@ -238,6 +336,7 @@ class CallProvider extends ChangeNotifier {
       remainingCountdown: seconds,
     );
     notifyListeners();
+    _persistPreferences();
   }
 
   /// Store situation context for the next simulated call.

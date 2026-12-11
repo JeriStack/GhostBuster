@@ -903,6 +903,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dark'**
   String get themeDark;
+
+  /// Tooltip and semantic label to preview the selected ringtone
+  ///
+  /// In en, this message translates to:
+  /// **'Preview ringtone'**
+  String get setupPreviewRingtone;
+
+  /// Tooltip and semantic label to stop previewing the ringtone
+  ///
+  /// In en, this message translates to:
+  /// **'Stop ringtone preview'**
+  String get setupStopRingtonePreview;
+
+  /// Action button on the missing-voice warning banner to open the Voice Script Manager
+  ///
+  /// In en, this message translates to:
+  /// **'Record a voice script'**
+  String get setupRecordVoiceCta;
 }
 
 class _AppLocalizationsDelegate
