@@ -1,27 +1,25 @@
 # Contributing to GhostBuster
 
-Thanks for helping improve GhostBuster. This guide describes how the project is
-organized and the workflow we follow so changes stay reviewable and the
-teammate-built UI is preserved.
+Thanks for helping improve GhostBuster. This guide outlines how the repository
+is organized and the checks required before merging changes.
 
 ## Project at a glance
 
 GhostBuster is an offline-first Flutter app that simulates an incoming phone
-call so a user can leave an awkward situation. It does **not** place a real
-call. The repository has three parts:
+call so a user can step away from an awkward situation. It does **not** place a
+real call. The repository has three modules:
 
 | Path | What it is |
-|---|---|
-| `frontend-client/` | The Flutter app (the product). |
-| `backend-tools/` | Local Python developer tools for preparing audio. Not a server. |
-| `backend-server/` | An optional FastAPI + SQLite service. The app runs fully without it. |
+| :--- | :--- |
+| `frontend-client/` | The Flutter app (primary product). |
+| `backend-tools/` | Local Python developer CLI for preparing and validating audio. Not a server. |
+| `backend-server/` | Optional FastAPI + SQLite companion service. The app runs fully without it. |
 
-See [`README.md`](README.md) and the [`docs/`](docs/) hub for details.
+See [`README.md`](README.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for details.
 
 ## Development setup
 
-Follow [`docs/01-getting-started.md`](docs/01-getting-started.md). In short, from
-`frontend-client/`:
+From `frontend-client/`:
 
 ```bash
 flutter pub get
@@ -30,81 +28,68 @@ flutter run        # on an Android emulator or device
 
 ## Branching workflow
 
-The integration branch is **`development`**; `main` is the stable branch. Work on
-short-lived branches off `development`:
+Keep `main` stable and work on short-lived branches for each focused change:
 
-- `feature/<short-name>` for new work (e.g. `feature/voice-preview`)
+- `feature/<short-name>` for new features (e.g. `feature/stealth-blackout`)
 - `fix/<short-name>` for bug fixes (e.g. `fix/ringtone-overlap`)
-- `docs/<short-name>`, `ci/<short-name>`, `test/<short-name>` as appropriate
+- `docs/<short-name>`, `ci/<short-name>`, `test/<short-name>`, `refactor/<short-name>`
 
-Keep each branch to one logical change. Do not rename or delete shared branches.
+Keep each branch to one logical change.
 
 ## Commit messages (Conventional Commits)
 
 Use `type(scope): summary`. Valid scopes mirror the project structure: `mobile`,
 `audio`, `recording`, `assets`, `state`, `l10n`, `docs`, `ci`, `test`,
-`security`, `deps`.
+`security`, `deps`, `repo`.
 
 Examples:
 
 - `feat(mobile): add local voice recording`
 - `fix(audio): stop ringtone before voice playback`
-- `docs(readme): document Android setup`
+- `docs(readme): update directory structure and setup`
 - `test(state): cover countdown cancellation`
 - `ci(github): verify Flutter tests and build`
 
 ## Required checks before a pull request
 
-Run these from `frontend-client/` and make sure they pass:
+Run these from `frontend-client/` and confirm they pass:
 
 ```bash
 flutter pub get
 dart format --output=none --set-exit-if-changed lib test
 flutter analyze
 flutter test
-flutter build apk --debug   # when you touch native/Android or dependencies
+flutter build apk --debug   # when touching native/Android or dependencies
+```
+
+When touching `backend-tools/`, also run from `backend-tools/`:
+
+```bash
+python -m compileall scripts tests
+python -m unittest discover -s tests -v
 ```
 
 Do not weaken checks to make them pass (no `--no-fatal-infos`, no disabling lint
-rules, no deleting tests). If you change behavior, add or update tests.
+rules, no deleting failing tests). If you change behavior, add or update tests.
 
 ## Pull requests
 
-1. Push your branch and open a PR targeting `development`.
-2. Fill in the PR template; reference any related issue (e.g. `Closes #12`).
-3. Wait for CI (format, analyze, test, Android build, Python checks) to pass.
-4. Request a teammate review, especially for changes to shared UI, localization
-   ARBs, audio, assets, or platform configuration.
-5. Resolve feedback and merge only after required checks pass and a reviewer
-   approves.
-
-## Protecting teammate work
-
-- Review `git diff` before committing; don't sweep up unrelated changes.
-- Resolve merge conflicts deliberately, file by file. Never blanket-accept one
-  side.
-- Preserve the existing visual design; redesign only to fix a concrete defect.
+1. Push your branch and open a pull request with a clear summary and test results.
+2. Wait for CI (format, analyze, test, Android build, Python checks) to pass.
+3. Review `git diff` for accidental changes to shared UI, localization ARBs,
+   assets, or platform config.
+4. Resolve merge conflicts deliberately, file by file—never blanket-accept one side.
+5. Never commit `.env` files, secrets, raw voice samples, model weights, or build logs.
 
 ## Documentation-as-code
 
-A change isn't finished until the docs it affects are updated in the same change
-set. Use this table:
+Update relevant documentation in the same change set:
 
 | Change | Documentation to update |
-|---|---|
-| Project features or user workflow | [`README.md`](README.md) and relevant feature doc |
-| Flutter setup or dependencies | [`frontend-client/README.md`](frontend-client/README.md), [`docs/01-getting-started.md`](docs/01-getting-started.md), [`docs/03-tech-stack.md`](docs/03-tech-stack.md) |
-| State transitions or audio behavior | [`docs/02-architecture.md`](docs/02-architecture.md), [`docs/08-state-machine-and-audio.md`](docs/08-state-machine-and-audio.md) |
-| Voice recording or scenario behavior | [`docs/09-voice-recording-and-assets.md`](docs/09-voice-recording-and-assets.md), [`docs/07-security.md`](docs/07-security.md) |
-| Python voice tools | [`backend-tools/README.md`](backend-tools/README.md), [`docs/09-voice-recording-and-assets.md`](docs/09-voice-recording-and-assets.md) |
-| Localization | [`frontend-client/README.md`](frontend-client/README.md), [`docs/02-architecture.md`](docs/02-architecture.md) |
-| CI workflow | [`docs/10-testing-and-ci.md`](docs/10-testing-and-ci.md) |
-| Security or data handling | [`SECURITY.md`](SECURITY.md), [`docs/07-security.md`](docs/07-security.md) |
-| Platform support or release process | [`docs/04-setup-and-deployment.md`](docs/04-setup-and-deployment.md), [`docs/11-platform-limitations.md`](docs/11-platform-limitations.md), [`docs/13-release-checklist.md`](docs/13-release-checklist.md) |
-| Major milestone or plan status | [`docs/06-roadmap.md`](docs/06-roadmap.md) and the relevant phase report |
-
-## Code of conduct and security
-
-By contributing you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Report
-security issues following [`SECURITY.md`](SECURITY.md) — do not open a public
-issue for a vulnerability.
+| :--- | :--- |
+| Project features, setup, or layout | [`README.md`](README.md), [`frontend-client/README.md`](frontend-client/README.md) |
+| State transitions, audio, lifecycle, or CI | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
+| In-app voice recording or local scenarios | [`docs/VOICE_SCRIPT_MANAGER.md`](docs/VOICE_SCRIPT_MANAGER.md) |
+| Bundled audio or font assets | [`frontend-client/assets/audio/README.md`](frontend-client/assets/audio/README.md), [`frontend-client/assets/fonts/README.md`](frontend-client/assets/fonts/README.md) |
+| Python voice-asset CLI | [`backend-tools/README.md`](backend-tools/README.md) |
+| Optional FastAPI companion service | [`backend-server/README.md`](backend-server/README.md) |

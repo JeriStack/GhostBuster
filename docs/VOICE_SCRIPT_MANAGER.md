@@ -20,28 +20,29 @@ Recording is blocked while a simulated call is ringing or active.
 
 ## Architecture
 
-| Layer | File | Responsibility |
+| Layer | File (`frontend-client/`) | Responsibility |
 | :--- | :--- | :--- |
 | Model | `lib/models/voice_scenario.dart` | `VoiceScenario` + JSON (corruption-tolerant). |
 | Storage | `lib/services/voice_scenario_store.dart` | Metadata via `shared_preferences`; files via `path_provider` (app-private `voice_scenarios/`). Injectable backends for tests. |
 | Recorder | `lib/services/voice_recorder.dart` | Wraps `package:record` (AAC `.m4a`); permission, start/pause/resume/stop/cancel, amplitude stream. |
-| Audio | `lib/services/audio_service.dart` | Adds `playVoiceFile` (DeviceFileSource) + isolated preview player. |
+| Audio | `lib/services/audio_service.dart` | Adds `playVoiceFile` (`DeviceFileSource`) + isolated preview player. |
 | Controller | `lib/providers/voice_script_manager_controller.dart` | Record/review/list state machine, previews, persistence, stale-callback guards. |
 | Call wiring | `lib/providers/call_provider.dart` | `selectRecordedVoice` / `clearRecordedVoice`; `answerCall` prefers the recorded file over the persona asset. |
 | UI | `lib/screens/voice_script_manager_screen.dart` | Full manager screen matching the GhostBuster setup theme. |
 
 ## Playback sequence (unchanged contract)
 
-countdown -> ringing (ringtone loops) -> answer (ringtone stops) -> selected
-voice plays (recorded file **or** bundled persona asset) -> hang up -> cleanup.
+`countdown` -> `ringing` (ringtone loops) -> `answer` (ringtone stops) ->
+selected voice plays (recorded file **or** bundled persona asset) -> `hang up`
+-> cleanup.
 
 ## Permissions
 
-- Android: `RECORD_AUDIO` in `android/app/src/main/AndroidManifest.xml`.
+- Android: `RECORD_AUDIO` in `frontend-client/android/app/src/main/AndroidManifest.xml`.
 - Denied / permanently-denied states surface localized messages; permanently
   denied directs the user to system settings.
 
-## Dependencies added
+## Dependencies
 
 `record`, `path_provider`, `shared_preferences`, `permission_handler`.
 
@@ -53,17 +54,13 @@ metadata and the audio file. File paths are not logged.
 
 ## Localization
 
-New `voice*` keys in `lib/l10n/app_en.arb`, `app_tl.arb`, `app_ceb.arb`.
-Regenerate with `flutter gen-l10n` (or any `flutter` build, since
+`voice*` keys in `frontend-client/lib/l10n/app_en.arb`, `app_tl.arb`, and
+`app_ceb.arb`. Regenerate with `flutter gen-l10n` (or any `flutter` build, since
 `generate: true`).
 
-## Tests
+## Tests (`frontend-client/test/`)
 
-- `test/voice_scenario_store_test.dart` — serialization, persistence, CRUD,
-  corruption tolerance.
-- `test/voice_script_manager_controller_test.dart` — permissions, record/stop/
-  save, retake/cancel, preview, delete, missing/empty file, persistence.
-- `test/call_provider_recorded_voice_test.dart` — selecting a recording plays
-  the file (not the asset), fallback, mid-call guards.
-- `test/voice_script_manager_widget_test.dart` — empty state, record->save
-  rendering, delete-with-confirm.
+- `voice_scenario_store_test.dart` — serialization, persistence, CRUD, corruption tolerance.
+- `voice_script_manager_controller_test.dart` — permissions, record/stop/save, retake/cancel, preview, delete, missing/empty file, persistence.
+- `call_provider_recorded_voice_test.dart` — selecting a recording plays the file (not the asset), fallback, mid-call guards.
+- `voice_script_manager_widget_test.dart` — empty state, record->save rendering, delete-with-confirm.
