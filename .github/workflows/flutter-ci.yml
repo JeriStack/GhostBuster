@@ -1,20 +1,20 @@
 name: GhostBuster CI
 
-# Runs on pushes to the shared branches and on PRs targeting them, plus a
-# manual trigger. The Flutter app lives in frontend-client/, so every Flutter
-# step sets that working directory.
+# Runs on pushes and pull requests to shared branches, plus manual dispatch.
+# Required status checks should not use path filters so PRs never stall waiting
+# for skipped jobs.
 on:
   push:
-    branches: [main, master, development, develop]
+    branches: [main, develop, development]
   pull_request:
-    branches: [main, master, development, develop]
+    branches: [main, develop, development]
   workflow_dispatch:
 
-# Least privilege: CI only needs to read the repository.
+# Least privilege: CI only reads repository contents.
 permissions:
   contents: read
 
-# A newer run for the same branch/PR cancels the one still in progress.
+# Cancel superseded runs on the same branch/PR to save runner minutes.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -27,6 +27,7 @@ jobs:
   flutter-verify:
     name: Flutter format, analyze, test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend-client
@@ -54,12 +55,13 @@ jobs:
         run: flutter analyze
 
       - name: Run tests
-        run: flutter test
+        run: flutter test --reporter expanded
 
   android-build:
     name: Android debug build
     runs-on: ubuntu-latest
-    # Only build the APK once the code checks pass, to save runner minutes.
+    timeout-minutes: 25
+    # Gate APK compilation behind fast code checks to save runner minutes.
     needs: flutter-verify
     defaults:
       run:
@@ -74,6 +76,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Set up Flutter SDK
         uses: subosito/flutter-action@v2.23.0
         with:
@@ -85,14 +90,13 @@ jobs:
         run: flutter pub get
 
       - name: Build debug APK
-        # record -> record_linux -> jni triggers a native NDK/CMake build; the
-        # Android SDK on the runner provides the NDK. This is the slowest and
-        # most infra-sensitive step. It does not sign or upload the APK.
+        # Builds an unsigned debug APK without uploading build artifacts.
         run: flutter build apk --debug
 
   python-verify:
     name: Python backend-tools check
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: backend-tools
@@ -106,8 +110,6 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        # requirements.txt currently declares no third-party packages; this
-        # stays correct if that changes.
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
@@ -116,6 +118,21 @@ jobs:
         run: python -m compileall scripts tests
 
       - name: Run backend-tools tests
-        # Offline tests only (mocked recorder/engine); the real-SAPI test is
-        # Windows-only and skips itself on Linux.
+        # Offline tests only; the Windows-only SAPI test skips itself on Linux.
         run: python -m unittest discover -s tests -v
+
+  repo-hygiene:
+    name: Repo hygiene & docs check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Check docs links, secrets, and conflict markers
+        run: python .github/scripts/check_repo_hygiene.py

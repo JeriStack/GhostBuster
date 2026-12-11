@@ -24,8 +24,12 @@ An open-source, offline-first Flutter application for orchestrating tactical soc
 ```text
 GhostBuster/
 ├── .github/
-│   └── workflows/
-│       └── flutter-ci.yml          # CI: Flutter format, analyze, test, Android debug APK & Python checks
+│   ├── scripts/
+│   │   └── check_repo_hygiene.py   # Docs links, secrets & conflict-marker CI guard
+│   ├── workflows/
+│   │   └── flutter-ci.yml          # CI: Flutter, Android debug APK, Python tools & repo hygiene
+│   ├── dependabot.yml              # Weekly grouped GitHub Actions updates
+│   └── pull_request_template.md    # PR verification & privacy checklist
 ├── docs/                           # Categorized documentation hub
 │   ├── README.md                   # Documentation index
 │   ├── architecture/

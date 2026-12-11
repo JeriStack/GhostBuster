@@ -36,13 +36,18 @@ All Python tests run offline with mocked engines; one optional Windows SAPI inte
 
 ## 2. GitHub Actions CI
 
-Defined in [`.github/workflows/flutter-ci.yml`](../../.github/workflows/flutter-ci.yml) with `permissions: contents: read`, branch concurrency cancellation, and pinned toolchains (**Flutter `3.47.7`**, **Python `3.11`**, **Java 17**):
+Defined in [`.github/workflows/flutter-ci.yml`](../../.github/workflows/flutter-ci.yml) with `permissions: contents: read`, branch concurrency cancellation, per-job timeouts, Gradle caching (`gradle/actions/setup-gradle@v4`), and pinned toolchains (**Flutter `3.47.7`**, **Python `3.11`**, **Java 17**):
 
-| Job | Working Directory | Checks |
-| :--- | :--- | :--- |
-| `flutter-verify` | `frontend-client/` | `flutter pub get`, `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze`, `flutter test` |
-| `android-build` | `frontend-client/` | `flutter build apk --debug` (gated on `flutter-verify`) |
-| `python-verify` | `backend-tools/` | `python -m compileall scripts tests`, `python -m unittest discover -s tests -v` |
+| Job | Working Directory | Timeout | Checks |
+| :--- | :--- | :--- | :--- |
+| `flutter-verify` | `frontend-client/` | 15m | `flutter pub get`, `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze`, `flutter test --reporter expanded` |
+| `android-build` | `frontend-client/` | 25m | Cached Gradle build: `flutter build apk --debug` (gated on `flutter-verify`) |
+| `python-verify` | `backend-tools/` | 10m | `python -m compileall scripts tests`, `python -m unittest discover -s tests -v` |
+| `repo-hygiene` | repository root | 5m | `python .github/scripts/check_repo_hygiene.py` (Markdown links, forbidden secrets/artifacts, conflict markers) |
+
+Supporting GitHub automation:
+- [`.github/pull_request_template.md`](../../.github/pull_request_template.md) — PR verification & privacy checklist.
+- [`.github/dependabot.yml`](../../.github/dependabot.yml) — Weekly grouped security updates for GitHub Actions.
 
 ---
 
