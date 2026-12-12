@@ -69,6 +69,12 @@ python -m compileall scripts tests
 python -m unittest discover -s tests -v
 ```
 
+And from the repository root:
+
+```bash
+python .github/scripts/check_repo_hygiene.py
+```
+
 Do not weaken checks to make them pass (no `--no-fatal-infos`, no disabling lint
 rules, no deleting failing tests). If you change behavior, add or update tests.
 
@@ -94,3 +100,13 @@ Update relevant documentation in the same change set:
 | Bundled audio or font assets | [`frontend-client/assets/audio/README.md`](frontend-client/assets/audio/README.md), [`frontend-client/assets/fonts/README.md`](frontend-client/assets/fonts/README.md) |
 | Python voice-asset CLI | [`backend-tools/README.md`](backend-tools/README.md) |
 | Optional FastAPI companion service | [`backend-server/README.md`](backend-server/README.md) |
+| Community standards or security policy | [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), [`SECURITY.md`](SECURITY.md) |
+
+## Maintainers, Code of Conduct & Security
+
+- **Repository:** <https://github.com/donaldycottonacao/GhostBuster>
+- **Lead Maintainer:** Jeril Mark Estinsu
+- **Core Maintainer:** Kevin Quijano
+- **Contact:** [jerilpalin@gmail.com](mailto:jerilpalin@gmail.com)
+
+By contributing to GhostBuster, you agree to abide by the [`Code of Conduct`](CODE_OF_CONDUCT.md). Please report security vulnerabilities privately following [`SECURITY.md`](SECURITY.md)—never open a public issue for a vulnerability.

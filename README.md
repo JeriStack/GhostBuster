@@ -5,7 +5,7 @@
 <h1 align="center">GhostBuster 👻</h1>
 
 <p align="center">
-  <strong>Hacktoberfest Cebu 2026 Winner — Most Funny / Easter Egg · VC Devs (Team VCDev's)</strong><br />
+  <strong>Hacktoberfest Cebu 2026 — Third Place Most Funny / Easter Egg · VC Devs (Team VCDev's)</strong><br />
   <em>Cebu Tech Community · October 26, 2026</em>
 </p>
 
@@ -80,9 +80,11 @@ GhostBuster/
 │   ├── app/                        # Routers, services, SQLAlchemy models & schemas
 │   ├── tests/                      # FastAPI test suite
 │   └── README.md                   # Companion API server guide
+├── CODE_OF_CONDUCT.md              # Community standards & enforcement contacts
 ├── CONTRIBUTING.md                 # Branching, commit conventions & PR checklist
 ├── LICENSE                         # MIT License
-└── README.md                       # Root documentation
+├── README.md                       # Root documentation
+└── SECURITY.md                     # Vulnerability reporting & security guarantees
 ```
 
 ---
@@ -142,10 +144,21 @@ The Flutter app runs completely offline without `backend-server/`. If you want t
 - [`frontend-client/assets/audio/README.md`](frontend-client/assets/audio/README.md) — Bundled ringtone licenses and optional voice asset rules.
 - [`backend-tools/README.md`](backend-tools/README.md) — Local Python voice-asset CLI and consent guidelines.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — Contribution workflow and required checks.
+- [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) — Community standards and enforcement contacts.
+- [`SECURITY.md`](SECURITY.md) — Private vulnerability reporting and offline privacy guarantees.
 
 ---
 
-## 6. Legal & Ethical Policy
+## 6. Maintainers & Community
+
+- **Repository:** <https://github.com/donaldycottonacao/GhostBuster>
+- **Lead Maintainer:** Jeril Mark Estinsu
+- **Core Maintainer:** Kevin Quijano
+- **Contact / Security:** [jerilpalin@gmail.com](mailto:jerilpalin@gmail.com)
+
+---
+
+## 7. Legal & Ethical Policy
 
 GhostBuster is strictly a **local simulated call generator** for benign personal boundary management. It does **not**:
 - Place real cellular calls or spoof caller ID on carrier networks.
@@ -154,6 +167,6 @@ GhostBuster is strictly a **local simulated call generator** for benign personal
 
 ---
 
-## 7. License
+## 8. License
 
 Licensed under the [MIT License](LICENSE).
