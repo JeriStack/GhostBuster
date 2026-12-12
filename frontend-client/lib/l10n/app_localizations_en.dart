@@ -428,4 +428,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themeDark => 'Dark';
+
+  @override
+  String get setupPreviewRingtone => 'Preview ringtone';
+
+  @override
+  String get setupStopRingtonePreview => 'Stop ringtone preview';
+
+  @override
+  String get setupRecordVoiceCta => 'Record a voice script';
+
+  @override
+  String get setupStealthBlackout => 'Stealth Blackout';
+
+  @override
+  String get stealthBlackoutHint => 'Double-tap to arm · Long-press to exit';
+
+  @override
+  String get stealthBlackoutArmedHint => 'Armed · Long-press to cancel';
+
+  @override
+  String get stealthBlackoutArmAction => 'Arm simulated call';
+
+  @override
+  String get stealthBlackoutExitAction => 'Exit stealth mode';
+
+  @override
+  String get setupRingingTimeoutLabel => 'Ringing timeout';
+
+  @override
+  String get setupRingingTimeoutOff => 'Never';
+
+  @override
+  String get setupAutoEndVoiceLabel => 'Auto-hang-up when voice ends';
 }

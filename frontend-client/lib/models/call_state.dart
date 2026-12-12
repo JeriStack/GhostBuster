@@ -106,6 +106,28 @@ class CallSession {
   /// Takes precedence over the persona's bundled asset during a call.
   final String? selectedVoiceFilePath;
 
+  /// Seconds before an unanswered incoming call automatically times out.
+  ///
+  /// `0` disables automatic timeout ("Never"). Valid non-zero values fall in
+  /// `[minRingingTimeoutSeconds, maxRingingTimeoutSeconds]`.
+  final int ringingTimeoutSeconds;
+
+  /// Whether an active call automatically ends when peer/recorded voice audio
+  /// completes naturally.
+  final bool autoEndOnVoiceComplete;
+
+  static const int defaultRingingTimeoutSeconds = 0;
+  static const int minRingingTimeoutSeconds = 15;
+  static const int maxRingingTimeoutSeconds = 120;
+  static const List<int> ringingTimeoutPresets = [0, 20, 35, 60];
+
+  /// Whether [seconds] is `0` (Never) or within `[15, 120]`.
+  static bool isValidRingingTimeout(int? seconds) =>
+      seconds != null &&
+      (seconds == 0 ||
+          (seconds >= minRingingTimeoutSeconds &&
+              seconds <= maxRingingTimeoutSeconds));
+
   const CallSession({
     this.state = CallLifecycleState.configuration,
     this.persona = CallerPersona.defaultPersona,
@@ -120,6 +142,8 @@ class CallSession {
     this.ringtoneId = RingtoneOption.defaultId,
     this.selectedVoiceScenarioId,
     this.selectedVoiceFilePath,
+    this.ringingTimeoutSeconds = defaultRingingTimeoutSeconds,
+    this.autoEndOnVoiceComplete = false,
   });
 
   CallSession copyWith({
@@ -137,6 +161,8 @@ class CallSession {
     String? selectedVoiceScenarioId,
     String? selectedVoiceFilePath,
     bool clearSelectedVoice = false,
+    int? ringingTimeoutSeconds,
+    bool? autoEndOnVoiceComplete,
   }) {
     return CallSession(
       state: state ?? this.state,
@@ -157,6 +183,10 @@ class CallSession {
       selectedVoiceFilePath: clearSelectedVoice
           ? null
           : (selectedVoiceFilePath ?? this.selectedVoiceFilePath),
+      ringingTimeoutSeconds:
+          ringingTimeoutSeconds ?? this.ringingTimeoutSeconds,
+      autoEndOnVoiceComplete:
+          autoEndOnVoiceComplete ?? this.autoEndOnVoiceComplete,
     );
   }
 }

@@ -133,5 +133,16 @@
   "theme": "Tema",
   "themeSystem": "Setting sa device",
   "themeLight": "Hayag",
-  "themeDark": "Ngitngit"
+  "themeDark": "Ngitngit",
+  "setupPreviewRingtone": "Paminawa ang ringtone",
+  "setupStopRingtonePreview": "Hunonga ang preview sa ringtone",
+  "setupRecordVoiceCta": "Pag-record og voice script",
+  "setupStealthBlackout": "Tago nga Blackout",
+  "stealthBlackoutHint": "I-double tap aron andamon · Pindota og dugay aron mogawas",
+  "stealthBlackoutArmedHint": "Andam na · Pindota og dugay aron ikansela",
+  "stealthBlackoutArmAction": "Andama ang pekeng tawag",
+  "stealthBlackoutExitAction": "Gawas sa tago nga mode",
+  "setupRingingTimeoutLabel": "Oras sa pagtingog",
+  "setupRingingTimeoutOff": "Dili gyud",
+  "setupAutoEndVoiceLabel": "Awtomatikong undangon kon mahuman ang tingog"
 }

@@ -1,48 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
-import '../models/api_models.dart';
-import '../services/api_client.dart';
 
 const _background = Color(0xFF0A0D0C);
 const _muted = Color(0xFF9AA1A8);
 const _green = Color(0xFF86D78E);
 
-class CallEndedScreen extends StatefulWidget {
+class CallEndedScreen extends StatelessWidget {
   const CallEndedScreen({
     super.key,
     required this.onReturnToSetup,
     this.callerName = 'Riley Morgan',
     this.durationSeconds = 18,
     this.durationText,
-    this.apiClient,
   });
 
   final VoidCallback onReturnToSetup;
   final String callerName;
   final int durationSeconds;
   final String? durationText;
-  final GhostBusterApiClient? apiClient;
-
-  @override
-  State<CallEndedScreen> createState() => _CallEndedScreenState();
-}
-
-class _CallEndedScreenState extends State<CallEndedScreen> {
-  @override
-  void initState() {
-    super.initState();
-    (widget.apiClient ?? GhostBusterApiClient()).recordSession(
-      EscapeSessionRecordModel(
-        callerName: widget.callerName,
-        script: 'Simulated escape call completed.',
-        delaySeconds: 30,
-        durationSeconds: widget.durationSeconds,
-        status: 'completed',
-        language: 'en',
-      ),
-    );
-  }
 
   String _formatDuration(int seconds) {
     final mins = (seconds ~/ 60).toString().padLeft(2, '0');
@@ -84,7 +60,7 @@ class _CallEndedScreenState extends State<CallEndedScreen> {
               ),
               const SizedBox(height: 24),
               Text(
-                '${widget.callerName}  ·  ${widget.durationText ?? _formatDuration(widget.durationSeconds)}',
+                '$callerName  ·  ${durationText ?? _formatDuration(durationSeconds)}',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: _muted, fontSize: 15),
               ),
@@ -96,7 +72,7 @@ class _CallEndedScreenState extends State<CallEndedScreen> {
                   width: double.infinity,
                   height: 58,
                   child: FilledButton(
-                    onPressed: widget.onReturnToSetup,
+                    onPressed: onReturnToSetup,
                     style: FilledButton.styleFrom(
                       foregroundColor: Colors.white,
                       backgroundColor: const Color(0xFF24292D),

@@ -133,5 +133,16 @@
   "theme": "Tema",
   "themeSystem": "Setting ng device",
   "themeLight": "Maliwanag",
-  "themeDark": "Madilim"
+  "themeDark": "Madilim",
+  "setupPreviewRingtone": "Pakinggan ang ringtone",
+  "setupStopRingtonePreview": "Itigil ang preview ng ringtone",
+  "setupRecordVoiceCta": "Mag-record ng voice script",
+  "setupStealthBlackout": "Palihim na Blackout",
+  "stealthBlackoutHint": "I-double tap para ihanda · Pindutin nang matagal para lumabas",
+  "stealthBlackoutArmedHint": "Nakahanda · Pindutin nang matagal para ikansela",
+  "stealthBlackoutArmAction": "Ihanda ang huwad na tawag",
+  "stealthBlackoutExitAction": "Lumabas sa palihim na mode",
+  "setupRingingTimeoutLabel": "Oras ng pagtunog",
+  "setupRingingTimeoutOff": "Hindi kailanman",
+  "setupAutoEndVoiceLabel": "Kusang ibaba kapag natapos ang boses"
 }

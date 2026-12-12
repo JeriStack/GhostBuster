@@ -35,6 +35,12 @@ abstract class AudioServiceBase {
   /// can preview without disturbing (or being disturbed by) a call.
   Future<void> playPreviewFile(String filePath);
 
+  /// Preview a bundled audio asset (e.g. a ringtone) on the isolated player.
+  ///
+  /// Independent of the call ringtone/voice players so setup previews never
+  /// disturb (or get disturbed by) a call.
+  Future<void> playPreviewAsset(String assetPath);
+
   /// Stops the preview player.
   Future<void> stopPreview();
 
@@ -43,6 +49,19 @@ abstract class AudioServiceBase {
 
   /// Stop all active audio streams and reset player state.
   Future<void> stopAll();
+
+  /// Route voice playback through the device loudspeaker (`true`) or earpiece
+  /// (`false`, default).
+  Future<void> setSpeakerEnabled(bool enabled);
+
+  /// Mute (`true`, volume 0.0) or unmute (`false`, volume 1.0) the voice track.
+  Future<void> setVoiceMuted(bool muted);
+
+  /// Emits once when a peer/recorded voice track finishes playing naturally.
+  ///
+  /// Never emits when playback is halted via [stopVoice], [stopAll], [dispose],
+  /// or superseded by a newer playback request.
+  Stream<void> get onVoiceComplete;
 
   /// Release and dispose all audio resources.
   Future<void> dispose();
@@ -77,10 +96,17 @@ class AudioService implements AudioServiceBase {
   bool _isRingtonePlaying = false;
   bool _isVoicePlaying = false;
   bool _isPreviewPlaying = false;
+  bool _isSpeakerEnabled = false;
+  bool _isVoiceMuted = false;
   String? _currentAsset;
   bool _isDisposed = false;
   int _operationGeneration = 0;
+  int _activeVoiceGeneration = 0;
   int _previewGeneration = 0;
+
+  final StreamController<void> _voiceCompleteController =
+      StreamController<void>.broadcast();
+  StreamSubscription<void>? _voiceCompleteSub;
 
   AudioService._internal({bool enableHardware = true})
       : _enableHardware = enableHardware {
@@ -103,6 +129,8 @@ class AudioService implements AudioServiceBase {
         _voicePlayer == null &&
         _previewPlayer == null) {
       _initPlayers();
+    } else {
+      _attachVoiceCompletionListener();
     }
   }
 
@@ -114,6 +142,95 @@ class AudioService implements AudioServiceBase {
       _previewPlayer ??= AudioPlayer();
     } catch (e) {
       debugPrint('[AudioService] AudioPlayer hardware init warning: $e');
+    }
+    _attachVoiceCompletionListener();
+  }
+
+  void _attachVoiceCompletionListener() {
+    if (!_enableHardware || _isDisposed || _voicePlayer == null) return;
+    if (_voiceCompleteSub != null) return;
+    try {
+      _voiceCompleteSub = _voicePlayer!.onPlayerComplete.listen(
+        (_) => _handleVoiceComplete(),
+        onError: (Object error) {
+          debugPrint('[AudioService] Voice completion stream error: $error');
+        },
+      );
+    } catch (e) {
+      debugPrint('[AudioService] Voice completion listener unavailable: $e');
+    }
+  }
+
+  void _handleVoiceComplete() {
+    if (_isDisposed ||
+        !_isVoicePlaying ||
+        _activeVoiceGeneration == 0 ||
+        _activeVoiceGeneration != _operationGeneration) {
+      return;
+    }
+    _isVoicePlaying = false;
+    _activeVoiceGeneration = 0;
+    if (!_voiceCompleteController.isClosed) {
+      _voiceCompleteController.add(null);
+    }
+  }
+
+  AudioContext _ringtoneAudioContext() => AudioContext(
+        android: const AudioContextAndroid(
+          isSpeakerphoneOn: true,
+          audioMode: AndroidAudioMode.normal,
+          contentType: AndroidContentType.sonification,
+          usageType: AndroidUsageType.notificationRingtone,
+          audioFocus: AndroidAudioFocus.gainTransient,
+        ),
+        iOS: AudioContextIOS(
+          category: AVAudioSessionCategory.playback,
+        ),
+      );
+
+  AudioContext _voiceAudioContext({required bool speakerEnabled}) =>
+      AudioContext(
+        android: AudioContextAndroid(
+          isSpeakerphoneOn: speakerEnabled,
+          audioMode: AndroidAudioMode.inCommunication,
+          contentType: AndroidContentType.speech,
+          usageType: AndroidUsageType.voiceCommunication,
+          audioFocus: AndroidAudioFocus.gainTransient,
+        ),
+        iOS: AudioContextIOS(
+          category: AVAudioSessionCategory.playAndRecord,
+          options: {
+            if (speakerEnabled) AVAudioSessionOptions.defaultToSpeaker,
+          },
+        ),
+      );
+
+  Future<void> _applyRingtoneAudioContext() async {
+    if (!_enableHardware || _isDisposed || _ringtonePlayer == null) return;
+    try {
+      await _ringtonePlayer?.setAudioContext(_ringtoneAudioContext());
+    } catch (e) {
+      debugPrint('[AudioService] Ringtone audio context fallback: $e');
+    }
+  }
+
+  Future<void> _applyVoiceAudioContext() async {
+    if (!_enableHardware || _isDisposed || _voicePlayer == null) return;
+    try {
+      await _voicePlayer?.setAudioContext(
+        _voiceAudioContext(speakerEnabled: _isSpeakerEnabled),
+      );
+    } catch (e) {
+      debugPrint('[AudioService] Voice audio context fallback: $e');
+    }
+  }
+
+  Future<void> _applyVoiceVolume() async {
+    if (!_enableHardware || _isDisposed || _voicePlayer == null) return;
+    try {
+      await _voicePlayer?.setVolume(_isVoiceMuted ? 0.0 : 1.0);
+    } catch (e) {
+      debugPrint('[AudioService] Voice volume fallback: $e');
     }
   }
 
@@ -132,6 +249,29 @@ class AudioService implements AudioServiceBase {
   @override
   String? get currentAsset => _currentAsset;
 
+  /// Whether speakerphone routing is currently enabled for voice playback.
+  bool get isSpeakerEnabled => _isSpeakerEnabled;
+
+  /// Whether voice playback volume is currently muted.
+  bool get isVoiceMuted => _isVoiceMuted;
+
+  @override
+  Stream<void> get onVoiceComplete => _voiceCompleteController.stream;
+
+  @override
+  Future<void> setSpeakerEnabled(bool enabled) async {
+    if (_isDisposed) return;
+    _isSpeakerEnabled = enabled;
+    await _applyVoiceAudioContext();
+  }
+
+  @override
+  Future<void> setVoiceMuted(bool muted) async {
+    if (_isDisposed) return;
+    _isVoiceMuted = muted;
+    await _applyVoiceVolume();
+  }
+
   String _cleanAssetPath(String rawPath) {
     if (rawPath.startsWith('assets/')) {
       return rawPath.substring(7);
@@ -149,6 +289,7 @@ class AudioService implements AudioServiceBase {
   Future<void> playRingtone({String? assetPath}) async {
     if (_isDisposed) return;
     final generation = ++_operationGeneration;
+    _activeVoiceGeneration = 0;
     final path = assetPath ?? 'assets/audio/ringtone_telephone.mp3';
 
     _currentAsset = path;
@@ -158,8 +299,18 @@ class AudioService implements AudioServiceBase {
     if (!_enableHardware || _ringtonePlayer == null) return;
 
     try {
+      await _applyRingtoneAudioContext();
+      if (_isDisposed ||
+          generation != _operationGeneration ||
+          !_isRingtonePlaying) {
+        return;
+      }
       await _ringtonePlayer?.setReleaseMode(ReleaseMode.loop);
-      if (generation != _operationGeneration || !_isRingtonePlaying) return;
+      if (_isDisposed ||
+          generation != _operationGeneration ||
+          !_isRingtonePlaying) {
+        return;
+      }
       await _ringtonePlayer?.play(AssetSource(_cleanAssetPath(path)));
     } catch (e) {
       debugPrint('[AudioService] Hardware ringtone playback fallback: $e');
@@ -190,6 +341,7 @@ class AudioService implements AudioServiceBase {
   Future<void> playPeerAudio(String assetPath) async {
     if (_isDisposed) return;
     final generation = ++_operationGeneration;
+    _activeVoiceGeneration = 0;
 
     // Invariant: Ringtone must be stopped before voice audio begins
     final ringtoneStopped = await _stopRingtonePlayer();
@@ -210,10 +362,30 @@ class AudioService implements AudioServiceBase {
     if (!_enableHardware || _voicePlayer == null) return;
 
     try {
+      await _applyVoiceAudioContext();
+      if (_isDisposed ||
+          generation != _operationGeneration ||
+          !_isVoicePlaying) {
+        return;
+      }
       await _voicePlayer?.setReleaseMode(ReleaseMode.stop);
-      if (generation != _operationGeneration || !_isVoicePlaying) return;
+      if (_isDisposed ||
+          generation != _operationGeneration ||
+          !_isVoicePlaying) {
+        return;
+      }
+      await _applyVoiceVolume();
+      if (_isDisposed ||
+          generation != _operationGeneration ||
+          !_isVoicePlaying) {
+        return;
+      }
+      _activeVoiceGeneration = generation;
       await _voicePlayer?.play(AssetSource(_cleanAssetPath(assetPath)));
     } catch (e) {
+      if (_activeVoiceGeneration == generation) {
+        _activeVoiceGeneration = 0;
+      }
       debugPrint('[AudioService] Hardware voice playback fallback: $e');
     }
   }
@@ -225,6 +397,7 @@ class AudioService implements AudioServiceBase {
   Future<void> playVoiceFile(String filePath) async {
     if (_isDisposed) return;
     final generation = ++_operationGeneration;
+    _activeVoiceGeneration = 0;
 
     // Same invariant as playPeerAudio: ringtone stops before the voice starts.
     final ringtoneStopped = await _stopRingtonePlayer();
@@ -242,10 +415,30 @@ class AudioService implements AudioServiceBase {
     if (!_enableHardware || _voicePlayer == null) return;
 
     try {
+      await _applyVoiceAudioContext();
+      if (_isDisposed ||
+          generation != _operationGeneration ||
+          !_isVoicePlaying) {
+        return;
+      }
       await _voicePlayer?.setReleaseMode(ReleaseMode.stop);
-      if (generation != _operationGeneration || !_isVoicePlaying) return;
+      if (_isDisposed ||
+          generation != _operationGeneration ||
+          !_isVoicePlaying) {
+        return;
+      }
+      await _applyVoiceVolume();
+      if (_isDisposed ||
+          generation != _operationGeneration ||
+          !_isVoicePlaying) {
+        return;
+      }
+      _activeVoiceGeneration = generation;
       await _voicePlayer?.play(DeviceFileSource(filePath));
     } catch (e) {
+      if (_activeVoiceGeneration == generation) {
+        _activeVoiceGeneration = 0;
+      }
       debugPrint('[AudioService] Hardware voice file playback fallback: $e');
     }
   }
@@ -271,6 +464,37 @@ class AudioService implements AudioServiceBase {
   }
 
   @override
+  Future<void> playPreviewAsset(String assetPath) async {
+    if (_isDisposed) return;
+    final generation = ++_previewGeneration;
+    _isPreviewPlaying = true;
+    debugPrint('[AudioService] Preview asset triggered: $assetPath');
+
+    if (!_enableHardware || _previewPlayer == null) return;
+
+    try {
+      await _previewPlayer?.stop();
+      if (_isDisposed ||
+          generation != _previewGeneration ||
+          !_isPreviewPlaying) {
+        return;
+      }
+      await _previewPlayer?.setReleaseMode(ReleaseMode.stop);
+      if (_isDisposed ||
+          generation != _previewGeneration ||
+          !_isPreviewPlaying) {
+        return;
+      }
+      await _previewPlayer?.play(AssetSource(_cleanAssetPath(assetPath)));
+    } catch (e) {
+      if (generation == _previewGeneration) {
+        _isPreviewPlaying = false;
+      }
+      debugPrint('[AudioService] Preview asset playback fallback: $e');
+    }
+  }
+
+  @override
   Future<void> stopPreview() async {
     _previewGeneration++;
     _isPreviewPlaying = false;
@@ -286,6 +510,7 @@ class AudioService implements AudioServiceBase {
 
   @override
   Future<void> stopVoice() async {
+    _activeVoiceGeneration = 0;
     _isVoicePlaying = false;
     if (_voicePlayer != null) {
       try {
@@ -300,10 +525,13 @@ class AudioService implements AudioServiceBase {
   @override
   Future<void> stopAll() async {
     _operationGeneration++;
+    _activeVoiceGeneration = 0;
     _previewGeneration++;
     _isRingtonePlaying = false;
     _isVoicePlaying = false;
     _isPreviewPlaying = false;
+    _isSpeakerEnabled = false;
+    _isVoiceMuted = false;
     _currentAsset = null;
 
     // Independent stops ensure failure of one player does not block the other
@@ -339,6 +567,19 @@ class AudioService implements AudioServiceBase {
     if (_isDisposed) return;
     _isDisposed = true;
     await stopAll();
+
+    try {
+      await _voiceCompleteSub?.cancel();
+    } catch (e) {
+      debugPrint(
+          '[AudioService] Error cancelling voice completion listener: $e');
+    } finally {
+      _voiceCompleteSub = null;
+    }
+
+    if (!_voiceCompleteController.isClosed) {
+      await _voiceCompleteController.close();
+    }
 
     try {
       await _ringtonePlayer?.dispose();

@@ -30,9 +30,17 @@ class _MockAudioService implements AudioServiceBase {
   @override
   Future<void> playPreviewFile(String filePath) async {}
   @override
+  Future<void> playPreviewAsset(String assetPath) async {}
+  @override
   Future<void> stopPreview() async {}
   @override
   Future<void> stopVoice() async {}
+  @override
+  Future<void> setSpeakerEnabled(bool enabled) async {}
+  @override
+  Future<void> setVoiceMuted(bool muted) async {}
+  @override
+  Stream<void> get onVoiceComplete => const Stream<void>.empty();
   @override
   Future<void> stopAll() async {}
   @override

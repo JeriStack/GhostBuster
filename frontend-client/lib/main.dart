@@ -6,13 +6,17 @@ import 'package:provider/provider.dart';
 import 'l10n/app_localizations.dart';
 import 'providers/call_provider.dart';
 import 'screens/screen_preview_host.dart';
+import 'services/setup_preferences_store.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Restore the saved light/dark choice before the first frame so the app
-  // doesn't flash the wrong theme on launch.
+  // Restore saved setup preferences and light/dark choice before the first
+  // frame so the app doesn't flash default settings or the wrong theme.
+  final callProvider = CallProvider(preferencesStore: SetupPreferencesStore());
+  await callProvider.loadPreferences();
+
   final themeController =
       ThemeController(store: SharedPreferencesThemeModeStore());
   await themeController.load();
@@ -26,7 +30,12 @@ Future<void> main() async {
     ),
   );
 
-  runApp(GhostBusterApp(themeController: themeController));
+  runApp(
+    GhostBusterApp(
+      provider: callProvider,
+      themeController: themeController,
+    ),
+  );
 }
 
 /// Root widget for the GhostBuster application.

@@ -11,12 +11,13 @@ GhostBuster/
 ├── .github/workflows/flutter-ci.yml   # CI: Flutter format, analyze, test, Android APK & Python checks
 ├── docs/                              # Categorized documentation hub
 │   ├── README.md                      # Documentation index
+│   ├── assets/                        # Official mascot & documentation artwork
 │   ├── architecture/                  # System architecture, state machine & lifecycle specs
 │   ├── features/                      # Feature-specific designs & privacy specs
 │   └── engineering/                   # Testing, CI, platform limitations & v2 backlog
 ├── frontend-client/                   # Primary Flutter client (Android, iOS, Web)
 ├── backend-tools/                     # Local Python dev CLI for offline TTS, validation & staging
-├── backend-server/                    # Optional FastAPI + SQLite companion service (not required offline)
+├── backend-server/                    # Optional FastAPI + SQLite companion service (unused by default offline app)
 ├── CONTRIBUTING.md                    # Branching, commit & PR workflow
 ├── LICENSE                            # MIT License
 └── README.md                          # Project overview & quickstart
@@ -28,11 +29,11 @@ GhostBuster/
 
 | Layer | Directory / Files | Responsibility |
 | :--- | :--- | :--- |
-| **Entry & Theme** | `main.dart`, `theme/app_theme.dart` | App bootstrap, `GhostPalette` light/dark theme extension, locale delegates. |
-| **Models** | `models/call_state.dart`, `models/voice_scenario.dart`, `models/api_models.dart` | `CallLifecycleState` (`CallState`), `CallerPersona`, `RingtoneOption`, `CallSession`, `VoiceScenario`. |
-| **State Controllers** | `providers/call_provider.dart`, `providers/voice_script_manager_controller.dart` | Single-owner call state machine, countdown/active timers, wake-lock toggle, recording/preview controller. |
-| **Services** | `services/audio_service.dart`, `services/device_services.dart`, `services/voice_recorder.dart`, `services/voice_scenario_store.dart`, `services/api_client.dart` | Dual-player audio sequencing, Android keep-screen-on channel, asset probe, AAC recording, local storage, optional API fallback client. |
-| **Screens** | `screens/screen_preview_host.dart`, `screens/stealth_trigger.dart`, `screens/countdown_screen.dart`, `screens/incoming_call_ui.dart`, `screens/active_call_ui.dart`, `screens/call_ended_screen.dart`, `screens/voice_script_manager_screen.dart` | Presentation and user intent forwarding (no independent call timers in screens). |
+| **Entry & Theme** | `main.dart`, `theme/app_theme.dart` | App bootstrap, startup setup preference hydration, `GhostPalette` light/dark theme extension, locale delegates. |
+| **Models** | `models/call_state.dart`, `models/voice_scenario.dart`, `models/api_models.dart` | `CallLifecycleState` (`CallState`), `CallerPersona`, `RingtoneOption`, `CallSession` (including `ringingTimeoutSeconds` & `autoEndOnVoiceComplete`), `VoiceScenario`. |
+| **State Controllers** | `providers/call_provider.dart`, `providers/voice_script_manager_controller.dart` | Single-owner call state machine, Stealth Blackout state, persisted setup state, countdown/ringing-timeout/active timers, wake-lock & vibration toggles, recording/preview controller. |
+| **Services** | `services/audio_service.dart`, `services/setup_preferences_store.dart`, `services/device_services.dart`, `services/voice_recorder.dart`, `services/voice_scenario_store.dart`, `services/api_client.dart` | Isolated ringtone/voice/preview audio sequencing (`playPreviewFile` & `playPreviewAsset`), earpiece/speakerphone routing & live mute (`setSpeakerEnabled`, `setVoiceMuted`), generation-guarded `onVoiceComplete`, validated `shared_preferences` setup persistence, Android keep-screen-on channel, `RingVibrationController`, asset probe, AAC recording, local voice store, and optional companion API client (unused by default). |
+| **Screens** | `screens/screen_preview_host.dart`, `screens/stealth_trigger.dart`, `screens/stealth_blackout_screen.dart`, `screens/countdown_screen.dart`, `screens/incoming_call_ui.dart`, `screens/active_call_ui.dart`, `screens/call_ended_screen.dart`, `screens/voice_script_manager_screen.dart` | Presentation and user intent forwarding—including pitch-black OLED Stealth Blackout Mode (no independent call timers and zero background network calls in mobile screens). |
 | **Widgets** | `widgets/slide_button.dart`, `widgets/dial_pad_button.dart`, `widgets/call_screen_components.dart`, `widgets/ghost_logo.dart` | Reusable call UI primitives, accessible slide-to-answer control, brand logo. |
 | **Localization** | `l10n/app_{en,tl,ceb}.arb` + generated `app_localizations*.dart` | English (`en`), Tagalog (`tl`), and Cebuano/Bisaya (`ceb`) resources via `flutter gen-l10n`. |
 
@@ -59,37 +60,74 @@ configuration ──[startCountdown]──▶ countdown ──[timer reaches 0]�
 | `configuration` | `startCountdown()` with valid delay (`10..180`s) | Store scenario/delay, enable keep-screen-on, start single periodic countdown timer (silent). | `countdown` |
 | `configuration` | Invalid delay or duplicate trigger | Safely reject; no timer or audio started. | `configuration` |
 | `countdown` | Tick with time remaining | Decrement remaining time; remain silent. | `countdown` |
-| `countdown` | Timer reaches `0` | Cancel countdown timer; start looping ringtone. | `ringing` |
-| `countdown` | `cancelCountdown()` | Cancel timer, release keep-screen-on, preserve user setup. | `configuration` |
-| `ringing` | `answerCall()` | Stop ringtone **before** starting selected recorded voice file (or persona asset); start simulated duration timer. | `active` |
-| `ringing` | `declineCall()` / `handleRingingTimeout()` | Stop all audio, preserve setup, record `00:00` duration. | `ended` |
-| `active` | `endCall()` | Stop voice playback & duration timer, freeze duration. | `ended` |
+| `countdown` | Timer reaches `0` | Cancel countdown timer; auto-exit Stealth Blackout; start looping ringtone, `RingVibrationController`, and optional ringing timeout timer (if `ringingTimeoutSeconds > 0`). | `ringing` |
+| `countdown` | `cancelCountdown()` | Cancel timer, release keep-screen-on (unless remaining in Stealth Blackout), preserve user setup. | `configuration` |
+| `ringing` | `answerCall()` | Stop ringing timeout timer, vibration, and ringtone **before** starting selected recorded voice file (or persona asset) via earpiece-by-default routing; reset speaker/mute state; start simulated duration timer. | `active` |
+| `ringing` | `declineCall()` / `handleRingingTimeout()` | Cancel ringing timeout timer, stop vibration & all audio, preserve setup, record `00:00` duration. | `ended` |
+| `active` | `endCall()` (manual or optional `onVoiceComplete` auto-end) | Stop voice playback & duration timer, reset speaker/mute audio state, freeze duration. | `ended` |
 | `ended` | `returnToSetup()` | Idempotent `stopAll()`, release keep-screen-on, retain setup choices. | `configuration` |
-| Any active state | App `paused`/`hidden`/`detached` or `reset()` | Cancel timers, stop all audio, release keep-screen-on, return safely to `configuration`. | `configuration` |
+| Any active state | App `paused`/`hidden`/`detached` or `reset()` | Cancel timers, stop vibration & all audio, exit Stealth Blackout, release keep-screen-on, return safely to `configuration`. | `configuration` |
 
 ### Core Invariants
-- Only one simulated call session and timer may run at a time.
-- Ringtone loops **only** in `ringing` and is always stopped before voice playback starts.
+- Only one simulated call session and timer may run at a time (including at most one cancelable automatic ringing timeout timer when `ringingTimeoutSeconds > 0`).
+- Ringtone loops and ring vibration pulses run **only** in `ringing`; both are always stopped before voice playback starts or on decline/timeout/cancel/lifecycle abort/dispose.
 - If stopping the ringtone throws, voice playback is skipped to prevent audio overlap.
-- Generation guards discard stale async audio callbacks after hang-up, reset, or disposal.
-- `stopAll()` and `dispose()` are idempotent and contain player errors safely.
+- Generation guards discard stale async audio callbacks and stale `onVoiceComplete` events after hang-up, stop, reset, superseded playback, or disposal.
+- `stopAll()` and `dispose()` are idempotent and contain player and platform errors safely.
 
 ---
 
-## 4. Audio Pipeline & Assets
+## 4. Audio Realism, Routing & Vibration Pipeline
 
-`AudioService` maintains isolated players for looping ringtones, call voice playback, and voice-manager previews:
+`AudioService` maintains three isolated players—looping ringtone, call voice playback, and preview playback—so preview actions never interfere with active call sequencing:
 
 1. **Ringtones (5 bundled, Pixabay license):** `telephone` (default), `ringing`, `classic`, `modern1`, `modern2` under `frontend-client/assets/audio/`. See [`frontend-client/assets/audio/README.md`](../../frontend-client/assets/audio/README.md) for licensing details.
-2. **Voice Audio Precedence on Answer:**
+2. **Isolated Preview Playback (`playPreviewFile` & `playPreviewAsset`):**
+   - `playPreviewFile(String path)` previews saved local voice recordings inside the [Voice Script Manager](../features/voice-script-manager.md).
+   - `playPreviewAsset(String assetPath)` auditions bundled ringtones directly on the setup screen (`stealth_trigger.dart`). Both preview paths are generation-guarded against stale async callbacks, degrade safely if an asset/file is missing, and are blocked while a simulated call is `ringing` or `active`.
+   - Ringtone previews stop automatically when the user switches ringtones, enters Stealth Blackout Mode, navigates to the Voice Script Manager, arms the countdown, or leaves the setup screen.
+3. **Earpiece-by-Default vs. Loudspeaker Audio Routing & Live Mute:**
+   - **Ringtone audio context:** Routes through the loudspeaker (`isSpeakerphoneOn: true`, `AndroidUsageType.notificationRingtone`, `AndroidContentType.sonification`, `AndroidAudioFocus.gainTransient`, iOS `AVAudioSessionCategory.playback`).
+   - **Voice audio context (earpiece by default):** Routes peer/recorded speech through the earpiece (`isSpeakerphoneOn: false`, `AndroidAudioMode.inCommunication`, `AndroidUsageType.voiceCommunication`, `AndroidContentType.speech`, `AndroidAudioFocus.gainTransient`, iOS `AVAudioSessionCategory.playAndRecord` without `defaultToSpeaker`).
+   - **Live in-call toggles:** `AudioService.setSpeakerEnabled(bool)` switches live between earpiece (`false`) and loudspeaker (`true`, enabling iOS `AVAudioSessionOptions.defaultToSpeaker`), and `AudioService.setVoiceMuted(bool)` toggles voice volume (`0.0` / `1.0`). Both are wired from `ActiveCallScreen` through `CallProvider.toggleSpeaker()` / `toggleMute()`, contain platform errors safely, and reset cleanly on answer, end, reset, and `stopAll()`.
+4. **Generation-Guarded `onVoiceComplete` & Optional Auto-End:**
+   - `AudioService.onVoiceComplete` emits once when a bundled persona voice or user-recorded voice file finishes naturally.
+   - Guarded by operation and active-voice generation tokens so it **never** fires after `stopVoice()`, `stopAll()`, `dispose()`, playback errors, or a superseded playback request.
+   - `CallProvider` subscribes to `onVoiceComplete` (cancelled in `dispose()`): when `state == CallLifecycleState.active` and `autoEndOnVoiceComplete` is enabled, it automatically triggers `endCall()`.
+5. **Voice Audio Precedence on Answer:**
    - First: user-selected on-device recording from the [Voice Script Manager](../features/voice-script-manager.md) (`DeviceFileSource`).
    - Fallback: bundled persona asset (`CallerPersona.audioTrackAsset`), if staged.
-   - Missing assets never crash the app; `AudioService` logs and degrades safely, and `AssetProbe` surfaces a non-blocking audio readiness warning on setup.
+   - Missing assets never crash the app; `AudioService` logs and degrades safely, and `AssetProbe` surfaces a non-blocking, **actionable** audio readiness banner on setup with a direct button to open the Voice Script Manager and record a voice clip.
+6. **Synced Ring Vibration & Configurable Automatic Ringing Timeout:**
+   - **`RingVibrationController` (`services/device_services.dart`):** Injectable interface with default `HapticRingVibrationController` pulsing `HapticFeedback.heavyImpact` on a `1200ms` cadence with zero extra native plugins or permissions and full platform-exception containment. Started by `CallProvider` on entering `ringing` and halted immediately on answer, decline, timeout, cancel, end, reset, lifecycle abort, and dispose.
+   - **Automatic ringing timeout (`ringingTimeoutSeconds`):** Configurable on setup (`Off / 0`, `20s`, `35s`, `60s`; default `0` = never). When `> 0`, entering `ringing` arms a single cancelable timer that calls `handleRingingTimeout()`, stopping audio and vibration and transitioning cleanly to `ended` (`00:00`).
 
 ---
 
-## 5. Lifecycle & Keep-Screen-On Policy
+## 5. Stealth Blackout Mode (`StealthBlackoutScreen`)
 
-- **Foreground-only countdown:** Dart `Timer.periodic` runs while the app is foregrounded. Leaving the app (`paused`, `hidden`, `detached`) cancels active timers and audio cleanly. Brief `inactive` overlays (e.g., pulling down the notification shade) do not cancel the countdown.
-- **Android Keep-Screen-On:** `CallProvider` toggles `FLAG_KEEP_SCREEN_ON` over the `ghostbuster/screen` platform channel (`MainActivity.kt`) during `countdown`, `ringing`, and `active`, and clears it on return/cancel/dispose.
+Stealth Blackout Mode (`frontend-client/lib/screens/stealth_blackout_screen.dart`) lets users place their phone face-up looking turned off or locked while keeping the foreground countdown active:
+
+- **Pitch-black OLED & Immersive UI:** Renders a pure `#000000` full-screen surface, enables `SystemUiMode.immersiveSticky` on mount (hiding system status/navigation bars), and restores `SystemUiMode.edgeToEdge` on dispose.
+- **Covert Gestures & Haptic Confirmation:**
+  - **Double-tap anywhere (while idle):** Arms the simulated call via `CallProvider.startCountdown()` with a subtle haptic confirmation (`HapticFeedback.mediumImpact`). Subsequent double-taps while counting down are ignored to prevent double-triggering.
+  - **Long-press anywhere (or system back via `PopScope`):** Cancels any active countdown and exits Stealth Blackout Mode with a haptic pulse (`HapticFeedback.heavyImpact`).
+- **Auto-Fading Hint & Accessibility:** Displays an ultra-low-contrast hint (`#38FFFFFF`) that fades to opacity `0.0` after 3 seconds (re-shown briefly on arm, never re-shown on countdown ticks). Exposes localized `Semantics` action nodes and keyboard shortcuts (`Enter`/`Space` to arm, `Escape` to exit) so screen-reader and keyboard users are never trapped.
+- **State Ownership & Auto-Exit:** `StealthBlackoutScreen` owns zero countdown timers. `CallProvider` owns `isStealthBlackout`, permits entry (`enterStealthBlackout()`) only in `configuration` or `countdown`, holds `FLAG_KEEP_SCREEN_ON` for the entire blackout session, and automatically exits blackout upon entering `ringing`, `ended`, `reset()`, or foreground lifecycle abort.
+
+---
+
+## 6. Setup Persistence & Zero-Telemetry Offline Policy
+
+- **`SetupPreferencesStore` (`frontend-client/lib/services/setup_preferences_store.dart`):** Persists user setup choices—caller `personaId`, `ringtoneId`, `delaySeconds` (`10..180`), `scriptLanguage`, `localeOverride` (or device default when `null`), `ringingTimeoutSeconds` (`0` or `15..120`, fallback `0`), and `autoEndOnVoiceComplete` (`bool`, fallback `false`)—using `shared_preferences` with an injectable storage backend for deterministic unit testing.
+  - Hydrated once at app startup (`main.dart` → `CallProvider.loadPreferences()`) and auto-persisted on setup updates (`setPersona`, `setRingtone`, `setDelaySeconds`, `setScriptLanguage`, `setLocale`, `useSystemLocale`, `setRingingTimeoutSeconds`, `setAutoEndOnVoiceComplete`).
+  - Loaded values are validated against allowed bounds and catalogs; missing, corrupt, or out-of-range entries safely fall back to defaults without throwing, preserving full backwards compatibility with v1 JSON payloads that omit v2.1 keys.
+- **Strictly Offline-First & Zero-Telemetry Mobile Flow:** The Flutter mobile call flow makes **zero** network requests at runtime. Setup escape scripts are generated from local offline trilingual templates (`en`/`tl`/`ceb`), and `CallEndedScreen` does not transmit session telemetry. `backend-server/` and `services/api_client.dart` remain in the repository strictly as an optional companion module unused by default.
+
+---
+
+## 7. Lifecycle & Keep-Screen-On Policy
+
+- **Foreground-only countdown:** Dart `Timer.periodic` runs while the app is foregrounded. Leaving the app (`paused`, `hidden`, `detached`) cancels active timers, vibration, Stealth Blackout, and audio cleanly. Brief `inactive` overlays (e.g., pulling down the notification shade) do not cancel the countdown.
+- **Android Keep-Screen-On:** `CallProvider` toggles `FLAG_KEEP_SCREEN_ON` over the `ghostbuster/screen` platform channel (`MainActivity.kt`) whenever `isStealthBlackout` is true or the call state is `countdown`, `ringing`, or `active`, and clears it on return/cancel/exit/dispose.
 - **Honest simulation:** GhostBuster never places cellular calls, never spoofs carrier telephony, and does not guarantee background/locked-device timer execution.

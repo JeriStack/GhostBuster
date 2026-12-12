@@ -431,4 +431,39 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get themeDark => 'Madilim';
+
+  @override
+  String get setupPreviewRingtone => 'Pakinggan ang ringtone';
+
+  @override
+  String get setupStopRingtonePreview => 'Itigil ang preview ng ringtone';
+
+  @override
+  String get setupRecordVoiceCta => 'Mag-record ng voice script';
+
+  @override
+  String get setupStealthBlackout => 'Palihim na Blackout';
+
+  @override
+  String get stealthBlackoutHint =>
+      'I-double tap para ihanda · Pindutin nang matagal para lumabas';
+
+  @override
+  String get stealthBlackoutArmedHint =>
+      'Nakahanda · Pindutin nang matagal para ikansela';
+
+  @override
+  String get stealthBlackoutArmAction => 'Ihanda ang huwad na tawag';
+
+  @override
+  String get stealthBlackoutExitAction => 'Lumabas sa palihim na mode';
+
+  @override
+  String get setupRingingTimeoutLabel => 'Oras ng pagtunog';
+
+  @override
+  String get setupRingingTimeoutOff => 'Hindi kailanman';
+
+  @override
+  String get setupAutoEndVoiceLabel => 'Kusang ibaba kapag natapos ang boses';
 }
