@@ -102,6 +102,24 @@ class MockAudioService implements AudioServiceBase {
     callLog.add('stopVoice');
   }
 
+  bool isSpeakerEnabled = false;
+  bool isVoiceMuted = false;
+
+  @override
+  Stream<void> get onVoiceComplete => const Stream<void>.empty();
+
+  @override
+  Future<void> setSpeakerEnabled(bool enabled) async {
+    isSpeakerEnabled = enabled;
+    callLog.add('setSpeakerEnabled:$enabled');
+  }
+
+  @override
+  Future<void> setVoiceMuted(bool muted) async {
+    isVoiceMuted = muted;
+    callLog.add('setVoiceMuted:$muted');
+  }
+
   @override
   Future<void> stopAll() async {
     stopAllCount++;

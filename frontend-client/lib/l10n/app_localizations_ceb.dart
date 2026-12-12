@@ -440,4 +440,31 @@ class AppLocalizationsCeb extends AppLocalizations {
 
   @override
   String get setupRecordVoiceCta => 'Pag-record og voice script';
+
+  @override
+  String get setupStealthBlackout => 'Tago nga Blackout';
+
+  @override
+  String get stealthBlackoutHint =>
+      'I-double tap aron andamon · Pindota og dugay aron mogawas';
+
+  @override
+  String get stealthBlackoutArmedHint =>
+      'Andam na · Pindota og dugay aron ikansela';
+
+  @override
+  String get stealthBlackoutArmAction => 'Andama ang pekeng tawag';
+
+  @override
+  String get stealthBlackoutExitAction => 'Gawas sa tago nga mode';
+
+  @override
+  String get setupRingingTimeoutLabel => 'Oras sa pagtingog';
+
+  @override
+  String get setupRingingTimeoutOff => 'Dili gyud';
+
+  @override
+  String get setupAutoEndVoiceLabel =>
+      'Awtomatikong undangon kon mahuman ang tingog';
 }

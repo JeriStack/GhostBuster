@@ -921,6 +921,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Record a voice script'**
   String get setupRecordVoiceCta;
+
+  /// Button label to launch Stealth Blackout mode from setup
+  ///
+  /// In en, this message translates to:
+  /// **'Stealth Blackout'**
+  String get setupStealthBlackout;
+
+  /// Subtle fading hint on the idle Stealth Blackout screen
+  ///
+  /// In en, this message translates to:
+  /// **'Double-tap to arm · Long-press to exit'**
+  String get stealthBlackoutHint;
+
+  /// Subtle fading hint on the armed Stealth Blackout screen
+  ///
+  /// In en, this message translates to:
+  /// **'Armed · Long-press to cancel'**
+  String get stealthBlackoutArmedHint;
+
+  /// Accessibility action label to arm a simulated call from Stealth Blackout mode
+  ///
+  /// In en, this message translates to:
+  /// **'Arm simulated call'**
+  String get stealthBlackoutArmAction;
+
+  /// Accessibility action label to exit Stealth Blackout mode
+  ///
+  /// In en, this message translates to:
+  /// **'Exit stealth mode'**
+  String get stealthBlackoutExitAction;
+
+  /// Label for the ringing auto-timeout selector on setup
+  ///
+  /// In en, this message translates to:
+  /// **'Ringing timeout'**
+  String get setupRingingTimeoutLabel;
+
+  /// Option label disabling automatic ringing timeout
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get setupRingingTimeoutOff;
+
+  /// Toggle label to automatically end the call after the voice recording finishes
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-hang-up when voice ends'**
+  String get setupAutoEndVoiceLabel;
 }
 
 class _AppLocalizationsDelegate

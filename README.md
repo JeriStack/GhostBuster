@@ -19,11 +19,13 @@
 
 **GhostBuster** simulates a controlled incoming phone call sequence locally on-device—no cellular network, no telephony spoofing, no background telemetry, and no cloud backend required. Users configure a caller persona, preview and select a ringtone, set a countdown delay, and optionally record a custom on-device voice script, then arm the countdown, slide (or tap) to answer, play their chosen voice script, and hang up cleanly.
 
-### Key Capabilities (v2.0)
+### Key Capabilities (v2.1)
+- **Stealth Blackout Mode**: Pitch-black OLED (`#000000`) full-screen mode (`StealthBlackoutScreen`) using `SystemUiMode.immersiveSticky` and `FLAG_KEEP_SCREEN_ON`, covert double-tap to arm, long-press (or back) to cancel/exit with haptic feedback, auto-fading hints, and localized screen-reader & keyboard accessibility.
+- **Audio Realism & Call Controls**: Earpiece-by-default voice audio routing with live loudspeaker (`setSpeakerEnabled`) and mute (`setVoiceMuted`) toggles during active calls, transient audio-focus contexts, synced incoming ring vibration (`RingVibrationController`), configurable automatic ringing timeout (`Off` / `20s` / `35s` / `60s`), and optional auto-hang-up on natural voice completion (`onVoiceComplete`).
 - **Strictly Offline-First & Zero Telemetry**: Core call simulation, 5 licensed Pixabay ringtones, local trilingual escape script templates (`en`/`tl`/`ceb`), and on-device voice recordings run completely offline with zero silent HTTP requests or session telemetry.
-- **Persisted Setup Preferences**: `SetupPreferencesStore` automatically saves and restores your caller persona, ringtone, countdown delay (`10–180s`), script language, and UI locale across app restarts via `shared_preferences`.
-- **Ringtone Preview & Actionable Onboarding**: Audition bundled ringtones directly on the setup screen before arming (auto-stopped on ringtone change, navigation, or countdown start), paired with an actionable missing-voice readiness banner that opens the Voice Script Manager in one tap.
-- **Centralized State Machine**: Single-owner `CallProvider` managing `configuration → countdown → ringing → active → ended` transitions, timers, wake-lock (`FLAG_KEEP_SCREEN_ON` on Android), and race-safe audio sequencing.
+- **Persisted Setup Preferences**: `SetupPreferencesStore` automatically saves and restores your caller persona, ringtone, countdown delay (`10–180s`), ringing timeout, auto-end toggle, script language, and UI locale across app restarts via `shared_preferences`.
+- **Ringtone Preview & Actionable Onboarding**: Audition bundled ringtones directly on the setup screen before arming (auto-stopped on ringtone change, Stealth Blackout entry, navigation, or countdown start), paired with an actionable missing-voice readiness banner that opens the Voice Script Manager in one tap.
+- **Centralized State Machine**: Single-owner `CallProvider` managing `configuration → countdown → ringing → active → ended` transitions, timers, wake-lock (`FLAG_KEEP_SCREEN_ON` on Android), vibration, and race-safe audio sequencing.
 - **In-App Voice Script Manager**: Record, preview, save, rename, delete, and assign custom voice scripts stored in app-private storage.
 - **Trilingual Localization & Themes**: Native **English (`en`)**, **Tagalog (`tl`)**, and **Cebuano / Bisaya (`ceb`)** UI with in-app language switching and built-in light/dark `GhostPalette` themes alongside an authentic dark call-screen UI.
 
@@ -62,8 +64,8 @@ GhostBuster/
 │   │   ├── l10n/                   # ARB localization sources (en, tl, ceb) & generated delegates
 │   │   ├── models/                 # CallLifecycleState, CallerPersona, RingtoneOption, VoiceScenario
 │   │   ├── providers/              # CallProvider & VoiceScriptManagerController
-│   │   ├── screens/                # Setup, countdown, incoming, active, ended & voice manager screens
-│   │   ├── services/               # AudioService, SetupPreferencesStore, device services, recorder, voice store, optional API client
+│   │   ├── screens/                # Setup, stealth_blackout_screen.dart, countdown, incoming, active, ended & voice manager screens
+│   │   ├── services/               # AudioService (routing/mute/onVoiceComplete), SetupPreferencesStore, RingVibrationController, device services, recorder, voice store, optional API client
 │   │   ├── theme/                  # Light & dark GhostPalette themes
 │   │   └── widgets/                # SlideButton, DialPadButton, GhostLogo & call components
 │   ├── test/                       # Unit, widget, timing, persistence, audio-ordering & layout tests
