@@ -1,21 +1,31 @@
-# GhostBuster 👻
+<p align="center">
+  <img src="docs/assets/ghostbuster-mascot.jpg" alt="GhostBuster Mascot" width="220" />
+</p>
 
-> **Hacktoberfest Cebu 2026 Winner — Most Funny / Easter Egg · VC Devs (Team VCDev's)** *(Cebu Tech Community · October 26, 2026)*
+<h1 align="center">GhostBuster 👻</h1>
 
-An open-source, offline-first Flutter application for orchestrating tactical social escapes using realistic simulated incoming calls, custom countdown delays, bundled ringtones, on-device voice script recordings, and trilingual localization.
+<p align="center">
+  <strong>Hacktoberfest Cebu 2026 Winner — Most Funny / Easter Egg · VC Devs (Team VCDev's)</strong><br />
+  <em>Cebu Tech Community · October 26, 2026</em>
+</p>
+
+<p align="center">
+  An open-source, strictly offline-first, zero-telemetry Flutter application for orchestrating tactical social escapes using realistic simulated incoming calls, custom countdown delays, bundled ringtones, on-device voice script recordings, and trilingual localization.
+</p>
 
 ---
 
 ## 1. Project Overview
 
-**GhostBuster** simulates a controlled incoming phone call sequence locally on-device—no cellular network, no telephony spoofing, and no mandatory cloud backend. Users configure a caller persona, ringtone, delay, and optional on-device voice recording, then arm the countdown, slide (or tap) to answer, play their chosen voice script, and hang up cleanly.
+**GhostBuster** simulates a controlled incoming phone call sequence locally on-device—no cellular network, no telephony spoofing, no background telemetry, and no cloud backend required. Users configure a caller persona, preview and select a ringtone, set a countdown delay, and optionally record a custom on-device voice script, then arm the countdown, slide (or tap) to answer, play their chosen voice script, and hang up cleanly.
 
-### Key Capabilities
-- **Offline-First & Private**: Core call simulation, 5 licensed Pixabay ringtones, and on-device voice recordings work completely offline.
-- **Centralized State Machine**: Single-owner `CallProvider` managing `configuration → countdown → ringing → active → ended` transitions, timers, wake-lock (`FLAG_KEEP_SCREEN_ON` on Android), and audio sequencing.
+### Key Capabilities (v2.0)
+- **Strictly Offline-First & Zero Telemetry**: Core call simulation, 5 licensed Pixabay ringtones, local trilingual escape script templates (`en`/`tl`/`ceb`), and on-device voice recordings run completely offline with zero silent HTTP requests or session telemetry.
+- **Persisted Setup Preferences**: `SetupPreferencesStore` automatically saves and restores your caller persona, ringtone, countdown delay (`10–180s`), script language, and UI locale across app restarts via `shared_preferences`.
+- **Ringtone Preview & Actionable Onboarding**: Audition bundled ringtones directly on the setup screen before arming (auto-stopped on ringtone change, navigation, or countdown start), paired with an actionable missing-voice readiness banner that opens the Voice Script Manager in one tap.
+- **Centralized State Machine**: Single-owner `CallProvider` managing `configuration → countdown → ringing → active → ended` transitions, timers, wake-lock (`FLAG_KEEP_SCREEN_ON` on Android), and race-safe audio sequencing.
 - **In-App Voice Script Manager**: Record, preview, save, rename, delete, and assign custom voice scripts stored in app-private storage.
-- **Trilingual Localization**: Native **English (`en`)**, **Tagalog (`tl`)**, and **Cebuano / Bisaya (`ceb`)** UI with in-app language switching.
-- **Light & Dark Themes**: Built-in `GhostPalette` theme switcher alongside an authentic dark call-screen theme.
+- **Trilingual Localization & Themes**: Native **English (`en`)**, **Tagalog (`tl`)**, and **Cebuano / Bisaya (`ceb`)** UI with in-app language switching and built-in light/dark `GhostPalette` themes alongside an authentic dark call-screen UI.
 
 ---
 
@@ -32,8 +42,10 @@ GhostBuster/
 │   └── pull_request_template.md    # PR verification & privacy checklist
 ├── docs/                           # Categorized documentation hub
 │   ├── README.md                   # Documentation index
+│   ├── assets/
+│   │   └── ghostbuster-mascot.jpg  # Official GhostBuster mascot artwork
 │   ├── architecture/
-│   │   └── overview.md             # System layout, state machine, audio & lifecycle policies
+│   │   └── overview.md             # System layout, state machine, persistence, audio & lifecycle policies
 │   ├── features/
 │   │   └── voice-script-manager.md # On-device voice recording architecture & privacy spec
 │   └── engineering/
@@ -46,15 +58,15 @@ GhostBuster/
 │   │   ├── audio/                  # 5 bundled Pixabay ringtones + audio asset licensing guide
 │   │   └── fonts/                  # Optional custom typography guide (system font fallback)
 │   ├── lib/
-│   │   ├── main.dart               # App entrypoint, theme & provider root
+│   │   ├── main.dart               # App entrypoint, theme, persisted setup bootstrap & provider root
 │   │   ├── l10n/                   # ARB localization sources (en, tl, ceb) & generated delegates
 │   │   ├── models/                 # CallLifecycleState, CallerPersona, RingtoneOption, VoiceScenario
 │   │   ├── providers/              # CallProvider & VoiceScriptManagerController
 │   │   ├── screens/                # Setup, countdown, incoming, active, ended & voice manager screens
-│   │   ├── services/               # AudioService, device services, recorder, local store, API client
+│   │   ├── services/               # AudioService, SetupPreferencesStore, device services, recorder, voice store, optional API client
 │   │   ├── theme/                  # Light & dark GhostPalette themes
 │   │   └── widgets/                # SlideButton, DialPadButton, GhostLogo & call components
-│   ├── test/                       # Unit, widget, timing, audio-ordering & layout tests
+│   ├── test/                       # Unit, widget, timing, persistence, audio-ordering & layout tests
 │   └── README.md                   # Flutter client guide
 ├── backend-tools/                  # Local Python dev CLI (offline TTS, audio validation & staging)
 │   ├── scripts/                    # text_to_speech.py, audio_validation.py, stage_asset.py, clone_peer.py
@@ -62,7 +74,7 @@ GhostBuster/
 │   ├── voice_samples/              # Private authorized input samples (git-ignored)
 │   ├── output_assets/              # Unreviewed local outputs (git-ignored)
 │   └── README.md                   # Audio tooling & consent guide
-├── backend-server/                 # Optional FastAPI + SQLite companion service (not required offline)
+├── backend-server/                 # Optional FastAPI + SQLite companion service (unused by default offline app)
 │   ├── app/                        # Routers, services, SQLAlchemy models & schemas
 │   ├── tests/                      # FastAPI test suite
 │   └── README.md                   # Companion API server guide

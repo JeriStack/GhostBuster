@@ -30,6 +30,8 @@ class _MockAudioService implements AudioServiceBase {
   @override
   Future<void> playPreviewFile(String filePath) async {}
   @override
+  Future<void> playPreviewAsset(String assetPath) async {}
+  @override
   Future<void> stopPreview() async {}
   @override
   Future<void> stopVoice() async {}

@@ -351,5 +351,11 @@
   "themeLight": "Light",
   "@themeLight": { "description": "Theme picker option for the light theme" },
   "themeDark": "Dark",
-  "@themeDark": { "description": "Theme picker option for the dark theme" }
+  "@themeDark": { "description": "Theme picker option for the dark theme" },
+  "setupPreviewRingtone": "Preview ringtone",
+  "@setupPreviewRingtone": { "description": "Tooltip and semantic label to preview the selected ringtone" },
+  "setupStopRingtonePreview": "Stop ringtone preview",
+  "@setupStopRingtonePreview": { "description": "Tooltip and semantic label to stop previewing the ringtone" },
+  "setupRecordVoiceCta": "Record a voice script",
+  "@setupRecordVoiceCta": { "description": "Action button on the missing-voice warning banner to open the Voice Script Manager" }
 }

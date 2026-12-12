@@ -35,6 +35,12 @@ abstract class AudioServiceBase {
   /// can preview without disturbing (or being disturbed by) a call.
   Future<void> playPreviewFile(String filePath);
 
+  /// Preview a bundled audio asset (e.g. a ringtone) on the isolated player.
+  ///
+  /// Independent of the call ringtone/voice players so setup previews never
+  /// disturb (or get disturbed by) a call.
+  Future<void> playPreviewAsset(String assetPath);
+
   /// Stops the preview player.
   Future<void> stopPreview();
 
@@ -267,6 +273,37 @@ class AudioService implements AudioServiceBase {
     } catch (e) {
       _isPreviewPlaying = false;
       debugPrint('[AudioService] Preview playback fallback: $e');
+    }
+  }
+
+  @override
+  Future<void> playPreviewAsset(String assetPath) async {
+    if (_isDisposed) return;
+    final generation = ++_previewGeneration;
+    _isPreviewPlaying = true;
+    debugPrint('[AudioService] Preview asset triggered: $assetPath');
+
+    if (!_enableHardware || _previewPlayer == null) return;
+
+    try {
+      await _previewPlayer?.stop();
+      if (_isDisposed ||
+          generation != _previewGeneration ||
+          !_isPreviewPlaying) {
+        return;
+      }
+      await _previewPlayer?.setReleaseMode(ReleaseMode.stop);
+      if (_isDisposed ||
+          generation != _previewGeneration ||
+          !_isPreviewPlaying) {
+        return;
+      }
+      await _previewPlayer?.play(AssetSource(_cleanAssetPath(assetPath)));
+    } catch (e) {
+      if (generation == _previewGeneration) {
+        _isPreviewPlaying = false;
+      }
+      debugPrint('[AudioService] Preview asset playback fallback: $e');
     }
   }
 

@@ -133,5 +133,8 @@
   "theme": "Tema",
   "themeSystem": "Setting ng device",
   "themeLight": "Maliwanag",
-  "themeDark": "Madilim"
+  "themeDark": "Madilim",
+  "setupPreviewRingtone": "Pakinggan ang ringtone",
+  "setupStopRingtonePreview": "Itigil ang preview ng ringtone",
+  "setupRecordVoiceCta": "Mag-record ng voice script"
 }

@@ -18,18 +18,19 @@ lib/
 │   ├── call_provider.dart                      # Single-owner call state machine, timers, wake-lock & audio triggers
 │   └── voice_script_manager_controller.dart    # On-device recording, preview & CRUD controller
 ├── services/
-│   ├── audio_service.dart                      # Ringtone, voice & preview players with race-safe sequencing
+│   ├── audio_service.dart                      # Ringtone, voice & isolated file/asset preview players with race-safe sequencing
+│   ├── setup_preferences_store.dart            # Validated SharedPreferences store for caller, ringtone, delay, script language & locale
 │   ├── device_services.dart                    # Android FLAG_KEEP_SCREEN_ON channel & AssetProbe
 │   ├── voice_recorder.dart                     # Local AAC (.m4a) microphone recorder wrapper
 │   ├── voice_scenario_store.dart               # App-private audio file + SharedPreferences metadata store
-│   └── api_client.dart                         # Optional companion server client with offline fallback
+│   └── api_client.dart                         # Optional companion server client (unused by default offline mobile flow)
 ├── screens/
 │   ├── screen_preview_host.dart                # Lifecycle observer & state-driven screen router
-│   ├── stealth_trigger.dart                    # Setup screen (caller, delay, ringtone, voice scripts, language, theme)
+│   ├── stealth_trigger.dart                    # Setup screen (caller, delay, ringtone preview, voice onboarding, local scripts, language, theme)
 │   ├── countdown_screen.dart                   # Live foreground countdown & cancel controls
 │   ├── incoming_call_ui.dart                   # Simulated incoming call UI (slide or tap to answer)
 │   ├── active_call_ui.dart                     # Simulated active call UI, duration timer, script card & dial pad
-│   ├── call_ended_screen.dart                  # Summary screen & config-preserving return to setup
+│   ├── call_ended_screen.dart                  # Zero-telemetry call summary & config-preserving return to setup
 │   └── voice_script_manager_screen.dart        # In-app voice recorder & saved scenario manager
 ├── theme/
 │   └── app_theme.dart                          # Light & dark GhostPalette theme extensions + persistence
@@ -82,8 +83,9 @@ flutter run -d chrome  # Web preview
 
 ---
 
-## Assets & Safe Fallback
+## Assets, Persistence & Safe Fallback
 
-- **Ringtones (`assets/audio/`)**: Five licensed Pixabay MP3 ringtones are bundled out of the box (`telephone`, `ringing`, `classic`, `modern1`, `modern2`). See [`assets/audio/README.md`](assets/audio/README.md).
-- **Voice Audio**: Users can record custom voices directly inside the app via **Voice scripts**, or stage optional bundled persona tracks (`peer_mom.mp3`, `peer_landlord.mp3`). Missing tracks degrade gracefully without crashing.
+- **Ringtones (`assets/audio/`)**: Five licensed Pixabay MP3 ringtones are bundled out of the box (`telephone`, `ringing`, `classic`, `modern1`, `modern2`) and can be previewed directly on the setup screen via `AudioService.playPreviewAsset`. See [`assets/audio/README.md`](assets/audio/README.md).
+- **Voice Audio**: Users can record custom voices directly inside the app via **Voice scripts** (or via the actionable missing-voice banner on setup), or stage optional bundled persona tracks (`peer_mom.mp3`, `peer_landlord.mp3`). Missing tracks degrade gracefully without crashing.
+- **Setup Persistence & Offline Guarantees**: Caller persona, ringtone, countdown delay, script language, and UI locale persist locally via `SetupPreferencesStore` (`shared_preferences`). The mobile call flow makes zero network or telemetry requests.
 - **Fonts (`assets/fonts/`)**: System typography fallback is used by default. See [`assets/fonts/README.md`](assets/fonts/README.md).

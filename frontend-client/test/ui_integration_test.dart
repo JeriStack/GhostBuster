@@ -79,6 +79,11 @@ class MockAudioService implements AudioServiceBase {
   }
 
   @override
+  Future<void> playPreviewAsset(String assetPath) async {
+    _isPreviewPlaying = true;
+  }
+
+  @override
   Future<void> stopPreview() async {
     _isPreviewPlaying = false;
   }

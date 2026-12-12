@@ -431,4 +431,13 @@ class AppLocalizationsCeb extends AppLocalizations {
 
   @override
   String get themeDark => 'Ngitngit';
+
+  @override
+  String get setupPreviewRingtone => 'Paminawa ang ringtone';
+
+  @override
+  String get setupStopRingtonePreview => 'Hunonga ang preview sa ringtone';
+
+  @override
+  String get setupRecordVoiceCta => 'Pag-record og voice script';
 }
