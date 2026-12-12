@@ -91,7 +91,21 @@ jobs:
 
       - name: Build debug APK
         # Builds an unsigned debug APK without uploading build artifacts.
-        run: flutter build apk --debug
+        # Retry up to 3 times to absorb transient Maven Central / Gradle 429 rate limits on shared runners.
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Android debug build attempt ${attempt}/3..."
+            if flutter build apk --debug; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 3 ]; then
+              backoff=$((attempt * 20))
+              echo "Build failed (possibly transient network/429 rate limit). Retrying in ${backoff}s..."
+              sleep "${backoff}"
+            fi
+          done
+          exit 1
 
   python-verify:
     name: Python backend-tools check
