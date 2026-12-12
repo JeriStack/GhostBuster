@@ -38,7 +38,7 @@ All Python tests run offline with mocked engines; one optional Windows SAPI inte
 
 ## 2. GitHub Actions CI
 
-Defined in [`.github/workflows/flutter-ci.yml`](../../.github/workflows/flutter-ci.yml) with `permissions: contents: read`, branch concurrency cancellation, per-job timeouts, Gradle caching (`gradle/actions/setup-gradle@v4`), and pinned toolchains (**Flutter `3.47.7`**, **Python `3.11`**, **Java 17**):
+Defined in [`.github/workflows/flutter-ci.yml`](../../.github/workflows/flutter-ci.yml) with `permissions: contents: read`, branch concurrency cancellation, per-job timeouts, Gradle caching (`gradle/actions/setup-gradle@v6`), and pinned toolchains (**Flutter `3.47.7`**, **Python `3.11`**, **Java 17**):
 
 | Job | Working Directory | Timeout | Checks |
 | :--- | :--- | :--- | :--- |
