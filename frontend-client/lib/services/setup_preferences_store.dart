@@ -43,6 +43,13 @@ class SetupPreferences {
   static const int maxDelaySeconds = 180;
   static const String defaultScriptLanguage = 'en';
   static const Set<String> supportedLanguageCodes = {'en', 'tl', 'ceb'};
+  static const int defaultRingingTimeoutSeconds =
+      CallSession.defaultRingingTimeoutSeconds;
+  static const int minRingingTimeoutSeconds =
+      CallSession.minRingingTimeoutSeconds;
+  static const int maxRingingTimeoutSeconds =
+      CallSession.maxRingingTimeoutSeconds;
+  static const bool defaultAutoEndOnVoiceComplete = false;
 
   final String personaId;
   final String ringtoneId;
@@ -53,12 +60,20 @@ class SetupPreferences {
   /// default.
   final String? localeOverride;
 
+  /// Seconds before unanswered ringing times out (`0` = Never, or `15..120`).
+  final int ringingTimeoutSeconds;
+
+  /// Whether active calls automatically hang up when voice playback completes.
+  final bool autoEndOnVoiceComplete;
+
   const SetupPreferences({
     this.personaId = defaultPersonaId,
     this.ringtoneId = defaultRingtoneId,
     this.delaySeconds = defaultDelaySeconds,
     this.scriptLanguage = defaultScriptLanguage,
     this.localeOverride,
+    this.ringingTimeoutSeconds = defaultRingingTimeoutSeconds,
+    this.autoEndOnVoiceComplete = defaultAutoEndOnVoiceComplete,
   });
 
   static const SetupPreferences defaults = SetupPreferences();
@@ -97,6 +112,10 @@ class SetupPreferences {
   static bool isValidLanguageCode(String? code) =>
       code != null && supportedLanguageCodes.contains(code);
 
+  /// Whether [seconds] is `0` (Never) or falls within `[15, 120]`.
+  static bool isValidRingingTimeoutSeconds(int? seconds) =>
+      CallSession.isValidRingingTimeout(seconds);
+
   /// Returns a copy with all fields validated against allowed bounds.
   SetupPreferences sanitized() => SetupPreferences(
         personaId: isValidPersonaId(personaId) ? personaId : defaultPersonaId,
@@ -110,6 +129,11 @@ class SetupPreferences {
             : defaultScriptLanguage,
         localeOverride:
             isValidLanguageCode(localeOverride) ? localeOverride : null,
+        ringingTimeoutSeconds:
+            isValidRingingTimeoutSeconds(ringingTimeoutSeconds)
+                ? ringingTimeoutSeconds
+                : defaultRingingTimeoutSeconds,
+        autoEndOnVoiceComplete: autoEndOnVoiceComplete,
       );
 
   SetupPreferences copyWith({
@@ -119,6 +143,8 @@ class SetupPreferences {
     String? scriptLanguage,
     String? localeOverride,
     bool clearLocaleOverride = false,
+    int? ringingTimeoutSeconds,
+    bool? autoEndOnVoiceComplete,
   }) {
     return SetupPreferences(
       personaId: personaId ?? this.personaId,
@@ -127,6 +153,10 @@ class SetupPreferences {
       scriptLanguage: scriptLanguage ?? this.scriptLanguage,
       localeOverride:
           clearLocaleOverride ? null : (localeOverride ?? this.localeOverride),
+      ringingTimeoutSeconds:
+          ringingTimeoutSeconds ?? this.ringingTimeoutSeconds,
+      autoEndOnVoiceComplete:
+          autoEndOnVoiceComplete ?? this.autoEndOnVoiceComplete,
     );
   }
 
@@ -136,6 +166,8 @@ class SetupPreferences {
         'delay_seconds': delaySeconds,
         'script_language': scriptLanguage,
         'locale_override': localeOverride,
+        'ringing_timeout_seconds': ringingTimeoutSeconds,
+        'auto_end_on_voice_complete': autoEndOnVoiceComplete,
       };
 
   /// Parses [json], validating each field independently and falling back to
@@ -146,6 +178,8 @@ class SetupPreferences {
     final rawDelay = json['delay_seconds'];
     final rawScriptLanguage = json['script_language'];
     final rawLocaleOverride = json['locale_override'];
+    final rawRingingTimeout = json['ringing_timeout_seconds'];
+    final rawAutoEndOnVoiceComplete = json['auto_end_on_voice_complete'];
 
     return SetupPreferences(
       personaId: rawPersona is String && isValidPersonaId(rawPersona)
@@ -165,6 +199,13 @@ class SetupPreferences {
           rawLocaleOverride is String && isValidLanguageCode(rawLocaleOverride)
               ? rawLocaleOverride
               : null,
+      ringingTimeoutSeconds: rawRingingTimeout is int &&
+              isValidRingingTimeoutSeconds(rawRingingTimeout)
+          ? rawRingingTimeout
+          : defaultRingingTimeoutSeconds,
+      autoEndOnVoiceComplete: rawAutoEndOnVoiceComplete is bool
+          ? rawAutoEndOnVoiceComplete
+          : defaultAutoEndOnVoiceComplete,
     );
   }
 
@@ -192,7 +233,9 @@ class SetupPreferences {
           other.ringtoneId == ringtoneId &&
           other.delaySeconds == delaySeconds &&
           other.scriptLanguage == scriptLanguage &&
-          other.localeOverride == localeOverride;
+          other.localeOverride == localeOverride &&
+          other.ringingTimeoutSeconds == ringingTimeoutSeconds &&
+          other.autoEndOnVoiceComplete == autoEndOnVoiceComplete;
 
   @override
   int get hashCode => Object.hash(
@@ -201,6 +244,8 @@ class SetupPreferences {
         delaySeconds,
         scriptLanguage,
         localeOverride,
+        ringingTimeoutSeconds,
+        autoEndOnVoiceComplete,
       );
 
   @override
@@ -209,7 +254,9 @@ class SetupPreferences {
       'ringtoneId: $ringtoneId, '
       'delaySeconds: $delaySeconds, '
       'scriptLanguage: $scriptLanguage, '
-      'localeOverride: $localeOverride)';
+      'localeOverride: $localeOverride, '
+      'ringingTimeoutSeconds: $ringingTimeoutSeconds, '
+      'autoEndOnVoiceComplete: $autoEndOnVoiceComplete)';
 }
 
 /// Persists setup configuration locally using [SetupPreferencesBackend].

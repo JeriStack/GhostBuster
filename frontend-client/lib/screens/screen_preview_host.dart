@@ -9,6 +9,7 @@ import 'active_call_ui.dart';
 import 'call_ended_screen.dart';
 import 'countdown_screen.dart';
 import 'incoming_call_ui.dart';
+import 'stealth_blackout_screen.dart';
 import 'stealth_trigger.dart';
 
 enum _PreviewPage { setup, countdown, incoming, active, ended }
@@ -83,6 +84,17 @@ class _ScreenPreviewHostState extends State<ScreenPreviewHost>
   Widget _buildPage(CallProvider? callProvider) {
     // If CallProvider is available, state-machine lifecycle is the single source of truth
     if (callProvider != null) {
+      if (callProvider.isStealthBlackout &&
+          (callProvider.state == CallLifecycleState.configuration ||
+              callProvider.state == CallLifecycleState.countdown)) {
+        return StealthBlackoutScreen(
+          isCountingDown: callProvider.isCountdownActive,
+          remainingSeconds: callProvider.remainingCountdown,
+          onArm: () => callProvider.startCountdown(),
+          onCancel: () => callProvider.cancelCountdown(),
+          onExit: () => callProvider.exitStealthBlackout(),
+        );
+      }
       return switch (callProvider.state) {
         // StealthTriggerScreen already validates, stores the script and calls
         // startCountdown on the provider; starting it again here was a

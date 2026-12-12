@@ -357,5 +357,21 @@
   "setupStopRingtonePreview": "Stop ringtone preview",
   "@setupStopRingtonePreview": { "description": "Tooltip and semantic label to stop previewing the ringtone" },
   "setupRecordVoiceCta": "Record a voice script",
-  "@setupRecordVoiceCta": { "description": "Action button on the missing-voice warning banner to open the Voice Script Manager" }
+  "@setupRecordVoiceCta": { "description": "Action button on the missing-voice warning banner to open the Voice Script Manager" },
+  "setupStealthBlackout": "Stealth Blackout",
+  "@setupStealthBlackout": { "description": "Button label to launch Stealth Blackout mode from setup" },
+  "stealthBlackoutHint": "Double-tap to arm · Long-press to exit",
+  "@stealthBlackoutHint": { "description": "Subtle fading hint on the idle Stealth Blackout screen" },
+  "stealthBlackoutArmedHint": "Armed · Long-press to cancel",
+  "@stealthBlackoutArmedHint": { "description": "Subtle fading hint on the armed Stealth Blackout screen" },
+  "stealthBlackoutArmAction": "Arm simulated call",
+  "@stealthBlackoutArmAction": { "description": "Accessibility action label to arm a simulated call from Stealth Blackout mode" },
+  "stealthBlackoutExitAction": "Exit stealth mode",
+  "@stealthBlackoutExitAction": { "description": "Accessibility action label to exit Stealth Blackout mode" },
+  "setupRingingTimeoutLabel": "Ringing timeout",
+  "@setupRingingTimeoutLabel": { "description": "Label for the ringing auto-timeout selector on setup" },
+  "setupRingingTimeoutOff": "Never",
+  "@setupRingingTimeoutOff": { "description": "Option label disabling automatic ringing timeout" },
+  "setupAutoEndVoiceLabel": "Auto-hang-up when voice ends",
+  "@setupAutoEndVoiceLabel": { "description": "Toggle label to automatically end the call after the voice recording finishes" }
 }

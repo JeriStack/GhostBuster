@@ -95,6 +95,22 @@ class MockAudioService implements AudioServiceBase {
     _isPlaying = _isRingtonePlaying;
   }
 
+  bool isSpeakerEnabled = false;
+  bool isVoiceMuted = false;
+
+  @override
+  Stream<void> get onVoiceComplete => const Stream<void>.empty();
+
+  @override
+  Future<void> setSpeakerEnabled(bool enabled) async {
+    isSpeakerEnabled = enabled;
+  }
+
+  @override
+  Future<void> setVoiceMuted(bool muted) async {
+    isVoiceMuted = muted;
+  }
+
   @override
   Future<void> stopAll() async {
     stopAllCount++;

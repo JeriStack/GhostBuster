@@ -168,6 +168,8 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
   String _selectedLanguage = 'en';
   String _selectedMode = 'own';
   String _selectedRingtone = RingtoneOption.defaultId;
+  int _selectedRingingTimeout = CallSession.defaultRingingTimeoutSeconds;
+  bool _autoEndOnVoiceComplete = false;
   bool _hasInitializedScript = false;
   bool _isPreviewingRingtone = false;
   int _previewSeq = 0;
@@ -194,6 +196,8 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
           : 10;
       _selectedLanguage = provider.languageCode;
       _selectedRingtone = provider.ringtoneId;
+      _selectedRingingTimeout = provider.ringingTimeoutSeconds;
+      _autoEndOnVoiceComplete = provider.autoEndOnVoiceComplete;
       _situationController.text = provider.situationText;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _readProvider()?.refreshAudioReadiness();
@@ -492,6 +496,10 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     }
     final persona = callProvider?.persona ?? CallerPersona.defaultPersona;
     final isCallActive = callProvider?.isCallAudioActive ?? false;
+    final selectedRingingTimeout =
+        callProvider?.ringingTimeoutSeconds ?? _selectedRingingTimeout;
+    final autoEndOnVoiceComplete =
+        callProvider?.autoEndOnVoiceComplete ?? _autoEndOnVoiceComplete;
     if (isCallActive && _isPreviewingRingtone) {
       _stopRingtonePreview(updateState: false);
     }
@@ -967,6 +975,90 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 14),
+                    _SectionCard(
+                      title:
+                          (l10n?.setupRingingTimeoutLabel ?? 'Ringing timeout')
+                              .toUpperCase(),
+                      icon: Icons.tune_rounded,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Wrap(
+                            spacing: 7,
+                            runSpacing: 7,
+                            children: [
+                              for (final preset
+                                  in CallSession.ringingTimeoutPresets)
+                                _TimeoutChip(
+                                  key: Key('ringing_timeout_chip_$preset'),
+                                  label: _ringingTimeoutLabel(l10n, preset),
+                                  isSelected: selectedRingingTimeout == preset,
+                                  onTap: () {
+                                    setState(
+                                      () => _selectedRingingTimeout = preset,
+                                    );
+                                    callProvider
+                                        ?.setRingingTimeoutSeconds(preset);
+                                  },
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.field,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: c.border),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.timer_off_outlined,
+                                  color: c.muted,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    l10n?.setupAutoEndVoiceLabel ??
+                                        'Auto-hang-up when voice ends',
+                                    style: TextStyle(
+                                      color: c.textPrimary,
+                                      fontSize: 13.5,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Switch(
+                                  key: const Key('auto_end_voice_switch'),
+                                  value: autoEndOnVoiceComplete,
+                                  activeTrackColor: c.accent,
+                                  thumbColor:
+                                      WidgetStateProperty.resolveWith((states) {
+                                    if (states.contains(WidgetState.selected)) {
+                                      return c.onAccent;
+                                    }
+                                    return c.muted;
+                                  }),
+                                  onChanged: (enabled) {
+                                    setState(
+                                      () => _autoEndOnVoiceComplete = enabled,
+                                    );
+                                    callProvider
+                                        ?.setAutoEndOnVoiceComplete(enabled);
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     if (callProvider != null &&
                         (callProvider.ringtoneMissing ||
                             callProvider.voiceMissing)) ...[
@@ -1067,6 +1159,76 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                       ),
                     ),
                     const SizedBox(height: 10),
+                    Semantics(
+                      label: l10n?.setupStealthBlackout ?? 'Stealth Blackout',
+                      button: true,
+                      child: OutlinedButton(
+                        key: const Key('stealth_blackout_button'),
+                        onPressed: callProvider == null
+                            ? null
+                            : () {
+                                final provider = callProvider!;
+                                if (!provider.canEditConfiguration) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        l10n?.errorSimulationActive ??
+                                            'A simulation is already active. Please wait or cancel the current call.',
+                                      ),
+                                    ),
+                                  );
+                                  return;
+                                }
+                                _stopRingtonePreview();
+                                if (provider.validateDelay(_selectedDelay)) {
+                                  provider.setDelaySeconds(_selectedDelay);
+                                }
+                                provider.setSituationText(
+                                    _situationController.text);
+                                provider
+                                    .setVoiceScriptText(_scriptController.text);
+                                provider.enterStealthBlackout();
+                              },
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          foregroundColor: c.textPrimary,
+                          backgroundColor: c.surface,
+                          side: BorderSide(color: c.border),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.visibility_off_rounded,
+                              color: c.accent,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Text(
+                                l10n?.setupStealthBlackout ??
+                                    'Stealth Blackout',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: c.textPrimary,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     Text(
                       l10n?.setupDisclaimer ??
                           'Preview only. No call is scheduled from this screen.',
@@ -1097,6 +1259,13 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
         _readProvider()?.setDelaySeconds(seconds);
       },
     );
+  }
+
+  String _ringingTimeoutLabel(AppLocalizations? l10n, int seconds) {
+    if (seconds == 0) {
+      return l10n?.setupRingingTimeoutOff ?? 'Never';
+    }
+    return '${seconds}s';
   }
 
   /// Localized label for a preset delay value.
@@ -1511,6 +1680,47 @@ class _AudioWarning extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TimeoutChip extends StatelessWidget {
+  const _TimeoutChip({
+    super.key,
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = GhostPalette.of(context);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: isSelected ? c.selectedFill : c.surfaceRaised,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: isSelected ? c.accent : c.border),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isSelected ? c.textPrimary : c.muted,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
       ),
     );

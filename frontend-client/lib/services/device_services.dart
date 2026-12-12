@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -35,5 +37,80 @@ Future<bool> bundleAssetExists(String assetPath) async {
   } catch (error) {
     debugPrint('[AssetProbe] Missing asset $assetPath');
     return false;
+  }
+}
+
+/// Controls tactile vibration pulses while an incoming simulated call is ringing.
+abstract class RingVibrationController {
+  /// Starts periodic ring vibration pulses. Idempotent when already active.
+  void startRingingVibration();
+
+  /// Stops any active ring vibration cadence immediately.
+  void stop();
+
+  /// Permanently stops and releases ring vibration resources.
+  void dispose();
+}
+
+/// Callback that triggers a single haptic/vibration pulse.
+typedef HapticPulseCallback = Future<void> Function();
+
+/// Periodic haptic pulse controller for incoming simulated calls.
+///
+/// Defaults to [HapticFeedback.heavyImpact] so ringing produces a phone-like
+/// vibration cadence without extra native plugins or permissions. Platform
+/// exceptions (synchronous or asynchronous) are safely contained so tests and
+/// non-haptic platforms never crash.
+class HapticRingVibrationController implements RingVibrationController {
+  HapticRingVibrationController({
+    HapticPulseCallback? pulse,
+    Duration interval = defaultInterval,
+  })  : _pulse = pulse ?? HapticFeedback.heavyImpact,
+        _interval = interval;
+
+  /// Default cadence between ring vibration pulses.
+  static const Duration defaultInterval = Duration(milliseconds: 1200);
+
+  final HapticPulseCallback _pulse;
+  final Duration _interval;
+  Timer? _timer;
+  bool _isDisposed = false;
+
+  /// Whether a ringing vibration cadence is currently active.
+  bool get isActive => _timer != null;
+
+  @override
+  void startRingingVibration() {
+    if (_isDisposed || _timer != null) return;
+    _timer = Timer.periodic(_interval, (_) {
+      if (_isDisposed) {
+        stop();
+        return;
+      }
+      _triggerPulse();
+    });
+    _triggerPulse();
+  }
+
+  void _triggerPulse() {
+    unawaited(
+      Future<void>.sync(_pulse).catchError((Object error) {
+        debugPrint(
+            '[RingVibrationController] Haptic pulse unavailable: $error');
+      }),
+    );
+  }
+
+  @override
+  void stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void dispose() {
+    if (_isDisposed) return;
+    _isDisposed = true;
+    stop();
   }
 }

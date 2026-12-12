@@ -14,14 +14,18 @@ class CallProvider extends ChangeNotifier {
   final ScreenWakeController _screenWake;
   final AssetProbe _assetProbe;
   final SetupPreferencesStore? _preferencesStore;
+  final RingVibrationController _vibrationController;
 
   CallSession _session = const CallSession();
   Timer? _countdownTimer;
   Timer? _elapsedTimer;
+  Timer? _ringingTimeoutTimer;
+  StreamSubscription<void>? _voiceCompleteSub;
 
   /// In-app language choice; `null` follows the device language.
   Locale? _localeOverride;
 
+  bool _isStealthBlackout = false;
   bool _screenKeptOn = false;
   bool? _ringtoneAvailable;
   bool? _voiceAvailable;
@@ -41,10 +45,25 @@ class CallProvider extends ChangeNotifier {
     ScreenWakeController? screenWake,
     AssetProbe? assetProbe,
     SetupPreferencesStore? preferencesStore,
+    RingVibrationController? vibrationController,
   })  : _audioService = audioService ?? AudioService(),
         _screenWake = screenWake ?? const PlatformScreenWakeController(),
         _assetProbe = assetProbe ?? bundleAssetExists,
-        _preferencesStore = preferencesStore;
+        _preferencesStore = preferencesStore,
+        _vibrationController =
+            vibrationController ?? HapticRingVibrationController() {
+    try {
+      _voiceCompleteSub = _audioService.onVoiceComplete.listen(
+        (_) => _handleVoiceComplete(),
+        onError: (Object error) {
+          debugPrint('[CallProvider] Voice completion stream error: $error');
+        },
+      );
+    } catch (error) {
+      debugPrint(
+          '[CallProvider] Voice completion listener unavailable: $error');
+    }
+  }
 
   CallSession get session => _session;
   CallLifecycleState get state => _session.state;
@@ -60,6 +79,11 @@ class CallProvider extends ChangeNotifier {
   bool get isCountdownActive => _session.state == CallLifecycleState.countdown;
   String get ringtoneId => _session.ringtoneId;
   String get ringtoneAsset => RingtoneOption.assetFor(_session.ringtoneId);
+  int get ringingTimeoutSeconds => _session.ringingTimeoutSeconds;
+  bool get autoEndOnVoiceComplete => _session.autoEndOnVoiceComplete;
+
+  /// Whether pitch-black Stealth Blackout Mode is currently active.
+  bool get isStealthBlackout => _isStealthBlackout;
 
   /// Id of the selected user recording, or null when using the persona asset.
   String? get selectedVoiceScenarioId => _session.selectedVoiceScenarioId;
@@ -140,18 +164,29 @@ class CallProvider extends ChangeNotifier {
         SetupPreferences.isValidLanguageCode(loaded.localeOverride)
             ? Locale(loaded.localeOverride!)
             : null;
+    final ringingTimeout = SetupPreferences.isValidRingingTimeoutSeconds(
+            loaded.ringingTimeoutSeconds)
+        ? loaded.ringingTimeoutSeconds
+        : SetupPreferences.defaultRingingTimeoutSeconds;
+    final autoEndOnVoiceComplete = loaded.autoEndOnVoiceComplete;
 
     final personaChanged = _session.persona.id != persona.id;
     final ringtoneChanged = _session.ringtoneId != ringtone;
     final delayChanged = _session.countdownSeconds != delay;
     final scriptChanged = _session.languageCode != scriptLanguage;
     final localeChanged = _localeOverride != localeOverride;
+    final ringingTimeoutChanged =
+        _session.ringingTimeoutSeconds != ringingTimeout;
+    final autoEndChanged =
+        _session.autoEndOnVoiceComplete != autoEndOnVoiceComplete;
 
     if (!personaChanged &&
         !ringtoneChanged &&
         !delayChanged &&
         !scriptChanged &&
-        !localeChanged) {
+        !localeChanged &&
+        !ringingTimeoutChanged &&
+        !autoEndChanged) {
       return;
     }
 
@@ -161,6 +196,8 @@ class CallProvider extends ChangeNotifier {
       countdownSeconds: delay,
       remainingCountdown: delay,
       languageCode: scriptLanguage,
+      ringingTimeoutSeconds: ringingTimeout,
+      autoEndOnVoiceComplete: autoEndOnVoiceComplete,
     );
     _localeOverride = localeOverride;
     if (personaChanged) _voiceAvailable = null;
@@ -180,6 +217,8 @@ class CallProvider extends ChangeNotifier {
           : SetupPreferences.defaultDelaySeconds,
       scriptLanguage: _session.languageCode,
       localeOverride: _localeOverride?.languageCode,
+      ringingTimeoutSeconds: _session.ringingTimeoutSeconds,
+      autoEndOnVoiceComplete: _session.autoEndOnVoiceComplete,
     );
     unawaited(
       Future<void>.sync(() => store.save(snapshot)).catchError((Object error) {
@@ -339,6 +378,46 @@ class CallProvider extends ChangeNotifier {
     _persistPreferences();
   }
 
+  /// Configure automatic ringing timeout in seconds (`0` = Never, or `15..120`).
+  void setRingingTimeoutSeconds(int seconds) {
+    if (!_canEditConfiguration ||
+        !CallSession.isValidRingingTimeout(seconds) ||
+        _session.ringingTimeoutSeconds == seconds) {
+      return;
+    }
+    _session = _session.copyWith(ringingTimeoutSeconds: seconds);
+    notifyListeners();
+    _persistPreferences();
+  }
+
+  /// Configure whether active calls automatically end when voice audio finishes.
+  void setAutoEndOnVoiceComplete(bool enabled) {
+    if (!_canEditConfiguration || _session.autoEndOnVoiceComplete == enabled) {
+      return;
+    }
+    _session = _session.copyWith(autoEndOnVoiceComplete: enabled);
+    notifyListeners();
+    _persistPreferences();
+  }
+
+  /// Enter pitch-black Stealth Blackout Mode (allowed in setup or countdown).
+  void enterStealthBlackout() {
+    if (_session.state != CallLifecycleState.configuration &&
+        _session.state != CallLifecycleState.countdown) {
+      return;
+    }
+    if (_isStealthBlackout) return;
+    _isStealthBlackout = true;
+    notifyListeners();
+  }
+
+  /// Exit Stealth Blackout Mode and update keep-screen-on state.
+  void exitStealthBlackout() {
+    if (!_isStealthBlackout) return;
+    _isStealthBlackout = false;
+    notifyListeners();
+  }
+
   /// Store situation context for the next simulated call.
   void setSituationText(String text) {
     if (!_canEditConfiguration || _session.situationText == text) return;
@@ -411,13 +490,7 @@ class CallProvider extends ChangeNotifier {
         _countdownTimer = null;
         if (generation != _operationGeneration) return;
 
-        _session = _session.copyWith(
-          state: CallLifecycleState.ringing,
-          remainingCountdown: 0,
-        );
-        _startRingtone();
-        notifyListeners();
-        onTriggered?.call();
+        _enterRinging(generation: generation, onTriggered: onTriggered);
       } else {
         _session = _session.copyWith(
           remainingCountdown: _session.remainingCountdown - 1,
@@ -435,6 +508,8 @@ class CallProvider extends ChangeNotifier {
     _operationGeneration++;
     _countdownTimer?.cancel();
     _countdownTimer = null;
+    _cancelRingingTimeoutTimer();
+    _vibrationController.stop();
 
     _session = _session.copyWith(
       state: CallLifecycleState.configuration,
@@ -449,15 +524,23 @@ class CallProvider extends ChangeNotifier {
         _session.state != CallLifecycleState.countdown) {
       return;
     }
-    _operationGeneration++;
+    final generation = ++_operationGeneration;
     _countdownTimer?.cancel();
     _countdownTimer = null;
+    _enterRinging(generation: generation);
+  }
+
+  void _enterRinging({required int generation, VoidCallback? onTriggered}) {
+    _isStealthBlackout = false;
     _session = _session.copyWith(
       state: CallLifecycleState.ringing,
       remainingCountdown: 0,
     );
     _startRingtone();
+    _vibrationController.startRingingVibration();
+    _startRingingTimeoutTimer(generation);
     notifyListeners();
+    onTriggered?.call();
   }
 
   void _startRingtone() {
@@ -466,18 +549,63 @@ class CallProvider extends ChangeNotifier {
         'playRingtone', () => _audioService.playRingtone(assetPath: asset));
   }
 
+  void _startRingingTimeoutTimer(int generation) {
+    _cancelRingingTimeoutTimer();
+    final timeoutSeconds = _session.ringingTimeoutSeconds;
+    if (timeoutSeconds <= 0) return;
+    _ringingTimeoutTimer = Timer(Duration(seconds: timeoutSeconds), () {
+      _ringingTimeoutTimer = null;
+      if (_isDisposed || generation != _operationGeneration) return;
+      handleRingingTimeout();
+    });
+  }
+
+  void _cancelRingingTimeoutTimer() {
+    _ringingTimeoutTimer?.cancel();
+    _ringingTimeoutTimer = null;
+  }
+
+  void _handleVoiceComplete() {
+    if (_isDisposed) return;
+    if (_session.state == CallLifecycleState.active &&
+        _session.autoEndOnVoiceComplete) {
+      endCall();
+    }
+  }
+
+  void _resetVoiceAudioControls() {
+    if (_session.isSpeakerOn) {
+      _runAudio(
+        'setSpeakerEnabled',
+        () => _audioService.setSpeakerEnabled(false),
+      );
+    }
+    if (_session.isMuted) {
+      _runAudio(
+        'setVoiceMuted',
+        () => _audioService.setVoiceMuted(false),
+      );
+    }
+  }
+
   /// Answer incoming call, transition to active state, and start elapsed timer.
   ///
   /// Halts ringtone prior to starting peer dialogue playback.
   void answerCall() {
     if (_session.state != CallLifecycleState.ringing) return;
     final generation = ++_operationGeneration;
+    _cancelRingingTimeoutTimer();
+    _vibrationController.stop();
+    _isStealthBlackout = false;
 
-    // Sequence: Stop ringtone before starting peer dialogue audio
+    // Sequence: Reset voice controls if needed, stop ringtone before dialogue.
+    _resetVoiceAudioControls();
     _runAudio('stopAll', _audioService.stopAll);
     _session = _session.copyWith(
       state: CallLifecycleState.active,
       activeDurationSeconds: 0,
+      isMuted: false,
+      isSpeakerOn: false,
     );
     notifyListeners();
 
@@ -511,6 +639,9 @@ class CallProvider extends ChangeNotifier {
   void declineCall() {
     if (_session.state != CallLifecycleState.ringing) return;
     _operationGeneration++;
+    _cancelRingingTimeoutTimer();
+    _vibrationController.stop();
+    _isStealthBlackout = false;
     _runAudio('stopAll', _audioService.stopAll);
     _countdownTimer?.cancel();
     _countdownTimer = null;
@@ -533,6 +664,10 @@ class CallProvider extends ChangeNotifier {
   void endCall() {
     if (_session.state != CallLifecycleState.active) return;
     _operationGeneration++;
+    _cancelRingingTimeoutTimer();
+    _vibrationController.stop();
+    _isStealthBlackout = false;
+    _resetVoiceAudioControls();
     _runAudio('stopAll', _audioService.stopAll);
     _elapsedTimer?.cancel();
     _elapsedTimer = null;
@@ -566,14 +701,21 @@ class CallProvider extends ChangeNotifier {
   /// Toggle in-call microphone mute state.
   void toggleMute() {
     if (_session.state != CallLifecycleState.active) return;
-    _session = _session.copyWith(isMuted: !_session.isMuted);
+    final nextMuted = !_session.isMuted;
+    _session = _session.copyWith(isMuted: nextMuted);
+    _runAudio('setVoiceMuted', () => _audioService.setVoiceMuted(nextMuted));
     notifyListeners();
   }
 
   /// Toggle in-call speakerphone state.
   void toggleSpeaker() {
     if (_session.state != CallLifecycleState.active) return;
-    _session = _session.copyWith(isSpeakerOn: !_session.isSpeakerOn);
+    final nextSpeaker = !_session.isSpeakerOn;
+    _session = _session.copyWith(isSpeakerOn: nextSpeaker);
+    _runAudio(
+      'setSpeakerEnabled',
+      () => _audioService.setSpeakerEnabled(nextSpeaker),
+    );
     notifyListeners();
   }
 
@@ -586,6 +728,10 @@ class CallProvider extends ChangeNotifier {
     _countdownTimer = null;
     _elapsedTimer?.cancel();
     _elapsedTimer = null;
+    _cancelRingingTimeoutTimer();
+    _vibrationController.stop();
+    _isStealthBlackout = false;
+    _resetVoiceAudioControls();
     _runAudio('stopAll', _audioService.stopAll);
 
     _session = const CallSession();
@@ -620,6 +766,10 @@ class CallProvider extends ChangeNotifier {
     _countdownTimer = null;
     _elapsedTimer?.cancel();
     _elapsedTimer = null;
+    _cancelRingingTimeoutTimer();
+    _vibrationController.stop();
+    _isStealthBlackout = false;
+    _resetVoiceAudioControls();
     _runAudio('stopAll', _audioService.stopAll);
     _session = _session.copyWith(
       state: CallLifecycleState.configuration,
@@ -639,9 +789,10 @@ class CallProvider extends ChangeNotifier {
     }
   }
 
-  /// Holds the screen on only while a simulation is countdown/ringing/active.
+  /// Holds the screen on during Stealth Blackout or countdown/ringing/active.
   void _syncScreenWake() {
-    final shouldKeepOn = _session.state == CallLifecycleState.countdown ||
+    final shouldKeepOn = _isStealthBlackout ||
+        _session.state == CallLifecycleState.countdown ||
         _session.state == CallLifecycleState.ringing ||
         _session.state == CallLifecycleState.active;
     if (shouldKeepOn == _screenKeptOn) return;
@@ -674,6 +825,14 @@ class CallProvider extends ChangeNotifier {
     _countdownTimer = null;
     _elapsedTimer?.cancel();
     _elapsedTimer = null;
+    _cancelRingingTimeoutTimer();
+    final voiceSub = _voiceCompleteSub;
+    _voiceCompleteSub = null;
+    if (voiceSub != null) {
+      unawaited(voiceSub.cancel());
+    }
+    _vibrationController.dispose();
+    _isStealthBlackout = false;
     _runAudio('stopAll', _audioService.stopAll);
     if (_screenKeptOn) {
       _screenKeptOn = false;
