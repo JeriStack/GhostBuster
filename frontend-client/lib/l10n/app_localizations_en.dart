@@ -461,4 +461,108 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupAutoEndVoiceLabel => 'Auto-hang-up when voice ends';
+
+  @override
+  String get callerAddNew => 'Add custom caller';
+
+  @override
+  String get callerCreateTitle => 'New custom caller';
+
+  @override
+  String get callerEditTitle => 'Edit caller';
+
+  @override
+  String get callerNameLabel => 'Caller name';
+
+  @override
+  String get callerNameHint => 'e.g. Ate Grace';
+
+  @override
+  String get callerNumberLabel => 'Phone number';
+
+  @override
+  String get callerNumberHint => 'e.g. +63 917 555 0100';
+
+  @override
+  String get callerRelationshipLabel => 'Label / relationship (optional)';
+
+  @override
+  String get callerRelationshipHint => 'e.g. Family, Work, Neighbor';
+
+  @override
+  String get callerAvatarColorLabel => 'Avatar color';
+
+  @override
+  String get callerSaveAction => 'Save caller';
+
+  @override
+  String get callerDeleteAction => 'Delete';
+
+  @override
+  String get callerDeleteConfirmTitle => 'Delete custom caller?';
+
+  @override
+  String callerDeleteConfirmBody(String name) {
+    return 'Remove $name from your saved callers?';
+  }
+
+  @override
+  String get callerNameRequired => 'Enter a caller name';
+
+  @override
+  String get callerCustomBadge => 'Custom';
+
+  @override
+  String get callerComedyBadge => 'Cebu Easter Egg';
+
+  @override
+  String get setupCallSkinLabel => 'Call screen style';
+
+  @override
+  String get callSkinGhostBuster => 'GhostBuster';
+
+  @override
+  String get callSkinAndroid => 'Android';
+
+  @override
+  String get callSkinIos => 'iOS';
+
+  @override
+  String get easterEggUnlockedToast => 'Cebu Easter Egg Pack unlocked!';
+
+  @override
+  String get easterEggPackTitle => 'Cebu Comedy Pack';
+
+  @override
+  String get easterEggPackSubtitle =>
+      'Hacktoberfest Cebu 2026 bonus callers & scripts';
+
+  @override
+  String get semanticsDeclineCall => 'Decline call';
+
+  @override
+  String get semanticsAnswerCall => 'Answer call';
+
+  @override
+  String get semanticsEndCall => 'End call';
+
+  @override
+  String get semanticsToggleMute => 'Toggle mute';
+
+  @override
+  String get semanticsToggleKeypad => 'Toggle keypad';
+
+  @override
+  String get semanticsToggleSpeaker => 'Toggle speaker';
+
+  @override
+  String get semanticsToggleScript => 'Toggle emergency script';
+
+  @override
+  String get semanticsHideKeypad => 'Hide keypad';
+
+  @override
+  String semanticsDialDigit(String digit) {
+    return 'Dial $digit';
+  }
 }

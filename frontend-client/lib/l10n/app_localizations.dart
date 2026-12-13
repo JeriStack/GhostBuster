@@ -969,6 +969,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Auto-hang-up when voice ends'**
   String get setupAutoEndVoiceLabel;
+
+  /// Button label to add a new custom caller
+  ///
+  /// In en, this message translates to:
+  /// **'Add custom caller'**
+  String get callerAddNew;
+
+  /// Dialog or sheet title when creating a custom caller
+  ///
+  /// In en, this message translates to:
+  /// **'New custom caller'**
+  String get callerCreateTitle;
+
+  /// Dialog or sheet title when editing an existing custom caller
+  ///
+  /// In en, this message translates to:
+  /// **'Edit caller'**
+  String get callerEditTitle;
+
+  /// Form field label for the custom caller's name
+  ///
+  /// In en, this message translates to:
+  /// **'Caller name'**
+  String get callerNameLabel;
+
+  /// Form field hint example for the custom caller's name
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Ate Grace'**
+  String get callerNameHint;
+
+  /// Form field label for the custom caller's phone number
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number'**
+  String get callerNumberLabel;
+
+  /// Form field hint example for the custom caller's phone number
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. +63 917 555 0100'**
+  String get callerNumberHint;
+
+  /// Form field label for the optional caller relationship or tag
+  ///
+  /// In en, this message translates to:
+  /// **'Label / relationship (optional)'**
+  String get callerRelationshipLabel;
+
+  /// Form field hint example for the caller relationship or tag
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Family, Work, Neighbor'**
+  String get callerRelationshipHint;
+
+  /// Label for selecting the custom caller's avatar accent color
+  ///
+  /// In en, this message translates to:
+  /// **'Avatar color'**
+  String get callerAvatarColorLabel;
+
+  /// Primary action button to save a custom caller
+  ///
+  /// In en, this message translates to:
+  /// **'Save caller'**
+  String get callerSaveAction;
+
+  /// Action button to delete a custom caller
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get callerDeleteAction;
+
+  /// Confirmation dialog title before deleting a custom caller
+  ///
+  /// In en, this message translates to:
+  /// **'Delete custom caller?'**
+  String get callerDeleteConfirmTitle;
+
+  /// Confirmation dialog body when deleting a custom caller
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name} from your saved callers?'**
+  String callerDeleteConfirmBody(String name);
+
+  /// Validation error when the caller name input is empty
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a caller name'**
+  String get callerNameRequired;
+
+  /// Badge label identifying a user-created custom caller
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get callerCustomBadge;
+
+  /// Badge label identifying a Hacktoberfest Cebu comedy easter egg caller
+  ///
+  /// In en, this message translates to:
+  /// **'Cebu Easter Egg'**
+  String get callerComedyBadge;
+
+  /// Label for selecting the simulated call screen visual style
+  ///
+  /// In en, this message translates to:
+  /// **'Call screen style'**
+  String get setupCallSkinLabel;
+
+  /// Call screen style option: GhostBuster default theme
+  ///
+  /// In en, this message translates to:
+  /// **'GhostBuster'**
+  String get callSkinGhostBuster;
+
+  /// Call screen style option: Android-inspired dialer
+  ///
+  /// In en, this message translates to:
+  /// **'Android'**
+  String get callSkinAndroid;
+
+  /// Call screen style option: iOS-inspired dialer
+  ///
+  /// In en, this message translates to:
+  /// **'iOS'**
+  String get callSkinIos;
+
+  /// Toast notification shown when the hidden Cebu Easter Egg Pack is unlocked
+  ///
+  /// In en, this message translates to:
+  /// **'Cebu Easter Egg Pack unlocked!'**
+  String get easterEggUnlockedToast;
+
+  /// Section heading for the unlocked Cebu Comedy Pack callers
+  ///
+  /// In en, this message translates to:
+  /// **'Cebu Comedy Pack'**
+  String get easterEggPackTitle;
+
+  /// Subtitle describing the Hacktoberfest Cebu 2026 bonus easter egg pack
+  ///
+  /// In en, this message translates to:
+  /// **'Hacktoberfest Cebu 2026 bonus callers & scripts'**
+  String get easterEggPackSubtitle;
+
+  /// Accessibility semantic label for declining an incoming call
+  ///
+  /// In en, this message translates to:
+  /// **'Decline call'**
+  String get semanticsDeclineCall;
+
+  /// Accessibility semantic label for answering an incoming call
+  ///
+  /// In en, this message translates to:
+  /// **'Answer call'**
+  String get semanticsAnswerCall;
+
+  /// Accessibility semantic label for ending an active call
+  ///
+  /// In en, this message translates to:
+  /// **'End call'**
+  String get semanticsEndCall;
+
+  /// Accessibility semantic label for toggling microphone mute during a call
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle mute'**
+  String get semanticsToggleMute;
+
+  /// Accessibility semantic label for toggling the in-call dial keypad
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle keypad'**
+  String get semanticsToggleKeypad;
+
+  /// Accessibility semantic label for toggling loudspeaker audio routing
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle speaker'**
+  String get semanticsToggleSpeaker;
+
+  /// Accessibility semantic label for showing or hiding the emergency script card
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle emergency script'**
+  String get semanticsToggleScript;
+
+  /// Accessibility semantic label for hiding the in-call dial keypad
+  ///
+  /// In en, this message translates to:
+  /// **'Hide keypad'**
+  String get semanticsHideKeypad;
+
+  /// Accessibility semantic label for dialing a single DTMF keypad digit
+  ///
+  /// In en, this message translates to:
+  /// **'Dial {digit}'**
+  String semanticsDialDigit(String digit);
 }
 
 class _AppLocalizationsDelegate

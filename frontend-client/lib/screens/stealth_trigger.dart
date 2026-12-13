@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
@@ -9,6 +10,7 @@ import '../models/voice_scenario.dart';
 import '../providers/call_provider.dart';
 import '../providers/voice_script_manager_controller.dart';
 import '../services/audio_service.dart';
+import '../services/caller_persona_store.dart';
 import '../services/voice_recorder.dart';
 import '../services/voice_scenario_store.dart';
 import '../theme/app_theme.dart';
@@ -168,6 +170,7 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
   String _selectedLanguage = 'en';
   String _selectedMode = 'own';
   String _selectedRingtone = RingtoneOption.defaultId;
+  String _selectedCallSkin = CallScreenSkin.defaultId;
   int _selectedRingingTimeout = CallSession.defaultRingingTimeoutSeconds;
   bool _autoEndOnVoiceComplete = false;
   bool _hasInitializedScript = false;
@@ -175,6 +178,7 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
   int _previewSeq = 0;
   int _offlineTemplateVariant = 0;
   AudioServiceBase? _activePreviewAudio;
+  final List<DateTime> _logoTapTimes = <DateTime>[];
 
   /// The provider is optional so the screen still works in preview harnesses.
   CallProvider? _readProvider() {
@@ -196,6 +200,7 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
           : 10;
       _selectedLanguage = provider.languageCode;
       _selectedRingtone = provider.ringtoneId;
+      _selectedCallSkin = provider.callSkinId;
       _selectedRingingTimeout = provider.ringingTimeoutSeconds;
       _autoEndOnVoiceComplete = provider.autoEndOnVoiceComplete;
       _situationController.text = provider.situationText;
@@ -284,12 +289,15 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     _hasInitializedScript = true;
   }
 
-  String _personaRelationship(AppLocalizations? l10n, CallerPersona persona) =>
-      switch (persona.id) {
-        'landlord' => l10n?.personaRelationshipLandlord ?? 'Property manager',
-        'work_boss' => l10n?.personaRelationshipOffice ?? 'Workplace support',
-        _ => l10n?.setupEmergencyContact ?? 'Emergency contact',
-      };
+  String _personaRelationship(AppLocalizations? l10n, CallerPersona persona) {
+    final customRel = persona.relationship?.trim();
+    if (customRel != null && customRel.isNotEmpty) return customRel;
+    return switch (persona.id) {
+      'landlord' => l10n?.personaRelationshipLandlord ?? 'Property manager',
+      'work_boss' => l10n?.personaRelationshipOffice ?? 'Workplace support',
+      _ => l10n?.setupEmergencyContact ?? 'Emergency contact',
+    };
+  }
 
   String _personaVoiceBadge(AppLocalizations? l10n, CallerPersona persona) {
     if (persona.audioTrackAsset == null || persona.audioTrackAsset!.isEmpty) {
@@ -301,56 +309,370 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     };
   }
 
+  String _callSkinLabel(AppLocalizations? l10n, String skinId) =>
+      switch (skinId) {
+        CallScreenSkin.android => l10n?.callSkinAndroid ?? 'Android',
+        CallScreenSkin.ios => l10n?.callSkinIos ?? 'iOS',
+        _ => l10n?.callSkinGhostBuster ?? 'GhostBuster',
+      };
+
+  Widget _buildPersonaAvatar(
+    CallerPersona persona, {
+    double radius = 20,
+    double fontSize = 15,
+    GhostPalette? palette,
+  }) {
+    final effectivePalette = palette ?? c;
+    final hasCustomColor = persona.avatarColorValue != null;
+    final bgColor = hasCustomColor
+        ? Color(persona.avatarColorValue!)
+        : effectivePalette.avatarFill;
+    final fgColor = hasCustomColor ? Colors.white : effectivePalette.avatarIcon;
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: bgColor,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            persona.displayInitials,
+            maxLines: 1,
+            style: TextStyle(
+              color: fgColor,
+              fontSize: fontSize,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTagBadge(String label, {required Color color}) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        border: Border.fromBorderSide(
+          BorderSide(color: color.withValues(alpha: 0.7)),
+        ),
+        borderRadius: const BorderRadius.all(Radius.circular(7)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _handleLogoTap(CallProvider? provider, AppLocalizations? l10n) {
+    final now = DateTime.now();
+    _logoTapTimes.removeWhere(
+      (tap) => now.difference(tap) > const Duration(milliseconds: 2500),
+    );
+    _logoTapTimes.add(now);
+    if (_logoTapTimes.length < 5) return;
+    _logoTapTimes.clear();
+
+    unawaited(HapticFeedback.heavyImpact());
+    final unlocked = provider?.unlockEasterEgg() ?? false;
+    if (unlocked && mounted) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              l10n?.easterEggUnlockedToast ?? 'Cebu Easter Egg Pack unlocked!',
+            ),
+          ),
+        );
+    }
+  }
+
+  Future<void> _openCustomCallerForm(
+    CallProvider provider, {
+    CallerPersona? editing,
+    BuildContext? parentContext,
+  }) async {
+    final hostContext = parentContext ?? context;
+    final hostPalette = GhostPalette.of(hostContext);
+    await showModalBottomSheet<void>(
+      context: hostContext,
+      isScrollControlled: true,
+      backgroundColor: hostPalette.surface,
+      showDragHandle: true,
+      builder: (_) => _CustomCallerFormSheet(
+        provider: provider,
+        editing: editing,
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteCustomCaller(
+    CallProvider provider,
+    CallerPersona persona, {
+    BuildContext? parentContext,
+  }) async {
+    final hostContext = parentContext ?? context;
+    final l10n = AppLocalizations.of(hostContext);
+    final confirmed = await showDialog<bool>(
+      context: hostContext,
+      builder: (dialogContext) {
+        final dialogPalette = GhostPalette.of(dialogContext);
+        return AlertDialog(
+          backgroundColor: dialogPalette.surface,
+          title: Text(
+            l10n?.callerDeleteConfirmTitle ?? 'Delete custom caller?',
+            style: TextStyle(color: dialogPalette.textPrimary),
+          ),
+          content: Text(
+            l10n?.callerDeleteConfirmBody(persona.name) ??
+                'Remove ${persona.name} from your saved callers?',
+            style: TextStyle(color: dialogPalette.muted),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n?.voiceCancel ?? 'Cancel'),
+            ),
+            FilledButton(
+              key: const Key('confirm_delete_caller_button'),
+              style: FilledButton.styleFrom(
+                backgroundColor: dialogPalette.danger,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n?.callerDeleteAction ?? 'Delete'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed == true && mounted) {
+      await provider.deleteCustomPersona(persona.id);
+    }
+  }
+
   Future<void> _choosePersona(CallProvider provider) async {
     final l10n = AppLocalizations.of(context);
     final chosen = await showModalBottomSheet<CallerPersona>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: c.surface,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text(
-                l10n?.setupChooseCaller ?? 'Choose caller',
-                style: TextStyle(
-                  color: c.textPrimary,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            for (final persona in CallerPersona.defaultPersonas)
-              ListTile(
-                minTileHeight: 64,
-                leading: CircleAvatar(
-                  backgroundColor: c.selectedFill,
-                  child: Icon(Icons.person_rounded, color: c.accent),
-                ),
-                title: Text(
-                  persona.name,
-                  style: TextStyle(color: c.textPrimary),
-                ),
-                subtitle: Text(
-                  '${_personaRelationship(l10n, persona)} · '
-                  '${_personaVoiceBadge(l10n, persona)}',
-                  style: TextStyle(color: c.muted),
-                ),
-                trailing: persona.id == provider.persona.id
-                    ? Icon(Icons.check_rounded, color: c.accent)
-                    : null,
-                selected: persona.id == provider.persona.id,
-                onTap: () => Navigator.of(sheetContext).pop(persona),
-              ),
-            const SizedBox(height: 8),
-          ],
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.82,
+          ),
+          child: ListenableBuilder(
+            listenable: provider,
+            builder: (builderContext, _) {
+              final sheetPalette = GhostPalette.of(builderContext);
+              final sheetL10n = AppLocalizations.of(builderContext) ?? l10n;
+              final personas = provider.availablePersonas;
+              final canAddMore = provider.customPersonas.length <
+                  CallerPersonaStore.maxCustomCallers;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                    child: Text(
+                      sheetL10n?.setupChooseCaller ?? 'Choose caller',
+                      style: TextStyle(
+                        color: sheetPalette.textPrimary,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final persona in personas)
+                            Material(
+                              color: persona.id == provider.persona.id
+                                  ? sheetPalette.selectedFill
+                                      .withValues(alpha: 0.35)
+                                  : Colors.transparent,
+                              child: InkWell(
+                                onTap: () =>
+                                    Navigator.of(sheetContext).pop(persona),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 10,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      _buildPersonaAvatar(
+                                        persona,
+                                        radius: 21,
+                                        fontSize: 15,
+                                        palette: sheetPalette,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              persona.name,
+                                              style: TextStyle(
+                                                color: sheetPalette.textPrimary,
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${_personaRelationship(sheetL10n, persona)} · '
+                                              '${_personaVoiceBadge(sheetL10n, persona)}',
+                                              style: TextStyle(
+                                                color: sheetPalette.muted,
+                                                fontSize: 12.5,
+                                              ),
+                                            ),
+                                            if (persona.isCustom ||
+                                                persona.isEasterEgg) ...[
+                                              const SizedBox(height: 5),
+                                              Wrap(
+                                                spacing: 6,
+                                                runSpacing: 4,
+                                                children: [
+                                                  if (persona.isCustom)
+                                                    _buildTagBadge(
+                                                      sheetL10n
+                                                              ?.callerCustomBadge ??
+                                                          'Custom',
+                                                      color:
+                                                          sheetPalette.accent,
+                                                    ),
+                                                  if (persona.isEasterEgg)
+                                                    _buildTagBadge(
+                                                      sheetL10n
+                                                              ?.callerComedyBadge ??
+                                                          'Cebu Easter Egg',
+                                                      color:
+                                                          sheetPalette.warning,
+                                                    ),
+                                                ],
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                      if (persona.isCustom) ...[
+                                        IconButton(
+                                          key: Key('edit_caller_${persona.id}'),
+                                          tooltip: sheetL10n?.callerEditTitle ??
+                                              'Edit caller',
+                                          constraints: const BoxConstraints(
+                                            minWidth: 48,
+                                            minHeight: 48,
+                                          ),
+                                          icon: Icon(
+                                            Icons.edit_outlined,
+                                            color: sheetPalette.muted,
+                                            size: 20,
+                                          ),
+                                          onPressed: () =>
+                                              _openCustomCallerForm(
+                                            provider,
+                                            editing: persona,
+                                            parentContext: sheetContext,
+                                          ),
+                                        ),
+                                        IconButton(
+                                          key: Key(
+                                              'delete_caller_${persona.id}'),
+                                          tooltip:
+                                              sheetL10n?.callerDeleteAction ??
+                                                  'Delete',
+                                          constraints: const BoxConstraints(
+                                            minWidth: 48,
+                                            minHeight: 48,
+                                          ),
+                                          icon: Icon(
+                                            Icons.delete_outline_rounded,
+                                            color: sheetPalette.danger,
+                                            size: 20,
+                                          ),
+                                          onPressed: () =>
+                                              _confirmDeleteCustomCaller(
+                                            provider,
+                                            persona,
+                                            parentContext: sheetContext,
+                                          ),
+                                        ),
+                                      ],
+                                      if (persona.id == provider.persona.id)
+                                        Icon(
+                                          Icons.check_rounded,
+                                          color: sheetPalette.accent,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                    child: OutlinedButton.icon(
+                      key: const Key('add_custom_caller_button'),
+                      onPressed: canAddMore
+                          ? () => _openCustomCallerForm(
+                                provider,
+                                parentContext: sheetContext,
+                              )
+                          : null,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        foregroundColor: sheetPalette.accent,
+                        side: BorderSide(color: sheetPalette.border),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: const Icon(Icons.person_add_alt_1_rounded),
+                      label: Text(
+                        sheetL10n?.callerAddNew ?? 'Add custom caller',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
-    if (chosen != null && mounted) provider.setPersona(chosen);
+    if (chosen != null && mounted) {
+      provider.setPersona(chosen);
+      final presetScript = chosen.presetScriptFor(provider.languageCode);
+      if (presetScript != null && presetScript.isNotEmpty) {
+        _scriptController.text = provider.voiceScriptText;
+      }
+    }
   }
 
   /// Opens the Voice Script Manager. A returned scenario is selected as the
@@ -496,10 +818,13 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     }
     final persona = callProvider?.persona ?? CallerPersona.defaultPersona;
     final isCallActive = callProvider?.isCallAudioActive ?? false;
+    final selectedCallSkin = callProvider?.callSkinId ?? _selectedCallSkin;
     final selectedRingingTimeout =
         callProvider?.ringingTimeoutSeconds ?? _selectedRingingTimeout;
     final autoEndOnVoiceComplete =
         callProvider?.autoEndOnVoiceComplete ?? _autoEndOnVoiceComplete;
+    final useStackedCompactLayout =
+        MediaQuery.textScalerOf(context).scale(1) > 1.35;
     if (isCallActive && _isPreviewingRingtone) {
       _stopRingtonePreview(updateState: false);
     }
@@ -579,28 +904,38 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: 8),
-                    const Center(child: GhostLogo()),
+                    Center(
+                      child: GestureDetector(
+                        key: const Key('ghost_logo_easter_egg_trigger'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _handleLogoTap(callProvider, l10n),
+                        child: const GhostLogo(),
+                      ),
+                    ),
                     const SizedBox(height: 10),
                     Center(
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            const TextSpan(text: 'GHOST'),
-                            TextSpan(
-                              text: 'BUSTER',
-                              style: TextStyle(color: c.textPrimary),
-                            ),
-                          ],
-                        ),
-                        style: TextStyle(
-                          color: c.accent,
-                          fontSize: 34,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.4,
-                          shadows: [
-                            Shadow(color: c.logoGlow, blurRadius: 14),
-                            Shadow(color: c.danger, blurRadius: 2),
-                          ],
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              const TextSpan(text: 'GHOST'),
+                              TextSpan(
+                                text: 'BUSTER',
+                                style: TextStyle(color: c.textPrimary),
+                              ),
+                            ],
+                          ),
+                          style: TextStyle(
+                            color: c.accent,
+                            fontSize: 34,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.4,
+                            shadows: [
+                              Shadow(color: c.logoGlow, blurRadius: 14),
+                              Shadow(color: c.danger, blurRadius: 2),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -618,21 +953,38 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Row(
-                            children: [
-                              for (var i = 0;
-                                  i < _delayPresets.length;
-                                  i++) ...[
-                                if (i > 0) const SizedBox(width: 7),
-                                Expanded(
-                                  child: delayOption(
-                                    _delayPresets[i],
-                                    _presetLabel(l10n, _delayPresets[i]),
+                          if (useStackedCompactLayout)
+                            Wrap(
+                              spacing: 7,
+                              runSpacing: 7,
+                              children: [
+                                for (final seconds in _delayPresets)
+                                  _TimeoutChip(
+                                    label: _presetLabel(l10n, seconds),
+                                    isSelected: _selectedDelay == seconds,
+                                    onTap: () {
+                                      setState(() => _selectedDelay = seconds);
+                                      _readProvider()?.setDelaySeconds(seconds);
+                                    },
                                   ),
-                                ),
                               ],
-                            ],
-                          ),
+                            )
+                          else
+                            Row(
+                              children: [
+                                for (var i = 0;
+                                    i < _delayPresets.length;
+                                    i++) ...[
+                                  if (i > 0) const SizedBox(width: 7),
+                                  Expanded(
+                                    child: delayOption(
+                                      _delayPresets[i],
+                                      _presetLabel(l10n, _delayPresets[i]),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
                           const SizedBox(height: 7),
                           customDelayOption(l10n),
                         ],
@@ -646,18 +998,22 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                         children: [
                           Icon(Icons.circle, color: c.warning, size: 9),
                           const SizedBox(width: 6),
-                          Text(
-                            l10n?.setupPreview ?? 'PREVIEW',
-                            style: TextStyle(
-                              color: c.warning,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.8,
+                          Flexible(
+                            child: Text(
+                              l10n?.setupPreview ?? 'PREVIEW',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: c.warning,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.8,
+                              ),
                             ),
                           ),
                         ],
                       ),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Semantics(
                             button: callProvider != null,
@@ -678,18 +1034,10 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                                   ),
                                   child: Row(
                                     children: [
-                                      Container(
-                                        width: 56,
-                                        height: 56,
-                                        decoration: BoxDecoration(
-                                          color: c.selectedFill,
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: Icon(
-                                          Icons.person_rounded,
-                                          color: c.accent,
-                                          size: 34,
-                                        ),
+                                      _buildPersonaAvatar(
+                                        persona,
+                                        radius: 28,
+                                        fontSize: 18,
                                       ),
                                       const SizedBox(width: 12),
                                       Expanded(
@@ -715,33 +1063,54 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                                               ),
                                             ),
                                             const SizedBox(height: 7),
-                                            DecoratedBox(
-                                              decoration: BoxDecoration(
-                                                border: Border.fromBorderSide(
-                                                  BorderSide(color: c.warning),
-                                                ),
-                                                borderRadius:
-                                                    const BorderRadius.all(
-                                                  Radius.circular(7),
-                                                ),
-                                              ),
-                                              child: Padding(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 8,
-                                                  vertical: 4,
-                                                ),
-                                                child: Text(
-                                                  _personaVoiceBadge(
-                                                      l10n, persona),
-                                                  style: TextStyle(
-                                                    color: c.warning,
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.w700,
-                                                    letterSpacing: 0.8,
+                                            Wrap(
+                                              spacing: 6,
+                                              runSpacing: 6,
+                                              children: [
+                                                DecoratedBox(
+                                                  decoration: BoxDecoration(
+                                                    border:
+                                                        Border.fromBorderSide(
+                                                      BorderSide(
+                                                          color: c.warning),
+                                                    ),
+                                                    borderRadius:
+                                                        const BorderRadius.all(
+                                                      Radius.circular(7),
+                                                    ),
+                                                  ),
+                                                  child: Padding(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 4,
+                                                    ),
+                                                    child: Text(
+                                                      _personaVoiceBadge(
+                                                          l10n, persona),
+                                                      style: TextStyle(
+                                                        color: c.warning,
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        letterSpacing: 0.8,
+                                                      ),
+                                                    ),
                                                   ),
                                                 ),
-                                              ),
+                                                if (persona.isCustom)
+                                                  _buildTagBadge(
+                                                    l10n?.callerCustomBadge ??
+                                                        'Custom',
+                                                    color: c.accent,
+                                                  ),
+                                                if (persona.isEasterEgg)
+                                                  _buildTagBadge(
+                                                    l10n?.callerComedyBadge ??
+                                                        'Cebu Easter Egg',
+                                                    color: c.warning,
+                                                  ),
+                                              ],
                                             ),
                                           ],
                                         ),
@@ -862,6 +1231,143 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                               ],
                             ),
                           ),
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: c.field,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: c.border),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.phone_android_rounded,
+                                      color: c.muted,
+                                      size: 19,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        l10n?.setupCallSkinLabel ??
+                                            'Call screen style',
+                                        style: TextStyle(
+                                          color: c.textPrimary,
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 7,
+                                  runSpacing: 7,
+                                  children: [
+                                    for (final skinId in CallScreenSkin.ids)
+                                      _TimeoutChip(
+                                        key: Key('call_skin_chip_$skinId'),
+                                        label: _callSkinLabel(l10n, skinId),
+                                        isSelected: selectedCallSkin == skinId,
+                                        onTap: () {
+                                          setState(
+                                            () => _selectedCallSkin = skinId,
+                                          );
+                                          callProvider?.setCallSkin(skinId);
+                                        },
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (callProvider != null &&
+                              callProvider.easterEggUnlocked) ...[
+                            const SizedBox(height: 12),
+                            Container(
+                              key: const Key('easter_egg_pack_card'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: c.field,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: callProvider.easterEggEnabled
+                                      ? c.accent
+                                      : c.border,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.celebration_rounded,
+                                    color: c.warning,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          l10n?.easterEggPackTitle ??
+                                              'Cebu Comedy Pack',
+                                          style: TextStyle(
+                                            color: c.textPrimary,
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          l10n?.easterEggPackSubtitle ??
+                                              'Hacktoberfest Cebu 2026 bonus callers & scripts',
+                                          style: TextStyle(
+                                            color: c.muted,
+                                            fontSize: 11.5,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Switch(
+                                    key: const Key('easter_egg_pack_switch'),
+                                    value: callProvider.easterEggEnabled,
+                                    activeTrackColor: c.accent,
+                                    thumbColor: WidgetStateProperty.resolveWith(
+                                      (states) {
+                                        if (states
+                                            .contains(WidgetState.selected)) {
+                                          return c.onAccent;
+                                        }
+                                        return c.muted;
+                                      },
+                                    ),
+                                    onChanged: (enabled) {
+                                      final activeProvider = callProvider!;
+                                      final previousScript =
+                                          activeProvider.voiceScriptText;
+                                      activeProvider
+                                          .setEasterEggEnabled(enabled);
+                                      if (activeProvider.voiceScriptText !=
+                                          previousScript) {
+                                        _scriptController.text =
+                                            activeProvider.voiceScriptText;
+                                      }
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -874,30 +1380,47 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                     _SectionCard(
                       title: l10n?.setupScriptLanguage ?? 'SCRIPT LANGUAGE',
                       icon: Icons.language_rounded,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: languageOption(
-                              'en',
-                              l10n?.english ?? 'English',
+                      child: useStackedCompactLayout
+                          ? Wrap(
+                              spacing: 7,
+                              runSpacing: 7,
+                              children: [
+                                for (final (code, label) in [
+                                  ('en', l10n?.english ?? 'English'),
+                                  ('tl', l10n?.tagalog ?? 'Tagalog'),
+                                  ('ceb', l10n?.cebuano ?? 'Bisaya'),
+                                ])
+                                  _TimeoutChip(
+                                    label: label,
+                                    isSelected: _selectedLanguage == code,
+                                    onTap: () => _selectScriptLanguage(code),
+                                  ),
+                              ],
+                            )
+                          : Row(
+                              children: [
+                                Expanded(
+                                  child: languageOption(
+                                    'en',
+                                    l10n?.english ?? 'English',
+                                  ),
+                                ),
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: languageOption(
+                                    'tl',
+                                    l10n?.tagalog ?? 'Tagalog',
+                                  ),
+                                ),
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: languageOption(
+                                    'ceb',
+                                    l10n?.cebuano ?? 'Bisaya',
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                          const SizedBox(width: 7),
-                          Expanded(
-                            child: languageOption(
-                              'tl',
-                              l10n?.tagalog ?? 'Tagalog',
-                            ),
-                          ),
-                          const SizedBox(width: 7),
-                          Expanded(
-                            child: languageOption(
-                              'ceb',
-                              l10n?.cebuano ?? 'Bisaya',
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
                     const SizedBox(height: 14),
                     _SectionCard(
@@ -921,24 +1444,35 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: modeOption(
-                                  'ai',
-                                  l10n?.setupGenerateWithAI ??
-                                      'Generate with AI',
+                          if (useStackedCompactLayout) ...[
+                            modeOption(
+                              'ai',
+                              l10n?.setupGenerateWithAI ?? 'Generate with AI',
+                            ),
+                            const SizedBox(height: 8),
+                            modeOption(
+                              'own',
+                              l10n?.setupWriteMyOwn ?? 'Write my own',
+                            ),
+                          ] else
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: modeOption(
+                                    'ai',
+                                    l10n?.setupGenerateWithAI ??
+                                        'Generate with AI',
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: modeOption(
-                                  'own',
-                                  l10n?.setupWriteMyOwn ?? 'Write my own',
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: modeOption(
+                                    'own',
+                                    l10n?.setupWriteMyOwn ?? 'Write my own',
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
+                              ],
+                            ),
                           const SizedBox(height: 14),
                           TextField(
                             controller: _scriptController,
@@ -1082,81 +1616,95 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                       ),
                     ],
                     const SizedBox(height: 20),
-                    Semantics(
-                      label: 'Arm Stealth Mode',
-                      button: true,
-                      child: SizedBox(
-                        height: 60,
-                        child: FilledButton.icon(
-                          onPressed: () {
-                            CallProvider? callProvider;
-                            try {
-                              callProvider = context.read<CallProvider>();
-                            } catch (_) {
-                              callProvider = null;
-                            }
+                    Builder(
+                      builder: (armContext) {
+                        void handleArmStealthMode() {
+                          CallProvider? callProvider;
+                          try {
+                            callProvider = armContext.read<CallProvider>();
+                          } catch (_) {
+                            callProvider = null;
+                          }
 
-                            if (callProvider != null) {
-                              if (!callProvider.validateDelay(_selectedDelay)) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      l10n?.errorInvalidDelay ??
-                                          'Invalid delay. Delay must be between 10 and 180 seconds.',
-                                    ),
+                          if (callProvider != null) {
+                            if (!callProvider.validateDelay(_selectedDelay)) {
+                              ScaffoldMessenger.of(armContext).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    l10n?.errorInvalidDelay ??
+                                        'Invalid delay. Delay must be between 10 and 180 seconds.',
                                   ),
-                                );
-                                return;
-                              }
-                              if (!callProvider.canEditConfiguration) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      l10n?.errorSimulationActive ??
-                                          'A simulation is already active. Please wait or cancel the current call.',
-                                    ),
-                                  ),
-                                );
-                                return;
-                              }
-                              _stopRingtonePreview();
-                              callProvider.setDelaySeconds(_selectedDelay);
-                              callProvider
-                                  .setSituationText(_situationController.text);
-                              callProvider
-                                  .setVoiceScriptText(_scriptController.text);
-                              callProvider.startCountdown(
-                                delaySeconds: _selectedDelay,
+                                ),
                               );
-                            } else {
-                              _stopRingtonePreview();
+                              return;
                             }
-
-                            widget.onPreviewCountdown?.call(
-                              _selectedDelay,
-                              _scriptController.text,
+                            if (!callProvider.canEditConfiguration) {
+                              ScaffoldMessenger.of(armContext).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    l10n?.errorSimulationActive ??
+                                        'A simulation is already active. Please wait or cancel the current call.',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
+                            _stopRingtonePreview();
+                            callProvider.setDelaySeconds(_selectedDelay);
+                            callProvider
+                                .setSituationText(_situationController.text);
+                            callProvider
+                                .setVoiceScriptText(_scriptController.text);
+                            callProvider.startCountdown(
+                              delaySeconds: _selectedDelay,
                             );
-                          },
-                          style: FilledButton.styleFrom(
-                            backgroundColor: c.accent,
-                            foregroundColor: c.onAccent,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                          } else {
+                            _stopRingtonePreview();
+                          }
+
+                          widget.onPreviewCountdown?.call(
+                            _selectedDelay,
+                            _scriptController.text,
+                          );
+                        }
+
+                        return Semantics(
+                          label: l10n?.setupArmButton ?? 'ARM STEALTH MODE',
+                          button: true,
+                          excludeSemantics: true,
+                          onTap: handleArmStealthMode,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 60),
+                            child: FilledButton.icon(
+                              onPressed: handleArmStealthMode,
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(60),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 14,
+                                ),
+                                backgroundColor: c.accent,
+                                foregroundColor: c.onAccent,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.hearing_rounded,
+                              ),
+                              label: Text(
+                                l10n?.setupArmButton ?? 'ARM STEALTH MODE',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
                             ),
                           ),
-                          icon: const Icon(
-                            Icons.hearing_rounded,
-                          ),
-                          label: Text(
-                            l10n?.setupArmButton ?? 'ARM STEALTH MODE',
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.4,
-                            ),
-                          ),
-                        ),
-                      ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 10),
                     Semantics(
@@ -1367,15 +1915,21 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     }
   }
 
+  void _selectScriptLanguage(String code) {
+    final provider = _readProvider();
+    setState(() => _selectedLanguage = code);
+    provider?.setScriptLanguage(code);
+    if (provider != null && provider.persona.presetScriptFor(code) != null) {
+      _scriptController.text = provider.voiceScriptText;
+    }
+  }
+
   Widget languageOption(String code, String label) {
     final isSelected = _selectedLanguage == code;
     return _SelectionChip(
       label: label,
       isSelected: isSelected,
-      onTap: () {
-        setState(() => _selectedLanguage = code);
-        _readProvider()?.setScriptLanguage(code);
-      },
+      onTap: () => _selectScriptLanguage(code),
     );
   }
 
@@ -1706,19 +2260,26 @@ class _TimeoutChip extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(10),
-        child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: isSelected ? c.selectedFill : c.surfaceRaised,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: isSelected ? c.accent : c.border),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: isSelected ? c.textPrimary : c.muted,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Ink(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: isSelected ? c.selectedFill : c.surfaceRaised,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: isSelected ? c.accent : c.border),
+            ),
+            child: Center(
+              widthFactor: 1.0,
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: isSelected ? c.textPrimary : c.muted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ),
         ),
@@ -1760,6 +2321,327 @@ class _SelectionChip extends StatelessWidget {
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Modal bottom sheet form for creating or editing a user custom caller.
+///
+/// Owns its [TextEditingController] instances so they are disposed in
+/// [State.dispose] after the modal route's exit transition finishes.
+class _CustomCallerFormSheet extends StatefulWidget {
+  const _CustomCallerFormSheet({
+    required this.provider,
+    this.editing,
+  });
+
+  final CallProvider provider;
+  final CallerPersona? editing;
+
+  @override
+  State<_CustomCallerFormSheet> createState() => _CustomCallerFormSheetState();
+}
+
+class _CustomCallerFormSheetState extends State<_CustomCallerFormSheet> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _numberController;
+  late final TextEditingController _relationshipController;
+  late int _selectedColor;
+  String? _nameError;
+  String? _saveError;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final editing = widget.editing;
+    _nameController = TextEditingController(text: editing?.name ?? '');
+    _numberController = TextEditingController(text: editing?.number ?? '');
+    _relationshipController =
+        TextEditingController(text: editing?.relationship ?? '');
+    _selectedColor =
+        editing?.avatarColorValue ?? CallerPersona.avatarColorPalette.first;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _numberController.dispose();
+    _relationshipController.dispose();
+    super.dispose();
+  }
+
+  InputDecoration _fieldDecoration(GhostPalette c, String hint) =>
+      InputDecoration(
+        hintText: hint,
+        hintStyle: TextStyle(color: c.hint, fontSize: 13),
+        filled: true,
+        fillColor: c.field,
+        contentPadding: const EdgeInsets.all(14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(11),
+          borderSide: BorderSide(color: c.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(11),
+          borderSide: BorderSide(color: c.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(11),
+          borderSide: BorderSide(color: c.accent, width: 1.2),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = GhostPalette.of(context);
+    final l10n = AppLocalizations.of(context);
+    final editing = widget.editing;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(20, 4, 20, bottomInset + 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              editing == null
+                  ? (l10n?.callerCreateTitle ?? 'New custom caller')
+                  : (l10n?.callerEditTitle ?? 'Edit caller'),
+              style: TextStyle(
+                color: c.textPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              key: const Key('caller_name_field'),
+              controller: _nameController,
+              maxLength: CallerPersonaStore.maxNameLength,
+              textInputAction: TextInputAction.next,
+              style: TextStyle(color: c.textPrimary, fontSize: 14),
+              onChanged: (_) {
+                if (_nameError != null || _saveError != null) {
+                  setState(() {
+                    _nameError = null;
+                    _saveError = null;
+                  });
+                }
+              },
+              decoration: _fieldDecoration(
+                c,
+                l10n?.callerNameHint ?? 'e.g. Ate Grace',
+              ).copyWith(
+                labelText: l10n?.callerNameLabel ?? 'Caller name',
+                labelStyle: TextStyle(color: c.muted),
+                errorText: _nameError,
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('caller_number_field'),
+              controller: _numberController,
+              maxLength: CallerPersonaStore.maxNumberLength,
+              keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.next,
+              style: TextStyle(color: c.textPrimary, fontSize: 14),
+              onChanged: (_) {
+                if (_saveError != null) {
+                  setState(() => _saveError = null);
+                }
+              },
+              decoration: _fieldDecoration(
+                c,
+                l10n?.callerNumberHint ?? 'e.g. +63 917 555 0100',
+              ).copyWith(
+                labelText: l10n?.callerNumberLabel ?? 'Phone number',
+                labelStyle: TextStyle(color: c.muted),
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('caller_relationship_field'),
+              controller: _relationshipController,
+              maxLength: CallerPersonaStore.maxRelationshipLength,
+              textInputAction: TextInputAction.done,
+              style: TextStyle(color: c.textPrimary, fontSize: 14),
+              onChanged: (_) {
+                if (_saveError != null) {
+                  setState(() => _saveError = null);
+                }
+              },
+              decoration: _fieldDecoration(
+                c,
+                l10n?.callerRelationshipHint ?? 'e.g. Family, Work, Neighbor',
+              ).copyWith(
+                labelText: l10n?.callerRelationshipLabel ??
+                    'Label / relationship (optional)',
+                labelStyle: TextStyle(color: c.muted),
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              l10n?.callerAvatarColorLabel ?? 'Avatar color',
+              style: TextStyle(
+                color: c.muted,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                for (var index = 0;
+                    index < CallerPersona.avatarColorPalette.length;
+                    index++)
+                  Builder(
+                    builder: (_) {
+                      final colorValue =
+                          CallerPersona.avatarColorPalette[index];
+                      final isSelected = _selectedColor == colorValue;
+                      return Semantics(
+                        button: true,
+                        selected: isSelected,
+                        label:
+                            '${l10n?.callerAvatarColorLabel ?? 'Avatar color'} ${index + 1}',
+                        child: InkWell(
+                          key: Key('avatar_color_$colorValue'),
+                          onTap: () => setState(() {
+                            _selectedColor = colorValue;
+                            _saveError = null;
+                          }),
+                          customBorder: const CircleBorder(),
+                          child: SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: Center(
+                              child: Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: Color(colorValue),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? c.textPrimary
+                                        : Colors.transparent,
+                                    width: 2.5,
+                                  ),
+                                ),
+                                child: isSelected
+                                    ? const Icon(
+                                        Icons.check_rounded,
+                                        color: Colors.white,
+                                        size: 18,
+                                      )
+                                    : null,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            ),
+            if (_saveError != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _saveError!,
+                key: const Key('caller_save_error'),
+                style: TextStyle(
+                  color: c.danger,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                TextButton(
+                  onPressed:
+                      _isSaving ? null : () => Navigator.of(context).pop(),
+                  child: Text(l10n?.voiceCancel ?? 'Cancel'),
+                ),
+                FilledButton(
+                  key: const Key('save_caller_button'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: c.accent,
+                    foregroundColor: c.onAccent,
+                  ),
+                  onPressed: _isSaving
+                      ? null
+                      : () async {
+                          final trimmedName = _nameController.text.trim();
+                          if (trimmedName.isEmpty) {
+                            setState(() {
+                              _nameError = l10n?.callerNameRequired ??
+                                  'Enter a caller name';
+                            });
+                            return;
+                          }
+                          setState(() {
+                            _isSaving = true;
+                            _saveError = null;
+                          });
+                          final trimmedRelationship =
+                              _relationshipController.text.trim();
+                          final candidate = CallerPersona(
+                            id: editing?.id ?? '',
+                            name: trimmedName,
+                            number: _numberController.text.trim(),
+                            relationship: trimmedRelationship.isEmpty
+                                ? null
+                                : trimmedRelationship,
+                            avatarColorValue: _selectedColor,
+                            avatarBadge: editing?.avatarBadge,
+                            defaultRingtoneId: editing?.defaultRingtoneId,
+                            audioTrackAsset: editing?.audioTrackAsset,
+                            isCustom: true,
+                            isEasterEgg: false,
+                            presetScriptEn: editing?.presetScriptEn,
+                            presetScriptTl: editing?.presetScriptTl,
+                            presetScriptCeb: editing?.presetScriptCeb,
+                          );
+                          bool saved = false;
+                          try {
+                            saved = await widget.provider
+                                .saveCustomPersona(candidate);
+                          } catch (_) {
+                            saved = false;
+                          }
+                          if (!context.mounted) return;
+                          if (saved) {
+                            Navigator.of(context).pop();
+                          } else {
+                            setState(() {
+                              _isSaving = false;
+                              _saveError = !widget.provider.canEditConfiguration
+                                  ? (l10n?.errorSimulationActive ??
+                                      'A simulation is already active. Please wait or cancel the current call.')
+                                  : 'Could not save caller. Please try again.';
+                            });
+                          }
+                        },
+                  child: Text(l10n?.callerSaveAction ?? 'Save caller'),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

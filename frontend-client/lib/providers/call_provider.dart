@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/call_state.dart';
 import '../services/audio_service.dart';
+import '../services/caller_persona_store.dart';
 import '../services/device_services.dart';
 import '../services/setup_preferences_store.dart';
 
@@ -14,6 +15,7 @@ class CallProvider extends ChangeNotifier {
   final ScreenWakeController _screenWake;
   final AssetProbe _assetProbe;
   final SetupPreferencesStore? _preferencesStore;
+  final CallerPersonaStore? _personaStore;
   final RingVibrationController _vibrationController;
 
   CallSession _session = const CallSession();
@@ -25,6 +27,10 @@ class CallProvider extends ChangeNotifier {
   /// In-app language choice; `null` follows the device language.
   Locale? _localeOverride;
 
+  List<CallerPersona> _customPersonas = const [];
+  bool _easterEggUnlocked = false;
+  bool _easterEggEnabled = false;
+
   bool _isStealthBlackout = false;
   bool _screenKeptOn = false;
   bool? _ringtoneAvailable;
@@ -35,6 +41,7 @@ class CallProvider extends ChangeNotifier {
   int _operationGeneration = 0;
   int _preferencesRevision = 0;
   bool _isDisposed = false;
+  Future<void> _personaMutationTail = Future<void>.value();
 
   /// Delay boundaries according to UX specifications.
   static const int minCountdownDelay = 10;
@@ -45,11 +52,13 @@ class CallProvider extends ChangeNotifier {
     ScreenWakeController? screenWake,
     AssetProbe? assetProbe,
     SetupPreferencesStore? preferencesStore,
+    CallerPersonaStore? personaStore,
     RingVibrationController? vibrationController,
   })  : _audioService = audioService ?? AudioService(),
         _screenWake = screenWake ?? const PlatformScreenWakeController(),
         _assetProbe = assetProbe ?? bundleAssetExists,
         _preferencesStore = preferencesStore,
+        _personaStore = personaStore,
         _vibrationController =
             vibrationController ?? HapticRingVibrationController() {
     try {
@@ -81,6 +90,23 @@ class CallProvider extends ChangeNotifier {
   String get ringtoneAsset => RingtoneOption.assetFor(_session.ringtoneId);
   int get ringingTimeoutSeconds => _session.ringingTimeoutSeconds;
   bool get autoEndOnVoiceComplete => _session.autoEndOnVoiceComplete;
+  String get callSkinId => _session.callSkinId;
+  bool get easterEggUnlocked => _easterEggUnlocked;
+  bool get easterEggEnabled => _easterEggEnabled;
+
+  /// User-created custom callers persisted locally (or kept in memory in tests).
+  List<CallerPersona> get customPersonas =>
+      List<CallerPersona>.unmodifiable(_customPersonas);
+
+  /// All selectable callers: built-in presets, user custom callers, and
+  /// Hacktoberfest Cebu Easter Egg callers when enabled.
+  List<CallerPersona> get availablePersonas =>
+      List<CallerPersona>.unmodifiable([
+        ...CallerPersona.defaultPersonas,
+        ..._customPersonas,
+        if (_easterEggUnlocked && _easterEggEnabled)
+          ...CallerPersona.easterEggPersonas,
+      ]);
 
   /// Whether pitch-black Stealth Blackout Mode is currently active.
   bool get isStealthBlackout => _isStealthBlackout;
@@ -125,31 +151,75 @@ class CallProvider extends ChangeNotifier {
     return '$minutes:$seconds';
   }
 
-  /// Restores persisted setup preferences into the current configuration.
+  /// Restores persisted setup preferences and custom callers into the current
+  /// configuration.
   ///
-  /// Safe no-op when no [SetupPreferencesStore] was injected, when disposed,
-  /// or when storage fails. Ignored if a simulation starts or the user edits
-  /// preferences while the load is in flight.
+  /// Safe no-op when no store was injected, when disposed, or when storage
+  /// fails. Ignored if a simulation starts or the user edits preferences while
+  /// the load is in flight.
   Future<void> loadPreferences() async {
     final store = _preferencesStore;
-    if (store == null || _isDisposed || !_canEditConfiguration) return;
+    final personaStore = _personaStore;
+    if ((store == null && personaStore == null) ||
+        _isDisposed ||
+        !_canEditConfiguration) {
+      return;
+    }
 
     final revision = _preferencesRevision;
-    final SetupPreferences loaded;
-    try {
-      loaded = (await store.load()).sanitized();
-    } catch (error) {
-      debugPrint('[CallProvider] Failed to load setup preferences: $error');
+
+    List<CallerPersona>? loadedCustomPersonas;
+    if (personaStore != null) {
+      try {
+        loadedCustomPersonas = await personaStore.load();
+      } catch (error) {
+        debugPrint('[CallProvider] Failed to load custom callers: $error');
+      }
+      if (_isDisposed ||
+          !_canEditConfiguration ||
+          revision != _preferencesRevision) {
+        return;
+      }
+    }
+
+    SetupPreferences? loaded;
+    if (store != null) {
+      try {
+        loaded = (await store.load()).sanitized();
+      } catch (error) {
+        debugPrint('[CallProvider] Failed to load setup preferences: $error');
+      }
+      if (_isDisposed ||
+          !_canEditConfiguration ||
+          revision != _preferencesRevision) {
+        return;
+      }
+    }
+
+    final nextCustomPersonas = loadedCustomPersonas != null
+        ? List<CallerPersona>.unmodifiable(loadedCustomPersonas)
+        : _customPersonas;
+    final customPersonasChanged =
+        !_samePersonaList(_customPersonas, nextCustomPersonas);
+
+    if (loaded == null) {
+      if (!customPersonasChanged) return;
+      _customPersonas = nextCustomPersonas;
+      notifyListeners();
       return;
     }
 
-    if (_isDisposed ||
-        !_canEditConfiguration ||
-        revision != _preferencesRevision) {
-      return;
+    final easterEggUnlocked = loaded.easterEggUnlocked;
+    final easterEggEnabled = easterEggUnlocked && loaded.easterEggEnabled;
+
+    var persona = SetupPreferences.personaForId(
+      loaded.personaId,
+      customPersonas: nextCustomPersonas,
+    );
+    if (persona.isEasterEgg && !easterEggEnabled) {
+      persona = CallerPersona.defaultPersona;
     }
 
-    final persona = SetupPreferences.personaForId(loaded.personaId);
     final ringtone = SetupPreferences.isValidRingtoneId(loaded.ringtoneId)
         ? loaded.ringtoneId
         : RingtoneOption.defaultId;
@@ -169,8 +239,11 @@ class CallProvider extends ChangeNotifier {
         ? loaded.ringingTimeoutSeconds
         : SetupPreferences.defaultRingingTimeoutSeconds;
     final autoEndOnVoiceComplete = loaded.autoEndOnVoiceComplete;
+    final callSkin = SetupPreferences.isValidCallSkinId(loaded.callSkinId)
+        ? loaded.callSkinId
+        : CallScreenSkin.defaultId;
 
-    final personaChanged = _session.persona.id != persona.id;
+    final personaChanged = _session.persona != persona;
     final ringtoneChanged = _session.ringtoneId != ringtone;
     final delayChanged = _session.countdownSeconds != delay;
     final scriptChanged = _session.languageCode != scriptLanguage;
@@ -179,25 +252,42 @@ class CallProvider extends ChangeNotifier {
         _session.ringingTimeoutSeconds != ringingTimeout;
     final autoEndChanged =
         _session.autoEndOnVoiceComplete != autoEndOnVoiceComplete;
+    final callSkinChanged = _session.callSkinId != callSkin;
+    final easterEggUnlockedChanged = _easterEggUnlocked != easterEggUnlocked;
+    final easterEggEnabledChanged = _easterEggEnabled != easterEggEnabled;
 
-    if (!personaChanged &&
+    if (!customPersonasChanged &&
+        !personaChanged &&
         !ringtoneChanged &&
         !delayChanged &&
         !scriptChanged &&
         !localeChanged &&
         !ringingTimeoutChanged &&
-        !autoEndChanged) {
+        !autoEndChanged &&
+        !callSkinChanged &&
+        !easterEggUnlockedChanged &&
+        !easterEggEnabledChanged) {
       return;
     }
 
+    final presetScript =
+        personaChanged ? persona.presetScriptFor(scriptLanguage) : null;
+
+    _customPersonas = nextCustomPersonas;
+    _easterEggUnlocked = easterEggUnlocked;
+    _easterEggEnabled = easterEggEnabled;
     _session = _session.copyWith(
       persona: persona,
       ringtoneId: ringtone,
       countdownSeconds: delay,
       remainingCountdown: delay,
       languageCode: scriptLanguage,
+      voiceScriptText: (presetScript != null && presetScript.isNotEmpty)
+          ? presetScript
+          : null,
       ringingTimeoutSeconds: ringingTimeout,
       autoEndOnVoiceComplete: autoEndOnVoiceComplete,
+      callSkinId: callSkin,
     );
     _localeOverride = localeOverride;
     if (personaChanged) _voiceAvailable = null;
@@ -219,6 +309,9 @@ class CallProvider extends ChangeNotifier {
       localeOverride: _localeOverride?.languageCode,
       ringingTimeoutSeconds: _session.ringingTimeoutSeconds,
       autoEndOnVoiceComplete: _session.autoEndOnVoiceComplete,
+      callSkinId: _session.callSkinId,
+      easterEggUnlocked: _easterEggUnlocked,
+      easterEggEnabled: _easterEggEnabled,
     );
     unawaited(
       Future<void>.sync(() => store.save(snapshot)).catchError((Object error) {
@@ -297,23 +390,333 @@ class CallProvider extends ChangeNotifier {
       return;
     }
 
-    _session = _session.copyWith(languageCode: languageCode);
+    final currentPreset =
+        _session.persona.presetScriptFor(_session.languageCode);
+    final nextPreset = _session.persona.presetScriptFor(languageCode);
+    final shouldUpdatePresetScript = currentPreset != null &&
+        nextPreset != null &&
+        nextPreset.isNotEmpty &&
+        _session.voiceScriptText == currentPreset;
+
+    _session = _session.copyWith(
+      languageCode: languageCode,
+      voiceScriptText: shouldUpdatePresetScript ? nextPreset : null,
+    );
     notifyListeners();
     _persistPreferences();
   }
 
   /// Select a caller persona for the simulated call.
+  ///
+  /// When [persona] defines a localized preset script (such as Hacktoberfest
+  /// Cebu Easter Egg comedy personas), updates `voiceScriptText` to that script.
   void setPersona(CallerPersona persona) {
-    if (_session.state != CallLifecycleState.configuration &&
-        _session.state != CallLifecycleState.ended) {
+    if (!_canEditConfiguration) {
       return;
     }
-    if (_session.persona.id == persona.id) return;
-    _session = _session.copyWith(persona: persona);
+    if ((persona.isEasterEgg || CallerPersona.isEasterEggId(persona.id)) &&
+        !_easterEggEnabled) {
+      return;
+    }
+    if (_session.persona == persona) return;
+    final presetScript = persona.presetScriptFor(_session.languageCode);
+    _session = _session.copyWith(
+      persona: persona,
+      voiceScriptText: (presetScript != null && presetScript.isNotEmpty)
+          ? presetScript
+          : null,
+    );
     _voiceAvailable = null;
     notifyListeners();
     _persistPreferences();
     unawaited(refreshAudioReadiness());
+  }
+
+  Future<T> _enqueuePersonaMutation<T>(Future<T> Function() action) {
+    final previous = _personaMutationTail;
+    final completer = Completer<void>();
+    _personaMutationTail = completer.future;
+    return previous.then((_) async {
+      try {
+        return await action();
+      } finally {
+        if (!completer.isCompleted) {
+          completer.complete();
+        }
+      }
+    });
+  }
+
+  /// Creates or updates a user custom caller persona.
+  ///
+  /// Returns `false` if configuration is locked, the name is blank, the ID is
+  /// invalid or collides with a built-in/Easter Egg preset, storage fails, or
+  /// adding a new caller would exceed [CallerPersonaStore.maxCustomCallers].
+  /// Selects the saved persona when newly created (if the user did not switch
+  /// personas mid-save) or when still selected after the async save completes.
+  Future<bool> saveCustomPersona(CallerPersona persona) {
+    if (_isDisposed || !_canEditConfiguration) {
+      return Future<bool>.value(false);
+    }
+    final sanitizedName = CallerPersonaStore.sanitizeSingleLine(
+      persona.name,
+      CallerPersonaStore.maxNameLength,
+    );
+    if (sanitizedName.isEmpty) {
+      return Future<bool>.value(false);
+    }
+
+    final rawId = persona.id.trim();
+    if (rawId.isNotEmpty &&
+        (CallerPersona.isProtectedId(rawId) ||
+            !CallerPersona.isValidCustomId(rawId))) {
+      return Future<bool>.value(false);
+    }
+
+    _preferencesRevision++;
+    return _enqueuePersonaMutation<bool>(() async {
+      if (_isDisposed || !_canEditConfiguration) return false;
+
+      final store = _personaStore;
+      final selectedIdBefore = _session.persona.id;
+      _preferencesRevision++;
+
+      late final CallerPersona savedPersona;
+      late final bool isNewlyCreated;
+
+      if (store != null) {
+        final CallerPersonaUpsertResult result;
+        try {
+          result = await store.upsertDetailed(persona);
+        } catch (error) {
+          debugPrint('[CallProvider] Failed to save custom caller: $error');
+          return false;
+        }
+        if (_isDisposed) return false;
+
+        final nextList = List<CallerPersona>.unmodifiable(result.personas);
+        final listChanged = !_samePersonaList(_customPersonas, nextList);
+        // Always sync in-memory custom personas with the store result so disk
+        // and memory never desync even if a call started while writing.
+        _customPersonas = nextList;
+
+        if (!result.didSave) {
+          if (listChanged) notifyListeners();
+          return false;
+        }
+        savedPersona = result.saved!;
+        isNewlyCreated = result.created;
+      } else {
+        final existingIndex = rawId.isEmpty
+            ? -1
+            : _customPersonas.indexWhere((p) => p.id == rawId);
+        isNewlyCreated = existingIndex < 0;
+        if (isNewlyCreated &&
+            _customPersonas.length >= CallerPersonaStore.maxCustomCallers) {
+          return false;
+        }
+        final existingIds = _customPersonas.map((p) => p.id).toSet();
+        final resolvedId =
+            rawId.isEmpty ? _generateCustomPersonaId(existingIds) : rawId;
+        final sanitized = CallerPersonaStore.sanitizeCustomPersona(
+          persona,
+          resolvedId: resolvedId,
+        );
+        if (sanitized == null) return false;
+        savedPersona = sanitized;
+        final next = List<CallerPersona>.of(_customPersonas);
+        if (existingIndex >= 0) {
+          next[existingIndex] = savedPersona;
+        } else {
+          next.add(savedPersona);
+        }
+        _customPersonas = List<CallerPersona>.unmodifiable(next);
+      }
+
+      // Re-check lifecycle & current selection AFTER await so we never
+      // clobber an active simulation or a persona the user switched to.
+      if (_canEditConfiguration) {
+        final isStillSelected = _session.persona.id == savedPersona.id;
+        final shouldAutoSelectNew =
+            isNewlyCreated && _session.persona.id == selectedIdBefore;
+        if (shouldAutoSelectNew || isStillSelected) {
+          final presetScript =
+              savedPersona.presetScriptFor(_session.languageCode);
+          _session = _session.copyWith(
+            persona: savedPersona,
+            voiceScriptText: (presetScript != null && presetScript.isNotEmpty)
+                ? presetScript
+                : null,
+          );
+          _voiceAvailable = null;
+          _persistPreferences();
+          unawaited(refreshAudioReadiness());
+        }
+      }
+
+      notifyListeners();
+      return true;
+    });
+  }
+
+  /// Deletes a user custom caller by [id].
+  ///
+  /// Refuses invalid, built-in, and Easter Egg IDs. If the deleted caller was
+  /// selected (and configuration is still editable), safely falls back to
+  /// [CallerPersona.defaultPersona] and persists.
+  Future<bool> deleteCustomPersona(String id) {
+    if (_isDisposed || !_canEditConfiguration) {
+      return Future<bool>.value(false);
+    }
+    final trimmedId = id.trim();
+    if (trimmedId.isEmpty ||
+        CallerPersona.isProtectedId(trimmedId) ||
+        !CallerPersona.isValidCustomId(trimmedId)) {
+      return Future<bool>.value(false);
+    }
+
+    _preferencesRevision++;
+    return _enqueuePersonaMutation<bool>(() async {
+      if (_isDisposed || !_canEditConfiguration) return false;
+
+      final store = _personaStore;
+      final hadLocally = _customPersonas.any((p) => p.id == trimmedId);
+      _preferencesRevision++;
+
+      if (store != null) {
+        final CallerPersonaDeleteResult result;
+        try {
+          result = await store.deleteDetailed(trimmedId);
+        } catch (error) {
+          debugPrint('[CallProvider] Failed to delete custom caller: $error');
+          return false;
+        }
+        if (_isDisposed) return false;
+
+        final nextList = List<CallerPersona>.unmodifiable(result.personas);
+        final listChanged = !_samePersonaList(_customPersonas, nextList);
+        _customPersonas = nextList;
+
+        if (!result.deleted && !hadLocally) {
+          if (listChanged) notifyListeners();
+          return false;
+        }
+      } else {
+        if (!hadLocally) return false;
+        _customPersonas = List<CallerPersona>.unmodifiable(
+          _customPersonas.where((p) => p.id != trimmedId),
+        );
+      }
+
+      if (_canEditConfiguration && _session.persona.id == trimmedId) {
+        _session = _session.copyWith(persona: CallerPersona.defaultPersona);
+        _voiceAvailable = null;
+        _persistPreferences();
+        unawaited(refreshAudioReadiness());
+      }
+
+      notifyListeners();
+      return true;
+    });
+  }
+
+  /// Select the simulated call screen skin (`ghostbuster`, `android`, `ios`).
+  void setCallSkin(String skinId) {
+    if (!_canEditConfiguration ||
+        !CallScreenSkin.isValid(skinId) ||
+        _session.callSkinId == skinId) {
+      return;
+    }
+    _session = _session.copyWith(callSkinId: skinId);
+    notifyListeners();
+    _persistPreferences();
+  }
+
+  /// Unlocks and enables the Hacktoberfest Cebu 2026 Easter Egg pack.
+  ///
+  /// Returns `true` when newly unlocked, or `false` if already unlocked or
+  /// configuration is locked during an active simulation.
+  bool unlockEasterEgg() {
+    if (_isDisposed || !_canEditConfiguration) return false;
+    if (_easterEggUnlocked) {
+      if (!_easterEggEnabled) {
+        _easterEggEnabled = true;
+        notifyListeners();
+        _persistPreferences();
+      }
+      return false;
+    }
+    _easterEggUnlocked = true;
+    _easterEggEnabled = true;
+    notifyListeners();
+    _persistPreferences();
+    return true;
+  }
+
+  /// Enables or disables the unlocked Easter Egg callers in the caller picker.
+  ///
+  /// Ignored if configuration is locked or if attempting to enable before the
+  /// pack has been unlocked. If disabling while an Easter Egg caller is
+  /// selected, falls back to [CallerPersona.defaultPersona] and resets
+  /// `voiceScriptText` to the default script if it still matches the Easter Egg
+  /// persona's preset script.
+  void setEasterEggEnabled(bool enabled) {
+    if (!_canEditConfiguration || _easterEggEnabled == enabled) return;
+    if (enabled && !_easterEggUnlocked) return;
+    _easterEggEnabled = enabled;
+    if (!enabled && _session.persona.isEasterEgg) {
+      final shouldResetScript =
+          _matchesPresetScript(_session.persona, _session.voiceScriptText);
+      _session = _session.copyWith(
+        persona: CallerPersona.defaultPersona,
+        voiceScriptText:
+            shouldResetScript ? const CallSession().voiceScriptText : null,
+      );
+      _voiceAvailable = null;
+      unawaited(refreshAudioReadiness());
+    }
+    notifyListeners();
+    _persistPreferences();
+  }
+
+  static bool _matchesPresetScript(CallerPersona persona, String script) {
+    final candidates = [
+      persona.presetScriptEn?.trim(),
+      persona.presetScriptTl?.trim(),
+      persona.presetScriptCeb?.trim(),
+    ];
+    return candidates.any((c) => c != null && c.isNotEmpty && c == script);
+  }
+
+  /// Plays a live DTMF keypad tone during an active simulated call.
+  ///
+  /// Safely ignored outside [CallLifecycleState.active].
+  void playDtmfDigit(String digit) {
+    if (_isDisposed || _session.state != CallLifecycleState.active) return;
+    _runAudio('playDtmfTone', () => _audioService.playDtmfTone(digit));
+  }
+
+  static bool _samePersonaList(
+    List<CallerPersona> a,
+    List<CallerPersona> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  static String _generateCustomPersonaId(Set<String> existingIds) {
+    final base =
+        '${CallerPersona.customIdPrefix}${DateTime.now().millisecondsSinceEpoch}';
+    if (!existingIds.contains(base)) return base;
+    var suffix = 1;
+    while (existingIds.contains('${base}_$suffix')) {
+      suffix++;
+    }
+    return '${base}_$suffix';
   }
 
   /// Selects a user-recorded voice scenario to play during the next call.
@@ -331,6 +734,7 @@ class CallProvider extends ChangeNotifier {
         _session.selectedVoiceFilePath == filePath) {
       return;
     }
+    _preferencesRevision++;
     _session = _session.copyWith(
       selectedVoiceScenarioId: scenarioId,
       selectedVoiceFilePath: filePath,
@@ -345,6 +749,7 @@ class CallProvider extends ChangeNotifier {
         _session.selectedVoiceFilePath == null) {
       return;
     }
+    _preferencesRevision++;
     _session = _session.copyWith(clearSelectedVoice: true);
     notifyListeners();
   }
@@ -421,6 +826,7 @@ class CallProvider extends ChangeNotifier {
   /// Store situation context for the next simulated call.
   void setSituationText(String text) {
     if (!_canEditConfiguration || _session.situationText == text) return;
+    _preferencesRevision++;
     _session = _session.copyWith(
       state: CallLifecycleState.configuration,
       situationText: text,
@@ -431,6 +837,7 @@ class CallProvider extends ChangeNotifier {
   /// Store the editable voice script for the next simulated call.
   void setVoiceScriptText(String text) {
     if (!_canEditConfiguration || _session.voiceScriptText == text) return;
+    _preferencesRevision++;
     _session = _session.copyWith(
       state: CallLifecycleState.configuration,
       voiceScriptText: text,
@@ -468,6 +875,7 @@ class CallProvider extends ChangeNotifier {
     }
 
     final generation = ++_operationGeneration;
+    _preferencesRevision++;
     _countdownTimer?.cancel();
     _countdownTimer = null;
 
@@ -525,6 +933,7 @@ class CallProvider extends ChangeNotifier {
       return;
     }
     final generation = ++_operationGeneration;
+    _preferencesRevision++;
     _countdownTimer?.cancel();
     _countdownTimer = null;
     _enterRinging(generation: generation);
@@ -724,6 +1133,7 @@ class CallProvider extends ChangeNotifier {
   /// Safe to invoke repeatedly or during error recovery.
   void reset() {
     _operationGeneration++;
+    _preferencesRevision++;
     _countdownTimer?.cancel();
     _countdownTimer = null;
     _elapsedTimer?.cancel();

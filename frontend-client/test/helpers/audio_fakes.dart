@@ -127,6 +127,10 @@ class RecordingAudioService implements AudioServiceBase {
       _record('stopPreview', 'stopPreview', () => _preview = false);
 
   @override
+  Future<void> playDtmfTone(String digit) =>
+      _record('playDtmfTone:$digit', 'playDtmfTone', () {});
+
+  @override
   Future<void> stopVoice() =>
       _record('stopVoice', 'stopVoice', () => _voice = false);
 
@@ -178,6 +182,8 @@ class FakeAudioPlayer extends Fake implements AudioPlayer {
 
   ReleaseMode? lastReleaseMode;
   String? lastAssetPath;
+  Source? lastSource;
+  final List<Source> sourceHistory = [];
   AudioContext? lastAudioContext;
   final List<AudioContext> audioContextHistory = [];
   double? lastVolume;
@@ -245,6 +251,8 @@ class FakeAudioPlayer extends Fake implements AudioPlayer {
     log.add('$name.play:$path');
     if (playError != null) throw playError!;
     lastAssetPath = path;
+    lastSource = source;
+    sourceHistory.add(source);
     isPlayingNow = true;
   }
 

@@ -466,4 +466,108 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get setupAutoEndVoiceLabel => 'Kusang ibaba kapag natapos ang boses';
+
+  @override
+  String get callerAddNew => 'Magdagdag ng pasadyang tatawag';
+
+  @override
+  String get callerCreateTitle => 'Bagong pasadyang tatawag';
+
+  @override
+  String get callerEditTitle => 'I-edit ang tatawag';
+
+  @override
+  String get callerNameLabel => 'Pangalan ng tatawag';
+
+  @override
+  String get callerNameHint => 'hal. Ate Grace';
+
+  @override
+  String get callerNumberLabel => 'Numero ng telepono';
+
+  @override
+  String get callerNumberHint => 'hal. +63 917 555 0100';
+
+  @override
+  String get callerRelationshipLabel => 'Label / relasyon (opsyonal)';
+
+  @override
+  String get callerRelationshipHint => 'hal. Pamilya, Trabaho, Kapitbahay';
+
+  @override
+  String get callerAvatarColorLabel => 'Kulay ng avatar';
+
+  @override
+  String get callerSaveAction => 'I-save ang tatawag';
+
+  @override
+  String get callerDeleteAction => 'Burahin';
+
+  @override
+  String get callerDeleteConfirmTitle => 'Burahin ang pasadyang tatawag?';
+
+  @override
+  String callerDeleteConfirmBody(String name) {
+    return 'Alisin si $name sa mga naka-save mong tatawag?';
+  }
+
+  @override
+  String get callerNameRequired => 'Ilagay ang pangalan ng tatawag';
+
+  @override
+  String get callerCustomBadge => 'Pasadya';
+
+  @override
+  String get callerComedyBadge => 'Cebu Easter Egg';
+
+  @override
+  String get setupCallSkinLabel => 'Istilo ng screen ng tawag';
+
+  @override
+  String get callSkinGhostBuster => 'GhostBuster';
+
+  @override
+  String get callSkinAndroid => 'Android';
+
+  @override
+  String get callSkinIos => 'iOS';
+
+  @override
+  String get easterEggUnlockedToast => 'Na-unlock na ang Cebu Easter Egg Pack!';
+
+  @override
+  String get easterEggPackTitle => 'Cebu Comedy Pack';
+
+  @override
+  String get easterEggPackSubtitle =>
+      'Mga bonus na tatawag at script ng Hacktoberfest Cebu 2026';
+
+  @override
+  String get semanticsDeclineCall => 'Tanggihan ang tawag';
+
+  @override
+  String get semanticsAnswerCall => 'Sagutin ang tawag';
+
+  @override
+  String get semanticsEndCall => 'Tapusin ang tawag';
+
+  @override
+  String get semanticsToggleMute => 'I-toggle ang mute';
+
+  @override
+  String get semanticsToggleKeypad => 'I-toggle ang keypad';
+
+  @override
+  String get semanticsToggleSpeaker => 'I-toggle ang speaker';
+
+  @override
+  String get semanticsToggleScript => 'I-toggle ang emergency na script';
+
+  @override
+  String get semanticsHideKeypad => 'Itago ang keypad';
+
+  @override
+  String semanticsDialDigit(String digit) {
+    return 'I-dial ang $digit';
+  }
 }

@@ -34,6 +34,8 @@ class _MockAudioService implements AudioServiceBase {
   @override
   Future<void> stopPreview() async {}
   @override
+  Future<void> playDtmfTone(String digit) async {}
+  @override
   Future<void> stopVoice() async {}
   @override
   Future<void> setSpeakerEnabled(bool enabled) async {}
@@ -126,19 +128,25 @@ void main() {
       final cebMap = jsonDecode(File('lib/l10n/app_ceb.arb').readAsStringSync())
           as Map<String, dynamic>;
 
-      final placeholderKeys = [
-        'incomingCallTriggersIn',
-        'armEscapeCall',
-        'cancelCountdown'
-      ];
-      for (final key in placeholderKeys) {
-        expect(enMap[key], contains('{seconds}'),
-            reason: 'English $key must contain {seconds}');
-        expect(tlMap[key], contains('{seconds}'),
-            reason: 'Tagalog $key must contain {seconds}');
-        expect(cebMap[key], contains('{seconds}'),
-            reason: 'Cebuano $key must contain {seconds}');
+      final placeholderSpecs = <String, String>{
+        'incomingCallTriggersIn': '{seconds}',
+        'armEscapeCall': '{seconds}',
+        'cancelCountdown': '{seconds}',
+        'callerDeleteConfirmBody': '{name}',
+        'semanticsDialDigit': '{digit}',
+      };
+      for (final entry in placeholderSpecs.entries) {
+        final key = entry.key;
+        final placeholder = entry.value;
+        expect(enMap[key], contains(placeholder),
+            reason: 'English $key must contain $placeholder');
+        expect(tlMap[key], contains(placeholder),
+            reason: 'Tagalog $key must contain $placeholder');
+        expect(cebMap[key], contains(placeholder),
+            reason: 'Cebuano $key must contain $placeholder');
       }
+
+      expect(cebMap['setupVoicePanicked'], 'TINGOG: NATARANTA');
     });
   });
 

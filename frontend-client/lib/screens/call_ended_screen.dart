@@ -32,69 +32,90 @@ class CallEndedScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: _background,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 30, 24, 28),
-          child: Column(
-            children: [
-              const Spacer(),
-              const Icon(
-                Icons.check_circle_outline_rounded,
-                color: _green,
-                size: 52,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: constraints.maxWidth,
+                minHeight: constraints.maxHeight,
               ),
-              const SizedBox(height: 18),
-              Text(
-                l10n?.callEndedTitle ?? 'Call ended',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 36,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                l10n?.callEndedSubtitle ?? 'Your call has ended.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: _muted, fontSize: 17),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                '$callerName  ·  ${durationText ?? _formatDuration(durationSeconds)}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: _muted, fontSize: 15),
-              ),
-              const Spacer(flex: 2),
-              Semantics(
-                label: 'Return to setup',
-                button: true,
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 58,
-                  child: FilledButton(
-                    onPressed: onReturnToSetup,
-                    style: FilledButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      backgroundColor: const Color(0xFF24292D),
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Text(
-                      l10n?.callEndedReturnButton ?? 'RETURN TO SETUP',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.7,
+              child: IntrinsicHeight(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 30, 24, 28),
+                  child: Column(
+                    children: [
+                      const Spacer(),
+                      const Icon(
+                        Icons.check_circle_outline_rounded,
+                        color: _green,
+                        size: 52,
                       ),
-                    ),
+                      const SizedBox(height: 18),
+                      Text(
+                        l10n?.callEndedTitle ?? 'Call ended',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 36,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        l10n?.callEndedSubtitle ?? 'Your call has ended.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: _muted, fontSize: 17),
+                      ),
+                      const SizedBox(height: 24),
+                      Text(
+                        '$callerName  ·  ${durationText ?? _formatDuration(durationSeconds)}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: _muted, fontSize: 15),
+                      ),
+                      const SizedBox(height: 24),
+                      const Spacer(flex: 2),
+                      Semantics(
+                        label: l10n?.callEndedReturnButton ?? 'RETURN TO SETUP',
+                        button: true,
+                        excludeSemantics: true,
+                        onTap: onReturnToSetup,
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: onReturnToSetup,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(58),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 14,
+                              ),
+                              foregroundColor: Colors.white,
+                              backgroundColor: const Color(0xFF24292D),
+                              shape: const StadiumBorder(),
+                            ),
+                            child: Text(
+                              l10n?.callEndedReturnButton ?? 'RETURN TO SETUP',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.7,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        l10n?.callEndedReady ?? 'Ready for another call.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: _muted, fontSize: 14),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
-              Text(
-                l10n?.callEndedReady ?? 'Ready for another call.',
-                style: const TextStyle(color: _muted, fontSize: 14),
-              ),
-            ],
+            ),
           ),
         ),
       ),

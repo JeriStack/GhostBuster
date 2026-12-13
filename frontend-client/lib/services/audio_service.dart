@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
+import 'dtmf_synthesizer.dart';
+
 /// Abstract contract for audio playback during simulated calls.
 abstract class AudioServiceBase {
   /// Initialize audio session / background handling.
@@ -43,6 +45,10 @@ abstract class AudioServiceBase {
 
   /// Stops the preview player.
   Future<void> stopPreview();
+
+  /// Play a synthesized DTMF keypad tone (`0`-`9`, `*`, `#`) on an isolated
+  /// player without disturbing active call ringtone or voice playback.
+  Future<void> playDtmfTone(String digit);
 
   /// Whether the preview player is currently playing.
   bool get isPreviewPlaying;
@@ -91,11 +97,13 @@ class AudioService implements AudioServiceBase {
   AudioPlayer? _ringtonePlayer;
   AudioPlayer? _voicePlayer;
   AudioPlayer? _previewPlayer;
+  AudioPlayer? _dtmfPlayer;
   final bool _enableHardware;
 
   bool _isRingtonePlaying = false;
   bool _isVoicePlaying = false;
   bool _isPreviewPlaying = false;
+  bool _dtmfPlayerUsed = false;
   bool _isSpeakerEnabled = false;
   bool _isVoiceMuted = false;
   String? _currentAsset;
@@ -103,6 +111,7 @@ class AudioService implements AudioServiceBase {
   int _operationGeneration = 0;
   int _activeVoiceGeneration = 0;
   int _previewGeneration = 0;
+  int _dtmfGeneration = 0;
 
   final StreamController<void> _voiceCompleteController =
       StreamController<void>.broadcast();
@@ -119,15 +128,18 @@ class AudioService implements AudioServiceBase {
     AudioPlayer? ringtonePlayer,
     AudioPlayer? voicePlayer,
     AudioPlayer? previewPlayer,
+    AudioPlayer? dtmfPlayer,
     bool enableHardware = true,
   })  : _ringtonePlayer = ringtonePlayer,
         _voicePlayer = voicePlayer,
         _previewPlayer = previewPlayer,
+        _dtmfPlayer = dtmfPlayer,
         _enableHardware = enableHardware {
     if (_enableHardware &&
         _ringtonePlayer == null &&
         _voicePlayer == null &&
-        _previewPlayer == null) {
+        _previewPlayer == null &&
+        _dtmfPlayer == null) {
       _initPlayers();
     } else {
       _attachVoiceCompletionListener();
@@ -205,6 +217,24 @@ class AudioService implements AudioServiceBase {
         ),
       );
 
+  AudioContext _dtmfAudioContext({required bool speakerEnabled}) =>
+      AudioContext(
+        android: AudioContextAndroid(
+          isSpeakerphoneOn: speakerEnabled,
+          audioMode: AndroidAudioMode.inCommunication,
+          contentType: AndroidContentType.sonification,
+          usageType: AndroidUsageType.voiceCommunication,
+          audioFocus: AndroidAudioFocus.none,
+        ),
+        iOS: AudioContextIOS(
+          category: AVAudioSessionCategory.playAndRecord,
+          options: {
+            AVAudioSessionOptions.mixWithOthers,
+            if (speakerEnabled) AVAudioSessionOptions.defaultToSpeaker,
+          },
+        ),
+      );
+
   Future<void> _applyRingtoneAudioContext() async {
     if (!_enableHardware || _isDisposed || _ringtonePlayer == null) return;
     try {
@@ -222,6 +252,17 @@ class AudioService implements AudioServiceBase {
       );
     } catch (e) {
       debugPrint('[AudioService] Voice audio context fallback: $e');
+    }
+  }
+
+  Future<void> _applyDtmfAudioContext() async {
+    if (!_enableHardware || _isDisposed || _dtmfPlayer == null) return;
+    try {
+      await _dtmfPlayer?.setAudioContext(
+        _dtmfAudioContext(speakerEnabled: _isSpeakerEnabled),
+      );
+    } catch (e) {
+      debugPrint('[AudioService] DTMF audio context fallback: $e');
     }
   }
 
@@ -263,6 +304,9 @@ class AudioService implements AudioServiceBase {
     if (_isDisposed) return;
     _isSpeakerEnabled = enabled;
     await _applyVoiceAudioContext();
+    if (_dtmfPlayer != null) {
+      await _applyDtmfAudioContext();
+    }
   }
 
   @override
@@ -509,6 +553,30 @@ class AudioService implements AudioServiceBase {
   }
 
   @override
+  Future<void> playDtmfTone(String digit) async {
+    if (_isDisposed) return;
+    final wavBytes = DtmfSynthesizer.synthesize(digit);
+    if (wavBytes == null) return;
+
+    final generation = ++_dtmfGeneration;
+    debugPrint('[AudioService] DTMF tone triggered');
+
+    if (!_enableHardware) return;
+
+    try {
+      final player = _dtmfPlayer ??= AudioPlayer();
+      _dtmfPlayerUsed = true;
+      await _applyDtmfAudioContext();
+      if (_isDisposed || generation != _dtmfGeneration) return;
+      await player.setReleaseMode(ReleaseMode.stop);
+      if (_isDisposed || generation != _dtmfGeneration) return;
+      await player.play(BytesSource(wavBytes));
+    } catch (e) {
+      debugPrint('[AudioService] DTMF playback fallback: $e');
+    }
+  }
+
+  @override
   Future<void> stopVoice() async {
     _activeVoiceGeneration = 0;
     _isVoicePlaying = false;
@@ -527,6 +595,7 @@ class AudioService implements AudioServiceBase {
     _operationGeneration++;
     _activeVoiceGeneration = 0;
     _previewGeneration++;
+    _dtmfGeneration++;
     _isRingtonePlaying = false;
     _isVoicePlaying = false;
     _isPreviewPlaying = false;
@@ -556,6 +625,14 @@ class AudioService implements AudioServiceBase {
         await _previewPlayer?.stop();
       } catch (e) {
         debugPrint('[AudioService] Error stopping preview during stopAll: $e');
+      }
+    }
+
+    if (_dtmfPlayer != null && _dtmfPlayerUsed) {
+      try {
+        await _dtmfPlayer?.stop();
+      } catch (e) {
+        debugPrint('[AudioService] Error stopping DTMF during stopAll: $e');
       }
     }
 
@@ -603,6 +680,15 @@ class AudioService implements AudioServiceBase {
       debugPrint('[AudioService] Error disposing preview player: $e');
     } finally {
       _previewPlayer = null;
+    }
+
+    try {
+      await _dtmfPlayer?.dispose();
+    } catch (e) {
+      debugPrint('[AudioService] Error disposing DTMF player: $e');
+    } finally {
+      _dtmfPlayer = null;
+      _dtmfPlayerUsed = false;
     }
 
     debugPrint('[AudioService] AudioService disposed');
