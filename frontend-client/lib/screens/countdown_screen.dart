@@ -82,31 +82,39 @@ class CountdownScreen extends StatelessWidget {
                                 color: c.accent,
                               ),
                             ),
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  formattedTime,
-                                  style: TextStyle(
-                                    color: c.textPrimary,
-                                    fontSize: 58,
-                                    fontWeight: FontWeight.w300,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures()
-                                    ],
-                                  ),
+                            Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      formattedTime,
+                                      style: TextStyle(
+                                        color: c.textPrimary,
+                                        fontSize: 58,
+                                        fontWeight: FontWeight.w300,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures()
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      l10n?.countdownSilent ??
+                                          'SILENT COUNTDOWN',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: c.textPrimary,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: 2,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  l10n?.countdownSilent ?? 'SILENT COUNTDOWN',
-                                  style: TextStyle(
-                                    color: c.textPrimary,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: 2,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                           ],
                         ),
@@ -123,18 +131,26 @@ class CountdownScreen extends StatelessWidget {
                     _CallerPreviewCard(callerName: callerName),
                     const SizedBox(height: 20),
                     Semantics(
-                      label: 'Cancel countdown',
+                      label: l10n?.cancelCountdown(effectiveRemaining) ??
+                          'Cancel countdown',
                       button: true,
+                      excludeSemantics: true,
+                      onTap: onCancel,
                       child: OutlinedButton(
                         onPressed: onCancel,
                         style: OutlinedButton.styleFrom(
                           foregroundColor: c.textPrimary,
                           minimumSize: const Size.fromHeight(58),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
                           side: BorderSide(color: c.muted),
                           shape: const StadiumBorder(),
                         ),
                         child: Text(
                           l10n?.countdownCancelButton ?? 'CANCEL',
+                          textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
@@ -145,8 +161,11 @@ class CountdownScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Semantics(
-                      label: 'Preview incoming call screen',
+                      label: l10n?.countdownRingNow ??
+                          'Preview incoming call screen',
                       button: true,
+                      excludeSemantics: true,
+                      onTap: onPreviewIncoming,
                       child: TextButton(
                         onPressed: onPreviewIncoming,
                         child: Text(

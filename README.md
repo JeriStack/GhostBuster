@@ -27,15 +27,16 @@
 
 **GhostBuster** simulates a realistic incoming and active phone call sequence locally on-device—no cellular network, no telephony spoofing, no background telemetry, and no cloud backend required. Configure a caller persona, preview and pick a ringtone, record a custom voice script on-device, drop into **Stealth Blackout Mode**, double-tap under the table to arm, answer on earpiece, and step out cleanly.
 
-### Key Capabilities (v2.1)
+### Key Capabilities (v2.2)
 
 | Capability | Highlights |
 | :--- | :--- |
+| 🎨 **Custom Callers, Skins & DTMF** | Create, edit, and delete up to 20 local custom callers (`CallerPersonaStore`, WCAG-AA avatar colors & initials); switch between **GhostBuster**, **Android**, and **iOS** call screens (`CallScreenSkin`); dial live pure-Dart ITU-T Q.23 PCM WAV DTMF keypad tones (`DtmfSynthesizer` on isolated `_dtmfPlayer`); and tap the logo 5× to unlock the **Hacktoberfest Cebu 2026 Easter Egg Pack** (persisted toggle + 3 fictional trilingual comedy callers). |
 | 🕶️ **Stealth Blackout Mode** | Pitch-black `#000000` OLED immersive screen (`SystemUiMode.immersiveSticky` + Android `FLAG_KEEP_SCREEN_ON`), auto-fading hint, covert **double-tap to arm**, **long-press / back to cancel & exit**, haptic feedback, and full TalkBack/VoiceOver & keyboard accessibility. |
 | 🎙️ **In-App Voice Script Manager** | Record, pause/resume, preview, rename, delete, and assign custom AAC (`.m4a`) voice scripts stored strictly in app-private local storage—zero cloud uploads. |
 | 🔊 **Audio & Call Realism** | 5 bundled Pixabay ringtones with setup preview, **earpiece-by-default** voice routing, live **Speaker** (`setSpeakerEnabled`) and **Mute** (`setVoiceMuted`) controls, synced haptic ring vibration, configurable ringing timeout (`Never`/`20s`/`35s`/`60s`), and optional auto-hang-up when the voice finishes. |
-| 💾 **Persisted Setup & Offline Scripts** | `SetupPreferencesStore` persists caller, ringtone, delay (`10–180s`), ringing timeout, auto-end toggle, script language, and UI locale across restarts; includes offline trilingual emergency script templates with zero HTTP calls. |
-| 🌍 **Trilingual & Themed UX** | Native **English (`en`)**, **Tagalog (`tl`)**, and **Cebuano / Bisaya (`ceb`)** UI (145 keys at 100% parity), Light & Dark `GhostPalette` themes, and authentic dark call-screen styling. |
+| 💾 **Persisted Setup & Offline Scripts** | `SetupPreferencesStore` & `CallerPersonaStore` persist caller, custom personas, call skin, ringtone, delay (`10–180s`), ringing timeout, auto-end toggle, Easter Egg state, script language, and UI locale across restarts; includes offline trilingual emergency script templates with zero HTTP calls. |
+| 🌍 **Trilingual & Accessible UX** | Native **English (`en`)**, **Tagalog (`tl`)**, and **Cebuano / Bisaya (`ceb`)** UI (178 keys at 100% parity), localized call-screen `Semantics`, `2.0×` text-scale accessibility, and Light & Dark `GhostPalette` themes. |
 
 ---
 
@@ -49,9 +50,9 @@ flowchart TB
         UI["Presentation Screens & Widgets\nSetup · StealthBlackout · Countdown · Incoming · Active · Ended · VoiceManager"]
         CP["CallProvider\nState Machine · Timers · Blackout · WakeLock"]
         VC["VoiceScriptManagerController\nRecord · Preview · CRUD"]
-        AS["AudioService\nRingtone · Voice (Earpiece/Speaker) · Preview"]
+        AS["AudioService & DtmfSynthesizer\nRingtone · Voice (Earpiece/Speaker) · Preview · DTMF"]
         DS["DeviceServices\nScreenWake · RingVibration · AssetProbe"]
-        PS["SetupPreferencesStore\nSharedPreferences (v1/v2 JSON)"]
+        PS["SetupPreferencesStore & CallerPersonaStore\nSharedPreferences (v1/v2 JSON · max 20 callers)"]
         VR["VoiceRecorder & VoiceScenarioStore\nAAC (.m4a) + App-Private Storage"]
         ASSETS["Bundled Assets\n5 Pixabay Ringtones · Optional Persona Clips"]
 
@@ -107,14 +108,14 @@ GhostBuster/
 │   │   └── fonts/                      # Optional typography guide (system font fallback)
 │   ├── lib/
 │   │   ├── main.dart                   # Entrypoint, persisted setup hydration & Provider root
-│   │   ├── l10n/                       # ARB sources (en, tl, ceb — 145 keys) & generated Dart
-│   │   ├── models/                     # CallLifecycleState, CallerPersona, RingtoneOption, VoiceScenario
+│   │   ├── l10n/                       # ARB sources (en, tl, ceb — 178 keys) & generated Dart
+│   │   ├── models/                     # CallLifecycleState, CallerPersona, CallScreenSkin, RingtoneOption, VoiceScenario
 │   │   ├── providers/                  # CallProvider & VoiceScriptManagerController
 │   │   ├── screens/                    # Setup, StealthBlackout, Countdown, Incoming, Active, Ended, VoiceManager
-│   │   ├── services/                   # AudioService, DeviceServices, SetupPreferencesStore, VoiceRecorder, VoiceScenarioStore
+│   │   ├── services/                   # AudioService, caller_persona_store.dart, dtmf_synthesizer.dart, DeviceServices, SetupPreferencesStore, VoiceRecorder, VoiceScenarioStore
 │   │   ├── theme/                      # Light & dark GhostPalette theme extensions
 │   │   └── widgets/                    # SlideButton, DialPadButton, GhostLogo & call UI components
-│   ├── test/                           # 308 unit, widget, timing, audio-ordering & layout tests
+│   ├── test/                           # Unit, widget, timing, audio-ordering, DTMF, skins & 2.0× a11y tests
 │   └── README.md                       # Flutter client guide
 ├── backend-tools/                      # Local Python dev CLI (offline TTS, validation & staging)
 │   ├── scripts/                        # text_to_speech.py, audio_validation.py, stage_asset.py, clone_peer.py
@@ -138,8 +139,8 @@ GhostBuster/
 
 | Role | Primary Workflow | Key Safeguards |
 | :--- | :--- | :--- |
-| **End User (Escapee)** | Configure persona, ringtone (with live preview), delay, and call-realism options → optionally record a local voice clip → arm or enter **Stealth Blackout Mode** → double-tap to start silent countdown → answer incoming call on earpiece → toggle Speaker/Mute/Script → hang up and return with preferences preserved. | Zero network permissions (`AndroidManifest.xml`), app-private voice storage, `FLAG_KEEP_SCREEN_ON` prevents silent sleep cancellation, accessible TalkBack/keyboard exits. |
-| **Contributor / Asset Maintainer** | Branch off `develop` (`feature/*` or `fix/*`) → prepare any licensed audio offline in `backend-tools/` (`text_to_speech.py` → `audio_validation.py` → human listen → `stage_asset.py`) → keep `en`/`tl`/`ceb` ARB parity → run local format/analyze/test/hygiene checks → open PR. | `stage_asset.py` refuses unreviewed/raw samples; `.gitignore` blocks `.env`, keys, and unapproved media; 145-key ARB parity test. |
+| **End User (Escapee)** | Configure or create a custom caller, pick a call skin (GhostBuster/Android/iOS) and ringtone (with live preview), set delay & call-realism options → optionally record a local voice clip → arm or enter **Stealth Blackout Mode** → double-tap to start silent countdown → answer incoming call on earpiece → toggle Speaker/Mute/Script or dial DTMF tones → hang up and return with preferences preserved. | Zero network permissions (`AndroidManifest.xml`), app-private voice storage, `FLAG_KEEP_SCREEN_ON` prevents silent sleep cancellation, localized `Semantics`, `2.0×` text scaling, and keyboard exits. |
+| **Contributor / Asset Maintainer** | Branch off `develop` (`feature/*` or `fix/*`) → prepare any licensed audio offline in `backend-tools/` (`text_to_speech.py` → `audio_validation.py` → human listen → `stage_asset.py`) → keep `en`/`tl`/`ceb` ARB parity → run local format/analyze/test/hygiene checks → open PR. | `stage_asset.py` refuses unreviewed/raw samples; `.gitignore` blocks `.env`, keys, and unapproved media; 178-key ARB parity test. |
 | **CI & Release Maintainer** | Automated 4-job GitHub Actions CI gates every PR into `develop` and `main` → Dependabot keeps Actions updated on `develop` → merge `develop → main` via merge commit for releases. | Least-privilege `contents: read`, branch rulesets, Secret Scanning + Push Protection, Gradle caching with 3× retry backoff. |
 
 ---
@@ -220,6 +221,9 @@ classDiagram
         +CallSession session
         +bool isStealthBlackout
         +loadPreferences() Future~void~
+        +saveCustomPersona(persona) Future~bool~
+        +setCallSkin(skinId) void
+        +unlockEasterEgg() bool
         +enterStealthBlackout() void
         +exitStealthBlackout() void
         +startCountdown() bool
@@ -227,6 +231,7 @@ classDiagram
         +answerCall() void
         +declineCall() void
         +endCall() void
+        +playDtmfDigit(digit) void
         +toggleMute() void
         +toggleSpeaker() void
         +returnToSetup() void
@@ -235,6 +240,7 @@ classDiagram
     class CallSession {
         +CallLifecycleState state
         +CallerPersona persona
+        +String callSkinId
         +String ringtoneId
         +int countdownSeconds
         +int ringingTimeoutSeconds
@@ -250,6 +256,8 @@ classDiagram
         +String name
         +String number
         +String? audioTrackAsset
+        +bool isCustom
+        +bool isEasterEgg
     }
 
     class AudioServiceBase {
@@ -259,6 +267,7 @@ classDiagram
         +playPeerAudio(assetPath) Future~void~
         +playVoiceFile(filePath) Future~void~
         +playPreviewAsset(assetPath) Future~void~
+        +playDtmfTone(digit) Future~void~
         +setSpeakerEnabled(enabled) Future~void~
         +setVoiceMuted(muted) Future~void~
         +stopAll() Future~void~
@@ -267,6 +276,12 @@ classDiagram
     class SetupPreferencesStore {
         +load() Future~SetupPreferences~
         +save(prefs) Future~void~
+    }
+
+    class CallerPersonaStore {
+        +load() Future~List~
+        +upsert(persona) Future~List~
+        +delete(id) Future~List~
     }
 
     class RingVibrationController {
@@ -288,6 +303,7 @@ classDiagram
     CallSession *-- CallerPersona
     CallProvider --> AudioServiceBase
     CallProvider --> SetupPreferencesStore
+    CallProvider --> CallerPersonaStore
     CallProvider --> RingVibrationController
     VoiceScriptManagerController --> AudioServiceBase
 ```
@@ -351,7 +367,7 @@ python .github/scripts/check_repo_hygiene.py
 - [`docs/README.md`](docs/README.md) — Categorized in-repo documentation index.
 - [`docs/architecture/overview.md`](docs/architecture/overview.md) — State machine contract, audio routing, persistence, and platform policies.
 - [`docs/features/voice-script-manager.md`](docs/features/voice-script-manager.md) — On-device voice recording workflow, storage, and privacy spec.
-- [`docs/engineering/testing-ci-and-backlog.md`](docs/engineering/testing-ci-and-backlog.md) — Test suites (308 Flutter + 43 Python), CI pipeline, limitations, and v2 roadmap.
+- [`docs/engineering/testing-ci-and-backlog.md`](docs/engineering/testing-ci-and-backlog.md) — Automated Flutter & Python test suites, CI pipeline, limitations, and v2 roadmap.
 - [`frontend-client/README.md`](frontend-client/README.md) — Flutter client guide and localization workflow.
 - [`frontend-client/assets/audio/README.md`](frontend-client/assets/audio/README.md) — Bundled Pixabay ringtone licenses and audio rules.
 - [`backend-tools/README.md`](backend-tools/README.md) — Offline Python voice-asset CLI and consent guidelines.

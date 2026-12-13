@@ -89,6 +89,9 @@ class MockAudioService implements AudioServiceBase {
   }
 
   @override
+  Future<void> playDtmfTone(String digit) async {}
+
+  @override
   Future<void> stopVoice() async {
     stopVoiceCount++;
     _isVoicePlaying = false;

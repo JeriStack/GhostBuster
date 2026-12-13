@@ -238,7 +238,7 @@ void main() {
       await ringViaCountdown(tester);
 
       tester.semantics.tap(
-        find.semantics.byLabel(RegExp('Double tap or slide across to answer')),
+        find.semantics.byLabel(RegExp('slide to answer', caseSensitive: false)),
       );
       await tester.pump();
 
@@ -251,24 +251,30 @@ void main() {
         (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpApp(tester);
-      expect(find.bySemanticsLabel('Arm Stealth Mode'), findsOneWidget);
+      expect(find.bySemanticsLabel('ARM STEALTH MODE'), findsOneWidget);
 
       await arm(tester);
-      expect(find.bySemanticsLabel('Cancel countdown'), findsOneWidget);
+      expect(find.bySemanticsLabel('CANCEL COUNTDOWN (10s)'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 10));
       expect(
         find.bySemanticsLabel(RegExp('slide to answer', caseSensitive: false)),
         findsOneWidget,
       );
-      expect(find.bySemanticsLabel('Tap to answer call'), findsOneWidget);
+      expect(find.bySemanticsLabel('Answer call'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('Decline call')), findsOneWidget);
 
       await tapText(tester, 'TAP TO ANSWER');
-      expect(find.bySemanticsLabel(RegExp('End Call')), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('End call', caseSensitive: false)),
+        findsOneWidget,
+      );
 
       await tapIcon(tester, Icons.call_end_rounded);
-      expect(find.bySemanticsLabel(RegExp('Return to setup')), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('return to setup', caseSensitive: false)),
+        findsOneWidget,
+      );
       semantics.dispose();
     });
 
@@ -399,8 +405,8 @@ void main() {
   group('Responsive layout and localization', () {
     // Measured with real Roboto metrics (see helpers/real_fonts.dart): the
     // default test font is much wider and reports overflows that do not occur
-    // on devices. 1.5x is the largest scale at which every screen fits; 1.75x+
-    // overflows setup/countdown/ended (documented as a known limitation).
+    // on devices. Since v2.2 all screens fit compact 320x568 screens without
+    // overflow up to 2.0x text scale across en, tl, and ceb.
     setUpAll(() async {
       expect(await loadSdkRoboto(), isTrue,
           reason: 'Roboto from the Flutter SDK is required for layout tests');

@@ -115,6 +115,9 @@ class _ScreenPreviewHostState extends State<ScreenPreviewHost>
         CallLifecycleState.ringing => IncomingCallScreen(
             callerName: callProvider.persona.name,
             callerNumber: callProvider.persona.number,
+            callSkinId: callProvider.callSkinId,
+            avatarColorValue: callProvider.persona.avatarColorValue,
+            avatarBadge: callProvider.persona.displayInitials,
             onAnswer: () => callProvider.answerCall(),
             onDecline: () => callProvider.declineCall(),
           ),
@@ -126,8 +129,12 @@ class _ScreenPreviewHostState extends State<ScreenPreviewHost>
             durationText: callProvider.formattedElapsedTime,
             isMuted: callProvider.isMuted,
             isSpeakerOn: callProvider.isSpeakerOn,
+            callSkinId: callProvider.callSkinId,
+            avatarColorValue: callProvider.persona.avatarColorValue,
+            avatarBadge: callProvider.persona.displayInitials,
             onToggleMute: () => callProvider.toggleMute(),
             onToggleSpeaker: () => callProvider.toggleSpeaker(),
+            onDialDigit: callProvider.playDtmfDigit,
             onEndCall: () => callProvider.endCall(),
           ),
         // returnToSetup keeps the user's caller/delay/script/ringtone so the
