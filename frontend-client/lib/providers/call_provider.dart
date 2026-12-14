@@ -17,12 +17,14 @@ class CallProvider extends ChangeNotifier {
   final SetupPreferencesStore? _preferencesStore;
   final CallerPersonaStore? _personaStore;
   final RingVibrationController _vibrationController;
+  final ProximitySensorController _proximitySensor;
 
   CallSession _session = const CallSession();
   Timer? _countdownTimer;
   Timer? _elapsedTimer;
   Timer? _ringingTimeoutTimer;
   StreamSubscription<void>? _voiceCompleteSub;
+  StreamSubscription<bool>? _proximitySub;
 
   /// In-app language choice; `null` follows the device language.
   Locale? _localeOverride;
@@ -33,6 +35,8 @@ class CallProvider extends ChangeNotifier {
 
   bool _isStealthBlackout = false;
   bool _screenKeptOn = false;
+  bool _proximityMonitoringEnabled = false;
+  bool _isProximityNear = false;
   bool? _ringtoneAvailable;
   bool? _voiceAvailable;
   int _readinessCheck = 0;
@@ -54,13 +58,16 @@ class CallProvider extends ChangeNotifier {
     SetupPreferencesStore? preferencesStore,
     CallerPersonaStore? personaStore,
     RingVibrationController? vibrationController,
+    ProximitySensorController? proximitySensor,
   })  : _audioService = audioService ?? AudioService(),
         _screenWake = screenWake ?? const PlatformScreenWakeController(),
         _assetProbe = assetProbe ?? bundleAssetExists,
         _preferencesStore = preferencesStore,
         _personaStore = personaStore,
         _vibrationController =
-            vibrationController ?? HapticRingVibrationController() {
+            vibrationController ?? HapticRingVibrationController(),
+        _proximitySensor =
+            proximitySensor ?? PlatformProximitySensorController() {
     try {
       _voiceCompleteSub = _audioService.onVoiceComplete.listen(
         (_) => _handleVoiceComplete(),
@@ -71,6 +78,16 @@ class CallProvider extends ChangeNotifier {
     } catch (error) {
       debugPrint(
           '[CallProvider] Voice completion listener unavailable: $error');
+    }
+    try {
+      _proximitySub = _proximitySensor.onProximityChanged.listen(
+        _handleProximityChanged,
+        onError: (Object error) {
+          debugPrint('[CallProvider] Proximity stream error: $error');
+        },
+      );
+    } catch (error) {
+      debugPrint('[CallProvider] Proximity listener unavailable: $error');
     }
   }
 
@@ -141,6 +158,9 @@ class CallProvider extends ChangeNotifier {
 
   /// Whether the screen is currently being held awake.
   bool get isScreenKeptOn => _screenKeptOn;
+
+  /// Whether the proximity sensor currently detects the phone near the ear.
+  bool get isProximityNear => _isProximityNear;
 
   /// Formatted call duration string (mm:ss).
   String get formattedElapsedTime {
@@ -1195,6 +1215,7 @@ class CallProvider extends ChangeNotifier {
   void notifyListeners() {
     if (!_isDisposed) {
       _syncScreenWake();
+      _syncProximityMonitoring();
       super.notifyListeners();
     }
   }
@@ -1210,6 +1231,28 @@ class CallProvider extends ChangeNotifier {
     _runPlatform(
       'setKeepScreenOn($shouldKeepOn)',
       () => _screenWake.setKeepScreenOn(shouldKeepOn),
+    );
+  }
+
+  void _handleProximityChanged(bool near) {
+    if (_isDisposed || !_proximityMonitoringEnabled) return;
+    if (_isProximityNear == near) return;
+    _isProximityNear = near;
+    notifyListeners();
+  }
+
+  /// Enables proximity monitoring only while an active call is on earpiece.
+  void _syncProximityMonitoring() {
+    final shouldMonitor =
+        _session.state == CallLifecycleState.active && !_session.isSpeakerOn;
+    if (!shouldMonitor && _isProximityNear) {
+      _isProximityNear = false;
+    }
+    if (shouldMonitor == _proximityMonitoringEnabled) return;
+    _proximityMonitoringEnabled = shouldMonitor;
+    _runPlatform(
+      'setProximityMonitoringEnabled($shouldMonitor)',
+      () => _proximitySensor.setMonitoringEnabled(shouldMonitor),
     );
   }
 
@@ -1240,6 +1283,24 @@ class CallProvider extends ChangeNotifier {
     _voiceCompleteSub = null;
     if (voiceSub != null) {
       unawaited(voiceSub.cancel());
+    }
+    final proximitySub = _proximitySub;
+    _proximitySub = null;
+    if (proximitySub != null) {
+      unawaited(proximitySub.cancel());
+    }
+    _isProximityNear = false;
+    if (_proximityMonitoringEnabled) {
+      _proximityMonitoringEnabled = false;
+      _runPlatform(
+        'setProximityMonitoringEnabled(false)',
+        () => _proximitySensor.setMonitoringEnabled(false),
+      );
+    }
+    try {
+      _proximitySensor.dispose();
+    } catch (error) {
+      debugPrint('[CallProvider] Proximity dispose error: $error');
     }
     _vibrationController.dispose();
     _isStealthBlackout = false;

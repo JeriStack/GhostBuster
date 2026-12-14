@@ -177,5 +177,6 @@
   "semanticsToggleSpeaker": "I-toggle ang speaker",
   "semanticsToggleScript": "I-toggle ang emergency na script",
   "semanticsHideKeypad": "Itago ang keypad",
-  "semanticsDialDigit": "I-dial ang {digit}"
+  "semanticsDialDigit": "I-dial ang {digit}",
+  "semanticsProximityScreenDimmed": "Madilim ang screen habang nakalapit ang telepono sa iyong tainga"
 }

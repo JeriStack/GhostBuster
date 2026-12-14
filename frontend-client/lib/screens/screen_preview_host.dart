@@ -129,6 +129,7 @@ class _ScreenPreviewHostState extends State<ScreenPreviewHost>
             durationText: callProvider.formattedElapsedTime,
             isMuted: callProvider.isMuted,
             isSpeakerOn: callProvider.isSpeakerOn,
+            isProximityNear: callProvider.isProximityNear,
             callSkinId: callProvider.callSkinId,
             avatarColorValue: callProvider.persona.avatarColorValue,
             avatarBadge: callProvider.persona.displayInitials,

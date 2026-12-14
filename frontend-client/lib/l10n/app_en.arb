@@ -455,5 +455,9 @@
         "example": "5"
       }
     }
+  },
+  "semanticsProximityScreenDimmed": "Screen dimmed while phone is near your ear",
+  "@semanticsProximityScreenDimmed": {
+    "description": "Accessibility announcement and label when proximity shield dims the active call screen"
   }
 }

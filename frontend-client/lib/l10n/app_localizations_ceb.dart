@@ -571,4 +571,8 @@ class AppLocalizationsCeb extends AppLocalizations {
   String semanticsDialDigit(String digit) {
     return 'I-dial ang $digit';
   }
+
+  @override
+  String get semanticsProximityScreenDimmed =>
+      'Ngitngit ang screen samtang duol ang telepono sa imong dunggan';
 }
