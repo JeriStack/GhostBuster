@@ -14,8 +14,24 @@ import 'package:flutter/services.dart';
 /// tests fail on CI; the vendored font removes that dependency. The SDK path is
 /// kept only as a fallback.
 ///
+bool _robotoLoaded = false;
+
 /// Returns true once a face is loaded.
+///
+/// Memoized via a plain `bool` (never a cached `Future`, which cannot safely
+/// cross `flutter_test` `FakeAsync` / `setUpAll` zones) so multiple widget test
+/// groups sharing an isolate do not re-read `Roboto-Regular.ttf` from disk or
+/// re-register the font repeatedly.
 Future<bool> loadSdkRoboto() async {
+  if (_robotoLoaded) return true;
+  final loaded = await _loadRobotoOnce();
+  if (loaded) {
+    _robotoLoaded = true;
+  }
+  return loaded;
+}
+
+Future<bool> _loadRobotoOnce() async {
   if (await _loadVendoredRoboto()) return true;
   return _loadFromFlutterSdk();
 }
