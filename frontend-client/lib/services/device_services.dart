@@ -143,6 +143,7 @@ class PlatformProximitySensorController implements ProximitySensorController {
   final StreamController<bool> _controller = StreamController<bool>.broadcast();
   StreamSubscription<dynamic>? _eventSub;
   bool _monitoringEnabled = false;
+  bool _nativeCleanupNeeded = false;
   bool _isDisposed = false;
   int _generation = 0;
 
@@ -157,11 +158,14 @@ class PlatformProximitySensorController implements ProximitySensorController {
     if (!enabled) {
       _monitoringEnabled = false;
       await _cancelEventSubscription();
+      if (_isDisposed || generation != _generation) return;
+      _nativeCleanupNeeded = false;
       await _invokeSetMonitoring(false);
       return;
     }
 
     _monitoringEnabled = true;
+    _nativeCleanupNeeded = true;
     _ensureEventSubscription();
     final applied = await _invokeSetMonitoring(true);
     if (_isDisposed || generation != _generation || !_monitoringEnabled) {
@@ -169,6 +173,7 @@ class PlatformProximitySensorController implements ProximitySensorController {
     }
     if (applied == false) {
       _monitoringEnabled = false;
+      _nativeCleanupNeeded = false;
       await _cancelEventSubscription();
     }
   }
@@ -247,10 +252,11 @@ class PlatformProximitySensorController implements ProximitySensorController {
     if (_isDisposed) return;
     _isDisposed = true;
     _generation++;
-    final wasEnabled = _monitoringEnabled;
     _monitoringEnabled = false;
+    final needsNativeDisable = _nativeCleanupNeeded;
+    _nativeCleanupNeeded = false;
     unawaited(_cancelEventSubscription());
-    if (wasEnabled) {
+    if (needsNativeDisable) {
       unawaited(_invokeSetMonitoring(false));
     }
     if (!_controller.isClosed) {

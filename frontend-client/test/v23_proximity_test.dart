@@ -307,6 +307,53 @@ void main() {
         expect(cancelCount, 1);
       },
     );
+
+    test(
+      'rapid disable followed by re-enable does not send stale false after true, and dispose still disables native',
+      () async {
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        final screenArgs = <Object?>[];
+
+        messenger.setMockMethodCallHandler(screenChannel, (call) async {
+          if (call.method == 'setProximityMonitoringEnabled') {
+            screenArgs.add(call.arguments);
+            return true;
+          }
+          return null;
+        });
+
+        messenger.setMockStreamHandler(
+          proximityChannel,
+          MockStreamHandler.inline(
+            onListen: (_, __) {},
+            onCancel: (_) {},
+          ),
+        );
+
+        final controller = PlatformProximitySensorController();
+        addTearDown(controller.dispose);
+
+        await controller.setMonitoringEnabled(true);
+        expect(screenArgs, [true]);
+
+        // Start disabling (suspends at await sub.cancel()) and immediately
+        // re-enable before the cancel microtask resolves.
+        final disableFuture = controller.setMonitoringEnabled(false);
+        final reenableFuture = controller.setMonitoringEnabled(true);
+        await Future.wait([disableFuture, reenableFuture]);
+
+        // Must never emit a stale `false` after the newer `true`.
+        expect(screenArgs, [true, true]);
+
+        // Now verify dispose() while a disable is in flight still sends `false`.
+        final pendingDisable = controller.setMonitoringEnabled(false);
+        controller.dispose();
+        await pendingDisable;
+
+        expect(screenArgs, [true, true, false]);
+      },
+    );
   });
 
   group('CallProvider proximity integration', () {
