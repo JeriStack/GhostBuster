@@ -233,5 +233,25 @@ void main() {
       expect(releaseJob, contains('GH_REPO:'));
       expect(releaseJob, contains('--repo'));
     });
+
+    test(
+        'CI workflow keeps required ruleset job names, parallel android-build, Gradle cache, and fast_test runner',
+        () {
+      expect(File('tool/fast_test.dart').existsSync(), isTrue);
+
+      final gradleProps = File('android/gradle.properties').readAsStringSync();
+      expect(gradleProps, contains('org.gradle.caching=true'));
+      expect(gradleProps, contains('org.gradle.parallel=true'));
+
+      final ci = File('../.github/workflows/flutter-ci.yml').readAsStringSync();
+      expect(ci, contains('name: Flutter format, analyze, test'));
+      expect(ci, contains('name: Android debug build'));
+      expect(ci, contains('name: Python backend-tools check'));
+      expect(ci, contains('name: Repo hygiene & docs check'));
+      expect(ci, contains('dart tool/fast_test.dart'));
+      expect(ci, contains('flutter analyze --no-pub'));
+      expect(ci, contains('flutter build apk --debug --no-pub'));
+      expect(ci, isNot(contains('needs: flutter-verify')));
+    });
   });
 }

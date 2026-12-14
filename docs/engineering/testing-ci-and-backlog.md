@@ -10,10 +10,10 @@ This document tracks automated verification, GitHub Actions CI configuration, kn
 
 ```bash
 flutter pub get
-dart format --output=none --set-exit-if-changed lib test
-flutter analyze
-flutter test
-flutter build apk --debug
+dart format --output=none --set-exit-if-changed lib test tool
+flutter analyze --no-pub
+dart tool/fast_test.dart   # Balanced 4-shard runner (or `flutter test` for single files)
+flutter build apk --debug --no-pub
 ```
 
 Test coverage (`test/`) includes:
@@ -45,9 +45,9 @@ Defined in [`.github/workflows/flutter-ci.yml`](../../.github/workflows/flutter-
 
 | Job | Working Directory | Timeout | Checks |
 | :--- | :--- | :--- | :--- |
-| `flutter-verify` | `frontend-client/` | 15m | `flutter pub get`, `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze`, `flutter test --reporter expanded` |
-| `android-build` | `frontend-client/` | 25m | Cached Gradle build: `flutter build apk --debug` (gated on `flutter-verify`) |
-| `python-verify` | `backend-tools/` | 10m | `python -m compileall scripts tests`, `python -m unittest discover -s tests -v` |
+| `flutter-verify` | `frontend-client/` | 15m | `flutter pub get`, `dart format --output=none --set-exit-if-changed lib test tool`, `flutter analyze --no-pub`, `dart tool/fast_test.dart --shards=4 --reporter=compact` |
+| `android-build` | `frontend-client/` | 25m | Runs in parallel with `flutter-verify`; Gradle build cache (`org.gradle.caching=true`, `org.gradle.parallel=true`): `flutter build apk --debug --no-pub` |
+| `python-verify` | `backend-tools/` | 10m | Conditional `pip install` (skipped when `requirements.txt` has no third-party deps), `python -m compileall scripts tests`, `python -m unittest discover -s tests -v` |
 | `repo-hygiene` | repository root | 5m | `python .github/scripts/check_repo_hygiene.py` (Markdown links, forbidden secrets/artifacts, conflict markers) |
 
 Supporting GitHub automation:
