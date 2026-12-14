@@ -1,6 +1,34 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+
+const List<int> _pngSignature = <int>[
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+];
+
+({int width, int height}) _readPngDimensions(File file) {
+  final bytes = file.readAsBytesSync();
+  expect(bytes.length, greaterThanOrEqualTo(24),
+      reason: '${file.path} too small');
+  expect(
+    bytes.sublist(0, 8),
+    equals(_pngSignature),
+    reason: '${file.path} missing PNG signature',
+  );
+  final data = ByteData.sublistView(bytes);
+  return (
+    width: data.getUint32(16, Endian.big),
+    height: data.getUint32(20, Endian.big),
+  );
+}
 
 void main() {
   group('v2.3 Android Manifest Privacy & Native Channel Contracts', () {
@@ -41,6 +69,103 @@ void main() {
       expect(swift, contains('setProximityMonitoringEnabled'));
       expect(swift, contains('isProximityMonitoringEnabled'));
       expect(swift, contains('isIdleTimerDisabled'));
+    });
+  });
+
+  group('v2.3 Branding, Adaptive Icon, Dark Splash & Version', () {
+    test('legacy mipmap ic_launcher PNGs exist with exact dimensions', () {
+      const expectedSizes = <String, int>{
+        'mdpi': 48,
+        'hdpi': 72,
+        'xhdpi': 96,
+        'xxhdpi': 144,
+        'xxxhdpi': 192,
+      };
+      for (final entry in expectedSizes.entries) {
+        final file = File(
+          'android/app/src/main/res/mipmap-${entry.key}/ic_launcher.png',
+        );
+        expect(file.existsSync(), isTrue, reason: '${file.path} missing');
+        final dims = _readPngDimensions(file);
+        expect(dims.width, entry.value, reason: '${file.path} width');
+        expect(dims.height, entry.value, reason: '${file.path} height');
+      }
+    });
+
+    test(
+        'adaptive foreground ic_launcher_foreground PNGs exist with exact dimensions',
+        () {
+      const expectedSizes = <String, int>{
+        'mdpi': 108,
+        'hdpi': 162,
+        'xhdpi': 216,
+        'xxhdpi': 324,
+        'xxxhdpi': 432,
+      };
+      for (final entry in expectedSizes.entries) {
+        final file = File(
+          'android/app/src/main/res/mipmap-${entry.key}/ic_launcher_foreground.png',
+        );
+        expect(file.existsSync(), isTrue, reason: '${file.path} missing');
+        final dims = _readPngDimensions(file);
+        expect(dims.width, entry.value, reason: '${file.path} width');
+        expect(dims.height, entry.value, reason: '${file.path} height');
+      }
+    });
+
+    test('adaptive icon XML and #0B0D12 background color are configured', () {
+      final adaptiveXml = File(
+        'android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
+      );
+      expect(adaptiveXml.existsSync(), isTrue);
+      final adaptiveContent = adaptiveXml.readAsStringSync();
+      expect(adaptiveContent, contains('@color/ic_launcher_background'));
+      expect(adaptiveContent, contains('@mipmap/ic_launcher_foreground'));
+
+      final bgColorXml = File(
+        'android/app/src/main/res/values/ic_launcher_background.xml',
+      );
+      expect(bgColorXml.existsSync(), isTrue);
+      final bgColorContent = bgColorXml.readAsStringSync();
+      expect(bgColorContent, contains('ic_launcher_background'));
+      expect(bgColorContent, contains('#0B0D12'));
+    });
+
+    test('dark launch splash and styles are configured without white flash',
+        () {
+      for (final path in <String>[
+        'android/app/src/main/res/drawable/launch_background.xml',
+        'android/app/src/main/res/drawable-v21/launch_background.xml',
+      ]) {
+        final file = File(path);
+        expect(file.existsSync(), isTrue, reason: '$path missing');
+        final xml = file.readAsStringSync();
+        expect(xml, contains('@color/ic_launcher_background'));
+        expect(xml, contains('@drawable/launch_mascot'));
+        expect(xml, isNot(contains('@android:color/white')));
+      }
+
+      final launchMascot = File(
+        'android/app/src/main/res/drawable-nodpi/launch_mascot.png',
+      );
+      expect(launchMascot.existsSync(), isTrue);
+      final dims = _readPngDimensions(launchMascot);
+      expect(dims.width, 288);
+      expect(dims.height, 288);
+
+      for (final stylePath in <String>[
+        'android/app/src/main/res/values/styles.xml',
+        'android/app/src/main/res/values-night/styles.xml',
+      ]) {
+        final styleXml = File(stylePath).readAsStringSync();
+        expect(styleXml, contains('Theme.Black.NoTitleBar'));
+        expect(styleXml, contains('@drawable/launch_background'));
+      }
+    });
+
+    test('pubspec.yaml declares version 2.3.0+1', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      expect(pubspec, contains('version: 2.3.0+1'));
     });
   });
 }

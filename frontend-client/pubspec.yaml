@@ -2,7 +2,7 @@ name: frontend_client
 description: "GhostBuster - Simulated tactical social escape call frontend application."
 publish_to: "none"
 
-version: 0.1.0+1
+version: 2.3.0+1
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
