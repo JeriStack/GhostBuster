@@ -18,7 +18,48 @@ if (flutterVersionCode == null) {
 
 def flutterVersionName = localProperties.getProperty('flutter.versionName')
 if (flutterVersionName == null) {
-    flutterVersionName = '1.0'
+    flutterVersionName = '2.3.0'
+}
+
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('key.properties')
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withReader('UTF-8') { reader ->
+        keystoreProperties.load(reader)
+    }
+}
+
+def resolveSigningValue = { String propKey, String envKey ->
+    def propVal = keystoreProperties.getProperty(propKey)?.trim()
+    if (propVal) {
+        return propVal
+    }
+    def envVal = System.getenv(envKey)?.trim()
+    return envVal ? envVal : null
+}
+
+def releaseStorePath = resolveSigningValue('storeFile', 'GHOSTBUSTER_KEYSTORE_PATH')
+def releaseStorePassword = resolveSigningValue('storePassword', 'GHOSTBUSTER_KEYSTORE_PASSWORD')
+def releaseKeyAlias = resolveSigningValue('keyAlias', 'GHOSTBUSTER_KEY_ALIAS')
+def releaseKeyPassword = resolveSigningValue('keyPassword', 'GHOSTBUSTER_KEY_PASSWORD')
+
+def releaseStoreFile = releaseStorePath ? rootProject.file(releaseStorePath) : null
+def hasReleaseSigning = (
+    releaseStoreFile != null &&
+    releaseStoreFile.exists() &&
+    releaseStorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
+)
+
+if (System.getenv('GHOSTBUSTER_REQUIRE_RELEASE_SIGNING') == 'true' && !hasReleaseSigning) {
+    throw new GradleException(
+        'Release signing is required (GHOSTBUSTER_REQUIRE_RELEASE_SIGNING=true), ' +
+        'but valid signing credentials were not found. Provide android/key.properties ' +
+        '(storeFile, storePassword, keyAlias, keyPassword) or set ' +
+        'GHOSTBUSTER_KEYSTORE_PATH (existing file), GHOSTBUSTER_KEYSTORE_PASSWORD, ' +
+        'GHOSTBUSTER_KEY_ALIAS, and GHOSTBUSTER_KEY_PASSWORD.'
+    )
 }
 
 android {
@@ -43,9 +84,23 @@ android {
         versionName flutterVersionName
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile releaseStoreFile
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig signingConfigs.debug
+            signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }

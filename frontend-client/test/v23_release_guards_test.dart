@@ -168,4 +168,63 @@ void main() {
       expect(pubspec, contains('version: 2.3.0+1'));
     });
   });
+
+  group('v2.3 Signed Android Release, R8, Hygiene & Workflow', () {
+    test(
+        'android/app/build.gradle configures release signing, strict mode, R8, and AGP 9 Kotlin',
+        () {
+      final buildGradle = File('android/app/build.gradle').readAsStringSync();
+      expect(buildGradle, contains('key.properties'));
+      expect(buildGradle, contains('GHOSTBUSTER_KEYSTORE_PATH'));
+      expect(buildGradle, contains('GHOSTBUSTER_KEYSTORE_PASSWORD'));
+      expect(buildGradle, contains('GHOSTBUSTER_KEY_ALIAS'));
+      expect(buildGradle, contains('GHOSTBUSTER_KEY_PASSWORD'));
+      expect(buildGradle, contains('GHOSTBUSTER_REQUIRE_RELEASE_SIGNING'));
+      expect(buildGradle, contains('signingConfigs'));
+      expect(buildGradle, contains('release {'));
+      expect(buildGradle, contains('minifyEnabled true'));
+      expect(buildGradle, contains('shrinkResources true'));
+      expect(buildGradle, contains('proguard-rules.pro'));
+      expect(buildGradle, contains('kotlin {'));
+      expect(buildGradle, contains('compilerOptions'));
+      expect(buildGradle, isNot(contains('kotlin-android')));
+    });
+
+    test('android/app/proguard-rules.pro exists and keeps GhostBuster classes',
+        () {
+      final proguard = File('android/app/proguard-rules.pro');
+      expect(proguard.existsSync(), isTrue);
+      final content = proguard.readAsStringSync();
+      expect(content, contains('com.ghostbuster.app.**'));
+      expect(content, contains('io.flutter.embedding.**'));
+      expect(content, contains('io.flutter.plugin.**'));
+      expect(content, contains('xyz.luan.audioplayers.**'));
+      expect(content, contains('com.llfbandit.record.**'));
+    });
+
+    test('.gitignore and check_repo_hygiene.py forbid key.properties', () {
+      final gitignore = File('../.gitignore').readAsStringSync();
+      expect(gitignore, contains('**/android/key.properties'));
+
+      final hygiene =
+          File('../.github/scripts/check_repo_hygiene.py').readAsStringSync();
+      expect(hygiene, contains(r'key\.properties'));
+    });
+
+    test(
+        'android-release workflow pins toolchain, least privilege, and cleanup',
+        () {
+      final workflow = File('../.github/workflows/android-release.yml');
+      expect(workflow.existsSync(), isTrue);
+      final content = workflow.readAsStringSync();
+      expect(content, contains('FLUTTER_VERSION: 3.47.7'));
+      expect(content, contains('contents: read'));
+      expect(content, contains('contents: write'));
+      expect(content, contains('needs: verify'));
+      expect(content, contains('GHOSTBUSTER_REQUIRE_RELEASE_SIGNING'));
+      expect(content, contains('if: always()'));
+      expect(content, contains('ghostbuster-release.jks'));
+      expect(content, contains('SHA256SUMS.txt'));
+    });
+  });
 }
