@@ -565,4 +565,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String semanticsDialDigit(String digit) {
     return 'Dial $digit';
   }
+
+  @override
+  String get semanticsProximityScreenDimmed =>
+      'Screen dimmed while phone is near your ear';
 }

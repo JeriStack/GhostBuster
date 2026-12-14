@@ -33,6 +33,7 @@ SOURCE_EXTENSIONS = {
 FORBIDDEN_TRACKED_PATTERNS = (
     re.compile(r"(^|/)\.env(\.[^/]+)?$"),
     re.compile(r"\.(keystore|jks|pem|key)$", re.IGNORECASE),
+    re.compile(r"(^|/)key\.properties$", re.IGNORECASE),
     re.compile(r"(^|/)buildapk\.txt$", re.IGNORECASE),
     re.compile(r"^backend-tools/voice_samples/(?!\.gitkeep$).+"),
     re.compile(r"^backend-tools/output_assets/(?!\.gitkeep$).+"),

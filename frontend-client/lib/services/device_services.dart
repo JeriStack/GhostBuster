@@ -114,3 +114,153 @@ class HapticRingVibrationController implements RingVibrationController {
     stop();
   }
 }
+
+/// Monitors the hardware proximity sensor during active earpiece calls.
+abstract class ProximitySensorController {
+  /// Broadcast stream of proximity state (`true` = near ear, `false` = far).
+  Stream<bool> get onProximityChanged;
+
+  /// Enables or disables native proximity monitoring.
+  Future<void> setMonitoringEnabled(bool enabled);
+
+  /// Stops monitoring and releases controller resources.
+  void dispose();
+}
+
+/// Platform implementation backed by `ghostbuster/screen` and
+/// `ghostbuster/proximity`.
+///
+/// Lazily subscribes to the event channel only while monitoring is enabled so
+/// the sensor stays dormant outside active earpiece calls. Platform and
+/// stream errors are caught and logged via [debugPrint] so tests and
+/// unsupported devices never fail.
+class PlatformProximitySensorController implements ProximitySensorController {
+  static const MethodChannel _screenChannel =
+      MethodChannel('ghostbuster/screen');
+  static const EventChannel _eventChannel =
+      EventChannel('ghostbuster/proximity');
+
+  final StreamController<bool> _controller = StreamController<bool>.broadcast();
+  StreamSubscription<dynamic>? _eventSub;
+  bool _monitoringEnabled = false;
+  bool _nativeCleanupNeeded = false;
+  bool _isDisposed = false;
+  int _generation = 0;
+
+  @override
+  Stream<bool> get onProximityChanged => _controller.stream;
+
+  @override
+  Future<void> setMonitoringEnabled(bool enabled) async {
+    if (_isDisposed) return;
+    final generation = ++_generation;
+
+    if (!enabled) {
+      _monitoringEnabled = false;
+      await _cancelEventSubscription();
+      if (_isDisposed || generation != _generation) return;
+      _nativeCleanupNeeded = false;
+      await _invokeSetMonitoring(false);
+      return;
+    }
+
+    _monitoringEnabled = true;
+    _nativeCleanupNeeded = true;
+    _ensureEventSubscription();
+    final applied = await _invokeSetMonitoring(true);
+    if (_isDisposed || generation != _generation || !_monitoringEnabled) {
+      return;
+    }
+    if (applied == false) {
+      _monitoringEnabled = false;
+      _nativeCleanupNeeded = false;
+      await _cancelEventSubscription();
+    }
+  }
+
+  bool _hasServicesBinding() {
+    try {
+      ServicesBinding.instance;
+      return true;
+    } catch (error) {
+      debugPrint(
+          '[ProximitySensorController] ServicesBinding unavailable: $error');
+      return false;
+    }
+  }
+
+  void _ensureEventSubscription() {
+    if (_eventSub != null || _isDisposed || !_hasServicesBinding()) return;
+    try {
+      _eventSub = _eventChannel.receiveBroadcastStream().listen(
+        (dynamic event) {
+          if (_isDisposed || !_monitoringEnabled) return;
+          if (event is bool && !_controller.isClosed) {
+            _controller.add(event);
+          }
+        },
+        onError: (Object error) {
+          debugPrint('[ProximitySensorController] Stream error: $error');
+        },
+      );
+    } on MissingPluginException catch (error) {
+      debugPrint('[ProximitySensorController] Channel unavailable: $error');
+    } on PlatformException catch (error) {
+      debugPrint('[ProximitySensorController] Subscribe failed: $error');
+    } catch (error) {
+      debugPrint('[ProximitySensorController] Unexpected listen error: $error');
+    }
+  }
+
+  Future<void> _cancelEventSubscription() async {
+    final sub = _eventSub;
+    _eventSub = null;
+    if (sub == null) return;
+    try {
+      await sub.cancel();
+    } on MissingPluginException catch (error) {
+      debugPrint('[ProximitySensorController] Cancel unavailable: $error');
+    } on PlatformException catch (error) {
+      debugPrint('[ProximitySensorController] Cancel failed: $error');
+    } catch (error) {
+      debugPrint('[ProximitySensorController] Unexpected cancel error: $error');
+    }
+  }
+
+  Future<bool?> _invokeSetMonitoring(bool enabled) async {
+    if (!_hasServicesBinding()) return false;
+    try {
+      return await _screenChannel.invokeMethod<bool>(
+        'setProximityMonitoringEnabled',
+        enabled,
+      );
+    } on MissingPluginException catch (error) {
+      debugPrint('[ProximitySensorController] Method unavailable: $error');
+      return false;
+    } on PlatformException catch (error) {
+      debugPrint(
+          '[ProximitySensorController] setProximityMonitoringEnabled($enabled) failed: $error');
+      return false;
+    } catch (error) {
+      debugPrint('[ProximitySensorController] Unexpected method error: $error');
+      return false;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_isDisposed) return;
+    _isDisposed = true;
+    _generation++;
+    _monitoringEnabled = false;
+    final needsNativeDisable = _nativeCleanupNeeded;
+    _nativeCleanupNeeded = false;
+    unawaited(_cancelEventSubscription());
+    if (needsNativeDisable) {
+      unawaited(_invokeSetMonitoring(false));
+    }
+    if (!_controller.isClosed) {
+      unawaited(_controller.close());
+    }
+  }
+}

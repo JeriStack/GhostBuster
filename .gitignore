@@ -51,6 +51,7 @@ coverage/
 **/android/gradlew.bat
 **/android/generated/
 **/android/app/build/
+**/android/key.properties
 *.keystore
 *.jks
 

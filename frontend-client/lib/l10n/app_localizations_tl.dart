@@ -570,4 +570,8 @@ class AppLocalizationsTl extends AppLocalizations {
   String semanticsDialDigit(String digit) {
     return 'I-dial ang $digit';
   }
+
+  @override
+  String get semanticsProximityScreenDimmed =>
+      'Madilim ang screen habang nakalapit ang telepono sa iyong tainga';
 }

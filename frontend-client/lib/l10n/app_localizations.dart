@@ -1167,6 +1167,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dial {digit}'**
   String semanticsDialDigit(String digit);
+
+  /// Accessibility announcement and label when proximity shield dims the active call screen
+  ///
+  /// In en, this message translates to:
+  /// **'Screen dimmed while phone is near your ear'**
+  String get semanticsProximityScreenDimmed;
 }
 
 class _AppLocalizationsDelegate

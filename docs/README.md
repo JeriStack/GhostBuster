@@ -13,7 +13,9 @@ Central index for all project documentation, organized by category.
 - [**Voice Script Manager**](features/voice-script-manager.md) — In-app voice recording workflow, local app-private storage, permissions, privacy guarantees, and test coverage.
 
 ### 3. Engineering & Operations (`docs/engineering/`)
-- [**Testing, CI & Backlog**](engineering/testing-ci-and-backlog.md) — Automated Flutter & Python test suites, GitHub Actions CI workflow, known platform limitations, v2.0 completed milestones, and prioritized v2.1–v2.3 roadmap.
+- [**Testing, CI & Backlog**](engineering/testing-ci-and-backlog.md) — Automated Flutter & Python test suites, GitHub Actions CI & release workflows, known platform limitations, v2.0–v2.3 completed milestones, and v2.4 roadmap.
+- [**Physical Device Verification Matrix**](engineering/device-verification-matrix.md) — Structured hardware QA sign-off matrix covering Android (API 29–35, OLED & LCD) and iOS audio routing, proximity sensor dimming, Stealth Blackout Mode, DTMF, Voice Script Manager, TalkBack/VoiceOver, and privacy/artifact checks.
+- [**Android Release & Signing Runbook**](engineering/release-and-signing.md) — Keystore generation, `key.properties` / `GHOSTBUSTER_REQUIRE_RELEASE_SIGNING=true` local signing, GitHub Actions secrets, `SHA256SUMS.txt` verification, draft GitHub Releases, and Google Play Console `.aab` promotion.
 
 ### 4. Brand Assets (`docs/assets/`)
 - **`docs/assets/ghostbuster-mascot.jpg`** — Official GhostBuster mascot artwork showcased in the root [`README.md`](../README.md).
