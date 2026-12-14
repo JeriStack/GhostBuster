@@ -1185,6 +1185,15 @@ class CallProvider extends ChangeNotifier {
           _session.state == CallLifecycleState.active) {
         _abortToConfiguration();
       }
+    } else if (lifecycle == AppLifecycleState.resumed) {
+      if (_session.state == CallLifecycleState.active &&
+          !_session.isSpeakerOn &&
+          _proximityMonitoringEnabled) {
+        _runPlatform(
+          'setProximityMonitoringEnabled(true)',
+          () => _proximitySensor.setMonitoringEnabled(true),
+        );
+      }
     }
   }
 

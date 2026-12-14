@@ -46,7 +46,7 @@ def releaseKeyPassword = resolveSigningValue('keyPassword', 'GHOSTBUSTER_KEY_PAS
 def releaseStoreFile = releaseStorePath ? rootProject.file(releaseStorePath) : null
 def hasReleaseSigning = (
     releaseStoreFile != null &&
-    releaseStoreFile.exists() &&
+    releaseStoreFile.isFile() &&
     releaseStorePassword != null &&
     releaseKeyAlias != null &&
     releaseKeyPassword != null

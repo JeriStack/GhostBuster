@@ -131,10 +131,20 @@ jobs:
             keystore_path="${RUNNER_TEMP}/ghostbuster-release.jks"
             printf '%s' "${ANDROID_KEYSTORE_BASE64}" | tr -d '\r\n' | base64 --decode > "${keystore_path}"
             chmod 600 "${keystore_path}"
-            echo "GHOSTBUSTER_KEYSTORE_PATH=${keystore_path}" >> "${GITHUB_ENV}"
-            echo "GHOSTBUSTER_KEYSTORE_PASSWORD=${ANDROID_KEYSTORE_PASSWORD:-}" >> "${GITHUB_ENV}"
-            echo "GHOSTBUSTER_KEY_ALIAS=${ANDROID_KEY_ALIAS:-}" >> "${GITHUB_ENV}"
-            echo "GHOSTBUSTER_KEY_PASSWORD=${ANDROID_KEY_PASSWORD:-}" >> "${GITHUB_ENV}"
+            {
+              echo "GHOSTBUSTER_KEYSTORE_PATH<<GHOSTBUSTER_ENV_EOF"
+              printf '%s\n' "${keystore_path}"
+              echo "GHOSTBUSTER_ENV_EOF"
+              echo "GHOSTBUSTER_KEYSTORE_PASSWORD<<GHOSTBUSTER_ENV_EOF"
+              printf '%s\n' "${ANDROID_KEYSTORE_PASSWORD:-}"
+              echo "GHOSTBUSTER_ENV_EOF"
+              echo "GHOSTBUSTER_KEY_ALIAS<<GHOSTBUSTER_ENV_EOF"
+              printf '%s\n' "${ANDROID_KEY_ALIAS:-}"
+              echo "GHOSTBUSTER_ENV_EOF"
+              echo "GHOSTBUSTER_KEY_PASSWORD<<GHOSTBUSTER_ENV_EOF"
+              printf '%s\n' "${ANDROID_KEY_PASSWORD:-}"
+              echo "GHOSTBUSTER_ENV_EOF"
+            } >> "${GITHUB_ENV}"
             echo "Decoded release keystore to temporary runner path."
           else
             echo "ANDROID_KEYSTORE_BASE64 not set; tag builds will abort via GHOSTBUSTER_REQUIRE_RELEASE_SIGNING."
@@ -204,32 +214,43 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
       - name: Download release artifacts
         uses: actions/download-artifact@v4
         with:
           name: ghostbuster-android-release
-          path: release-artifacts
+          path: ${{ runner.temp }}/release-artifacts
 
       - name: Create draft GitHub Release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             tag_name="${GITHUB_REF_NAME}"
             gh release create "${tag_name}" \
+              --repo "${{ github.repository }}" \
               --draft \
               --verify-tag \
               --title "GhostBuster ${tag_name}" \
               --generate-notes \
-              release-artifacts/*
+              "${{ runner.temp }}/release-artifacts/"*
           else
-            tag_name="v2.3.0-manual.${GITHUB_RUN_NUMBER}"
+            pubspec_version="$(awk '/^version:[[:space:]]*/ { sub(/\+.*/, "", $2); print $2; exit }' frontend-client/pubspec.yaml)"
+            if [[ -z "${pubspec_version}" ]]; then
+              echo "Could not derive version from frontend-client/pubspec.yaml" >&2
+              exit 1
+            fi
+            tag_name="v${pubspec_version}-manual.${GITHUB_RUN_NUMBER}"
             gh release create "${tag_name}" \
+              --repo "${{ github.repository }}" \
               --draft \
               --target "${GITHUB_SHA}" \
               --title "GhostBuster ${tag_name} (Manual Dispatch)" \
               --generate-notes \
-              release-artifacts/*
+              "${{ runner.temp }}/release-artifacts/"*
           fi

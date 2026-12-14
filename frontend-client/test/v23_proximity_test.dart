@@ -506,6 +506,36 @@ void main() {
         expect(throwingSensor.isDisposed, isTrue);
       },
     );
+
+    test(
+      'stays active across AppLifecycleState.inactive and re-syncs proximity monitoring on AppLifecycleState.resumed',
+      () async {
+        final sensor = _FakeProximitySensorController();
+        final provider = _makeProvider(proximitySensor: sensor);
+        addTearDown(provider.dispose);
+
+        _enterActiveCall(provider);
+        expect(sensor.monitoringCalls, [true]);
+
+        // Transient inactive lifecycle keeps call active and monitoring enabled.
+        provider.handleAppLifecycle(AppLifecycleState.inactive);
+        expect(provider.state, CallLifecycleState.active);
+        expect(sensor.monitoringCalls, [true]);
+
+        // Resuming while on earpiece re-syncs monitoring as defense-in-depth.
+        provider.handleAppLifecycle(AppLifecycleState.resumed);
+        await Future<void>.delayed(Duration.zero);
+        expect(provider.state, CallLifecycleState.active);
+        expect(sensor.monitoringCalls, [true, true]);
+
+        // While on speakerphone, resuming does not re-enable proximity monitoring.
+        provider.toggleSpeaker();
+        expect(sensor.monitoringCalls, [true, true, false]);
+        provider.handleAppLifecycle(AppLifecycleState.resumed);
+        await Future<void>.delayed(Duration.zero);
+        expect(sensor.monitoringCalls, [true, true, false]);
+      },
+    );
   });
 
   group('ActiveCallScreen cheek-guard shield & ScreenPreviewHost', () {
@@ -603,6 +633,82 @@ void main() {
         expect(speakerCalls, 1);
         expect(dialed, ['5']);
         expect(endCalls, 1);
+      },
+    );
+
+    testWidgets(
+      'excludes underlying call-control semantics and focus while proximity shield is active, and restores them when far',
+      (tester) async {
+        final semanticsHandle = tester.ensureSemantics();
+        try {
+          Future<void> pumpWithNear(bool near) async {
+            await tester.pumpWidget(
+              _wrapLocalized(
+                locale: const Locale('en'),
+                child: ActiveCallScreen(
+                  script: 'Test script',
+                  onEndCall: () {},
+                  isProximityNear: near,
+                ),
+              ),
+            );
+            await tester.pump();
+          }
+
+          await pumpWithNear(true);
+          final context = tester.element(find.byType(ActiveCallScreen));
+          final l10n = AppLocalizations.of(context)!;
+
+          expect(
+            find.bySemanticsLabel(l10n.semanticsProximityScreenDimmed),
+            findsOneWidget,
+          );
+          expect(find.bySemanticsLabel(l10n.semanticsEndCall), findsNothing);
+          expect(find.bySemanticsLabel(l10n.semanticsToggleMute), findsNothing);
+          expect(
+            find.bySemanticsLabel(l10n.semanticsToggleSpeaker),
+            findsNothing,
+          );
+          expect(
+            find.bySemanticsLabel(l10n.semanticsToggleKeypad),
+            findsNothing,
+          );
+
+          final excludeFocusFinder = find.descendant(
+            of: find.byType(AbsorbPointer),
+            matching: find.byType(ExcludeFocus),
+          );
+          expect(excludeFocusFinder, findsOneWidget);
+          expect(
+            tester.widget<ExcludeFocus>(excludeFocusFinder).excluding,
+            isTrue,
+          );
+
+          await pumpWithNear(false);
+          expect(
+            find.bySemanticsLabel(l10n.semanticsProximityScreenDimmed),
+            findsNothing,
+          );
+          expect(find.bySemanticsLabel(l10n.semanticsEndCall), findsOneWidget);
+          expect(
+            find.bySemanticsLabel(l10n.semanticsToggleMute),
+            findsOneWidget,
+          );
+          expect(
+            find.bySemanticsLabel(l10n.semanticsToggleSpeaker),
+            findsOneWidget,
+          );
+          expect(
+            find.bySemanticsLabel(l10n.semanticsToggleKeypad),
+            findsOneWidget,
+          );
+          expect(
+            tester.widget<ExcludeFocus>(excludeFocusFinder).excluding,
+            isFalse,
+          );
+        } finally {
+          semanticsHandle.dispose();
+        }
       },
     );
 

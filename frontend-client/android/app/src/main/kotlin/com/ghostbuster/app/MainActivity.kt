@@ -15,7 +15,8 @@ class MainActivity : FlutterActivity(), SensorEventListener {
     private var sensorManager: SensorManager? = null
     private var proximitySensor: Sensor? = null
     private var proximityEventSink: EventChannel.EventSink? = null
-    private var isProximityMonitoringEnabled = false
+    private var proximityMonitoringDesired = false
+    private var isProximityListenerRegistered = false
     private var isNear = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -50,6 +51,9 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                 object : EventChannel.StreamHandler {
                     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
                         proximityEventSink = events
+                        if (isProximityListenerRegistered) {
+                            events?.success(isNear)
+                        }
                     }
 
                     override fun onCancel(arguments: Any?) {
@@ -61,44 +65,51 @@ class MainActivity : FlutterActivity(), SensorEventListener {
     }
 
     private fun setProximityMonitoringEnabled(enabled: Boolean): Boolean {
-        val sensor = proximitySensor ?: run {
-            isProximityMonitoringEnabled = false
-            isNear = false
-            restoreScreenBrightness()
-            return false
+        if (!enabled) {
+            proximityMonitoringDesired = false
+            pauseProximityMonitoring(emitFalseIfNear = true)
+            return proximitySensor != null && sensorManager != null
         }
-        val manager = sensorManager ?: run {
-            isProximityMonitoringEnabled = false
-            isNear = false
-            restoreScreenBrightness()
+        proximityMonitoringDesired = true
+        return registerProximityListenerIfAvailable()
+    }
+
+    private fun registerProximityListenerIfAvailable(): Boolean {
+        val sensor = proximitySensor
+        val manager = sensorManager
+        if (sensor == null || manager == null) {
+            proximityMonitoringDesired = false
+            pauseProximityMonitoring(emitFalseIfNear = true)
             return false
         }
 
-        if (enabled) {
-            if (!isProximityMonitoringEnabled) {
-                val registered = manager.registerListener(
-                    this,
-                    sensor,
-                    SensorManager.SENSOR_DELAY_NORMAL
-                )
-                isProximityMonitoringEnabled = registered
-                if (!registered) {
-                    return false
-                }
+        if (!isProximityListenerRegistered) {
+            val registered = manager.registerListener(
+                this,
+                sensor,
+                SensorManager.SENSOR_DELAY_NORMAL
+            )
+            isProximityListenerRegistered = registered
+            if (!registered) {
+                proximityMonitoringDesired = false
+                return false
             }
-            return true
         }
+        return true
+    }
 
-        if (isProximityMonitoringEnabled) {
-            manager.unregisterListener(this)
-            isProximityMonitoringEnabled = false
+    private fun pauseProximityMonitoring(emitFalseIfNear: Boolean) {
+        if (isProximityListenerRegistered) {
+            sensorManager?.unregisterListener(this)
+            isProximityListenerRegistered = false
         }
         restoreScreenBrightness()
         if (isNear) {
             isNear = false
-            proximityEventSink?.success(false)
+            if (emitFalseIfNear) {
+                proximityEventSink?.success(false)
+            }
         }
-        return true
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
@@ -109,7 +120,7 @@ class MainActivity : FlutterActivity(), SensorEventListener {
         val near = event.values[0] < threshold
 
         runOnUiThread {
-            if (!isProximityMonitoringEnabled) return@runOnUiThread
+            if (!proximityMonitoringDesired || !isProximityListenerRegistered) return@runOnUiThread
             if (near != isNear) {
                 isNear = near
                 if (near) {
@@ -126,16 +137,22 @@ class MainActivity : FlutterActivity(), SensorEventListener {
         // No-op: binary near/far state is derived from distance threshold in onSensorChanged.
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (proximityMonitoringDesired) {
+            registerProximityListenerIfAvailable()
+        }
+    }
+
     override fun onPause() {
-        setProximityMonitoringEnabled(false)
-        restoreScreenBrightness()
+        pauseProximityMonitoring(emitFalseIfNear = true)
         super.onPause()
     }
 
     override fun onDestroy() {
         proximityEventSink = null
-        setProximityMonitoringEnabled(false)
-        restoreScreenBrightness()
+        proximityMonitoringDesired = false
+        pauseProximityMonitoring(emitFalseIfNear = false)
         super.onDestroy()
     }
 

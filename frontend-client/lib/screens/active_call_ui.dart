@@ -81,188 +81,203 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
         children: [
           AbsorbPointer(
             absorbing: widget.isProximityNear,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: style.backgroundGradient == null
-                    ? style.backgroundColor
-                    : null,
-                gradient: style.backgroundGradient,
-              ),
-              child: SafeArea(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 500),
-                          child: Column(
-                            children: [
-                              if (_scriptVisible) ...[
-                                EmergencyScriptCard(
-                                  script: widget.script,
-                                  title: l10n?.activeCallScriptTitle ??
-                                      'EMERGENCY SCRIPT',
-                                  surfaceColor: style.surfaceColor,
-                                  borderColor: style.borderColor,
-                                  titleColor: style.mutedColor,
-                                  borderRadius: style.scriptCardRadius,
-                                ),
-                                SizedBox(height: isIos ? 26 : 34),
-                              ],
-                              CallAvatar(
-                                diameter: isIos ? 104 : 138,
-                                colorValue: widget.avatarColorValue,
-                                badge: widget.avatarBadge,
-                                defaultFillColor: style.avatarDefaultFill,
-                                borderColor: style.avatarDefaultBorder,
-                                showHalo: isAndroid,
-                              ),
-                              const SizedBox(height: 20),
-                              Text(
-                                widget.callerName,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              SizedBox(height: isIos ? 16 : 28),
-                              Text(
-                                l10n?.callConnected ?? 'Connected',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: style.accentGreen,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  widget.durationText ?? '00:18',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 44,
-                                    fontWeight: FontWeight.w300,
-                                    fontFeatures: [
-                                      FontFeature.tabularFigures()
+            child: ExcludeSemantics(
+              excluding: widget.isProximityNear,
+              child: ExcludeFocus(
+                excluding: widget.isProximityNear,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: style.backgroundGradient == null
+                        ? style.backgroundColor
+                        : null,
+                    gradient: style.backgroundGradient,
+                  ),
+                  child: SafeArea(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        return SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 500),
+                              child: Column(
+                                children: [
+                                  if (_scriptVisible) ...[
+                                    EmergencyScriptCard(
+                                      script: widget.script,
+                                      title: l10n?.activeCallScriptTitle ??
+                                          'EMERGENCY SCRIPT',
+                                      surfaceColor: style.surfaceColor,
+                                      borderColor: style.borderColor,
+                                      titleColor: style.mutedColor,
+                                      borderRadius: style.scriptCardRadius,
+                                    ),
+                                    SizedBox(height: isIos ? 26 : 34),
+                                  ],
+                                  CallAvatar(
+                                    diameter: isIos ? 104 : 138,
+                                    colorValue: widget.avatarColorValue,
+                                    badge: widget.avatarBadge,
+                                    defaultFillColor: style.avatarDefaultFill,
+                                    borderColor: style.avatarDefaultBorder,
+                                    showHalo: isAndroid,
+                                  ),
+                                  const SizedBox(height: 20),
+                                  Text(
+                                    widget.callerName,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 32,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  SizedBox(height: isIos ? 16 : 28),
+                                  Text(
+                                    l10n?.callConnected ?? 'Connected',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: style.accentGreen,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      widget.durationText ?? '00:18',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 44,
+                                        fontWeight: FontWeight.w300,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures()
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 38),
+                                  Wrap(
+                                    alignment: WrapAlignment.center,
+                                    spacing:
+                                        constraints.maxWidth < 370 ? 8 : 12,
+                                    runSpacing: 16,
+                                    children: [
+                                      CallControlButton(
+                                        icon: _muted
+                                            ? Icons.mic_off_rounded
+                                            : Icons.mic_none_rounded,
+                                        label: _muted
+                                            ? (l10n?.unmute ?? 'Unmute')
+                                            : (l10n?.mute ?? 'Mute'),
+                                        semanticsLabel:
+                                            l10n?.semanticsToggleMute ??
+                                                'Toggle mute',
+                                        isSelected: _muted,
+                                        surfaceColor: style.controlFill,
+                                        selectedColor:
+                                            style.controlSelectedFill,
+                                        selectedForegroundColor:
+                                            style.controlSelectedForeground,
+                                        borderColor: style.controlBorder,
+                                        onTap: () {
+                                          if (widget.onToggleMute != null) {
+                                            widget.onToggleMute!();
+                                          } else {
+                                            setState(() =>
+                                                _localMuted = !_localMuted);
+                                          }
+                                        },
+                                      ),
+                                      CallControlButton(
+                                        icon: Icons.dialpad_rounded,
+                                        label: l10n?.keypad ?? 'Keypad',
+                                        semanticsLabel:
+                                            l10n?.semanticsToggleKeypad ??
+                                                'Toggle keypad',
+                                        isSelected: _keypadVisible,
+                                        surfaceColor: style.controlFill,
+                                        selectedColor:
+                                            style.controlSelectedFill,
+                                        selectedForegroundColor:
+                                            style.controlSelectedForeground,
+                                        borderColor: style.controlBorder,
+                                        onTap: () => setState(
+                                          () =>
+                                              _keypadVisible = !_keypadVisible,
+                                        ),
+                                      ),
+                                      CallControlButton(
+                                        icon: _speakerOn
+                                            ? Icons.volume_up_rounded
+                                            : Icons.volume_down_rounded,
+                                        label: l10n?.speaker ?? 'Speaker',
+                                        semanticsLabel:
+                                            l10n?.semanticsToggleSpeaker ??
+                                                'Toggle speaker',
+                                        isSelected: _speakerOn,
+                                        surfaceColor: style.controlFill,
+                                        selectedColor:
+                                            style.controlSelectedFill,
+                                        selectedForegroundColor:
+                                            style.controlSelectedForeground,
+                                        borderColor: style.controlBorder,
+                                        onTap: () {
+                                          if (widget.onToggleSpeaker != null) {
+                                            widget.onToggleSpeaker!();
+                                          } else {
+                                            setState(
+                                              () => _localSpeakerOn =
+                                                  !_localSpeakerOn,
+                                            );
+                                          }
+                                        },
+                                      ),
+                                      CallControlButton(
+                                        icon: Icons.notes_rounded,
+                                        label:
+                                            l10n?.activeCallScript ?? 'Script',
+                                        semanticsLabel:
+                                            l10n?.semanticsToggleScript ??
+                                                'Toggle emergency script',
+                                        isSelected: _scriptVisible,
+                                        surfaceColor: style.controlFill,
+                                        selectedColor:
+                                            style.controlSelectedFill,
+                                        selectedForegroundColor:
+                                            style.controlSelectedForeground,
+                                        borderColor: style.controlBorder,
+                                        onTap: () => setState(
+                                          () =>
+                                              _scriptVisible = !_scriptVisible,
+                                        ),
+                                      ),
                                     ],
                                   ),
-                                ),
-                              ),
-                              const SizedBox(height: 38),
-                              Wrap(
-                                alignment: WrapAlignment.center,
-                                spacing: constraints.maxWidth < 370 ? 8 : 12,
-                                runSpacing: 16,
-                                children: [
-                                  CallControlButton(
-                                    icon: _muted
-                                        ? Icons.mic_off_rounded
-                                        : Icons.mic_none_rounded,
-                                    label: _muted
-                                        ? (l10n?.unmute ?? 'Unmute')
-                                        : (l10n?.mute ?? 'Mute'),
-                                    semanticsLabel: l10n?.semanticsToggleMute ??
-                                        'Toggle mute',
-                                    isSelected: _muted,
-                                    surfaceColor: style.controlFill,
-                                    selectedColor: style.controlSelectedFill,
-                                    selectedForegroundColor:
-                                        style.controlSelectedForeground,
-                                    borderColor: style.controlBorder,
-                                    onTap: () {
-                                      if (widget.onToggleMute != null) {
-                                        widget.onToggleMute!();
-                                      } else {
-                                        setState(
-                                            () => _localMuted = !_localMuted);
-                                      }
-                                    },
-                                  ),
-                                  CallControlButton(
-                                    icon: Icons.dialpad_rounded,
-                                    label: l10n?.keypad ?? 'Keypad',
-                                    semanticsLabel:
-                                        l10n?.semanticsToggleKeypad ??
-                                            'Toggle keypad',
-                                    isSelected: _keypadVisible,
-                                    surfaceColor: style.controlFill,
-                                    selectedColor: style.controlSelectedFill,
-                                    selectedForegroundColor:
-                                        style.controlSelectedForeground,
-                                    borderColor: style.controlBorder,
-                                    onTap: () => setState(
-                                      () => _keypadVisible = !_keypadVisible,
+                                  if (_keypadVisible) ...[
+                                    const SizedBox(height: 22),
+                                    _PreviewKeypad(
+                                      style: style,
+                                      onDialDigit: widget.onDialDigit,
+                                      onClose: () {
+                                        setState(() => _keypadVisible = false);
+                                      },
                                     ),
-                                  ),
-                                  CallControlButton(
-                                    icon: _speakerOn
-                                        ? Icons.volume_up_rounded
-                                        : Icons.volume_down_rounded,
-                                    label: l10n?.speaker ?? 'Speaker',
-                                    semanticsLabel:
-                                        l10n?.semanticsToggleSpeaker ??
-                                            'Toggle speaker',
-                                    isSelected: _speakerOn,
-                                    surfaceColor: style.controlFill,
-                                    selectedColor: style.controlSelectedFill,
-                                    selectedForegroundColor:
-                                        style.controlSelectedForeground,
-                                    borderColor: style.controlBorder,
-                                    onTap: () {
-                                      if (widget.onToggleSpeaker != null) {
-                                        widget.onToggleSpeaker!();
-                                      } else {
-                                        setState(
-                                          () => _localSpeakerOn =
-                                              !_localSpeakerOn,
-                                        );
-                                      }
-                                    },
-                                  ),
-                                  CallControlButton(
-                                    icon: Icons.notes_rounded,
-                                    label: l10n?.activeCallScript ?? 'Script',
-                                    semanticsLabel:
-                                        l10n?.semanticsToggleScript ??
-                                            'Toggle emergency script',
-                                    isSelected: _scriptVisible,
-                                    surfaceColor: style.controlFill,
-                                    selectedColor: style.controlSelectedFill,
-                                    selectedForegroundColor:
-                                        style.controlSelectedForeground,
-                                    borderColor: style.controlBorder,
-                                    onTap: () => setState(
-                                      () => _scriptVisible = !_scriptVisible,
-                                    ),
+                                  ],
+                                  const SizedBox(height: 30),
+                                  _EndCallButton(
+                                    style: style,
+                                    onPressed: widget.onEndCall,
                                   ),
                                 ],
                               ),
-                              if (_keypadVisible) ...[
-                                const SizedBox(height: 22),
-                                _PreviewKeypad(
-                                  style: style,
-                                  onDialDigit: widget.onDialDigit,
-                                  onClose: () {
-                                    setState(() => _keypadVisible = false);
-                                  },
-                                ),
-                              ],
-                              const SizedBox(height: 30),
-                              _EndCallButton(
-                                style: style,
-                                onPressed: widget.onEndCall,
-                              ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ),
-                    );
-                  },
+                        );
+                      },
+                    ),
+                  ),
                 ),
               ),
             ),

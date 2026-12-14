@@ -36,7 +36,7 @@
 | 🎙️ **In-App Voice Script Manager** | Record, pause/resume, preview, rename, delete, and assign custom AAC (`.m4a`) voice scripts stored strictly in app-private local storage—zero cloud uploads. |
 | 🔊 **Audio & Call Realism** | 5 bundled Pixabay ringtones with setup preview, **earpiece-by-default** voice routing, live **Speaker** (`setSpeakerEnabled`) and **Mute** (`setVoiceMuted`) controls, synced haptic ring vibration, configurable ringing timeout (`Never`/`20s`/`35s`/`60s`), and optional auto-hang-up when the voice finishes. |
 | 💾 **Persisted Setup & Offline Scripts** | `SetupPreferencesStore` & `CallerPersonaStore` persist caller, custom personas, call skin, ringtone, delay (`10–180s`), ringing timeout, auto-end toggle, Easter Egg state, script language, and UI locale across restarts; includes offline trilingual emergency script templates with zero HTTP calls. |
-| 🌍 **Trilingual & Accessible UX** | Native **English (`en`)**, **Tagalog (`tl`)**, and **Cebuano / Bisaya (`ceb`)** UI (178 keys at 100% parity), localized call-screen `Semantics`, `2.0×` text-scale accessibility, and Light & Dark `GhostPalette` themes. |
+| 🌍 **Trilingual & Accessible UX** | Native **English (`en`)**, **Tagalog (`tl`)**, and **Cebuano / Bisaya (`ceb`)** UI (179 keys at 100% parity), localized call-screen `Semantics`, `2.0×` text-scale accessibility, and Light & Dark `GhostPalette` themes. |
 
 ---
 
@@ -108,7 +108,7 @@ GhostBuster/
 │   │   └── fonts/                      # Optional typography guide (system font fallback)
 │   ├── lib/
 │   │   ├── main.dart                   # Entrypoint, persisted setup hydration & Provider root
-│   │   ├── l10n/                       # ARB sources (en, tl, ceb — 178 keys) & generated Dart
+│   │   ├── l10n/                       # ARB sources (en, tl, ceb — 179 keys) & generated Dart
 │   │   ├── models/                     # CallLifecycleState, CallerPersona, CallScreenSkin, RingtoneOption, VoiceScenario
 │   │   ├── providers/                  # CallProvider & VoiceScriptManagerController
 │   │   ├── screens/                    # Setup, StealthBlackout, Countdown, Incoming, Active, Ended, VoiceManager
@@ -140,7 +140,7 @@ GhostBuster/
 | Role | Primary Workflow | Key Safeguards |
 | :--- | :--- | :--- |
 | **End User (Escapee)** | Configure or create a custom caller, pick a call skin (GhostBuster/Android/iOS) and ringtone (with live preview), set delay & call-realism options → optionally record a local voice clip → arm or enter **Stealth Blackout Mode** → double-tap to start silent countdown → answer incoming call on earpiece → toggle Speaker/Mute/Script or dial DTMF tones → hang up and return with preferences preserved. | Zero network permissions (`AndroidManifest.xml`), app-private voice storage, `FLAG_KEEP_SCREEN_ON` prevents silent sleep cancellation, localized `Semantics`, `2.0×` text scaling, and keyboard exits. |
-| **Contributor / Asset Maintainer** | Branch off `develop` (`feature/*` or `fix/*`) → prepare any licensed audio offline in `backend-tools/` (`text_to_speech.py` → `audio_validation.py` → human listen → `stage_asset.py`) → keep `en`/`tl`/`ceb` ARB parity → run local format/analyze/test/hygiene checks → open PR. | `stage_asset.py` refuses unreviewed/raw samples; `.gitignore` blocks `.env`, keys, and unapproved media; 178-key ARB parity test. |
+| **Contributor / Asset Maintainer** | Branch off `develop` (`feature/*` or `fix/*`) → prepare any licensed audio offline in `backend-tools/` (`text_to_speech.py` → `audio_validation.py` → human listen → `stage_asset.py`) → keep `en`/`tl`/`ceb` ARB parity → run local format/analyze/test/hygiene checks → open PR. | `stage_asset.py` refuses unreviewed/raw samples; `.gitignore` blocks `.env`, keys, and unapproved media; 179-key ARB parity test. |
 | **CI & Release Maintainer** | Automated 4-job GitHub Actions CI gates every PR into `develop` and `main` → Dependabot keeps Actions updated on `develop` → merge `develop → main` via merge commit for releases. | Least-privilege `contents: read`, branch rulesets, Secret Scanning + Push Protection, Gradle caching with 3× retry backoff. |
 
 ---

@@ -55,6 +55,7 @@ void main() {
       expect(kt, contains('setProximityMonitoringEnabled'));
       expect(kt, contains('Sensor.TYPE_PROXIMITY'));
       expect(kt, contains('BRIGHTNESS_OVERRIDE_NONE'));
+      expect(kt, contains('override fun onResume()'));
       expect(kt, contains('override fun onPause()'));
       expect(kt, contains('override fun onDestroy()'));
     });
@@ -69,6 +70,7 @@ void main() {
       expect(swift, contains('setProximityMonitoringEnabled'));
       expect(swift, contains('isProximityMonitoringEnabled'));
       expect(swift, contains('isIdleTimerDisabled'));
+      expect(swift, contains('applicationDidBecomeActive'));
     });
   });
 
@@ -225,6 +227,11 @@ void main() {
       expect(content, contains('if: always()'));
       expect(content, contains('ghostbuster-release.jks'));
       expect(content, contains('SHA256SUMS.txt'));
+
+      final releaseJob = content.split('release-android:').last;
+      expect(releaseJob, contains('uses: actions/checkout@v6'));
+      expect(releaseJob, contains('GH_REPO:'));
+      expect(releaseJob, contains('--repo'));
     });
   });
 }

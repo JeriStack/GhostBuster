@@ -3,6 +3,7 @@ import Flutter
 
 private final class ProximityStreamHandler: NSObject, FlutterStreamHandler {
   private var eventSink: FlutterEventSink?
+  private var monitoringDesired = false
   private var isObserverRegistered = false
   private var lastReportedNear = false
 
@@ -22,7 +23,7 @@ private final class ProximityStreamHandler: NSObject, FlutterStreamHandler {
 
   func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
     self.eventSink = events
-    if UIDevice.current.isProximityMonitoringEnabled {
+    if monitoringDesired && UIDevice.current.isProximityMonitoringEnabled {
       let isNear = UIDevice.current.proximityState
       lastReportedNear = isNear
       events(isNear)
@@ -37,41 +38,63 @@ private final class ProximityStreamHandler: NSObject, FlutterStreamHandler {
   }
 
   func setMonitoringEnabled(_ enabled: Bool) -> Bool {
+    monitoringDesired = enabled
     if enabled {
-      UIDevice.current.isProximityMonitoringEnabled = true
-      let isMonitoringActive = UIDevice.current.isProximityMonitoringEnabled
-      if isMonitoringActive {
-        if !isObserverRegistered {
-          NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(proximityStateDidChange(_:)),
-            name: UIDevice.proximityStateDidChangeNotification,
-            object: UIDevice.current
-          )
-          isObserverRegistered = true
-        }
-        let isNear = UIDevice.current.proximityState
+      return activateProximityMonitoring()
+    }
+    pauseProximityMonitoring()
+    return !UIDevice.current.isProximityMonitoringEnabled
+  }
+
+  func pauseForResignActive() {
+    pauseProximityMonitoring()
+  }
+
+  func restoreIfDesired() {
+    guard monitoringDesired else { return }
+    _ = activateProximityMonitoring()
+  }
+
+  private func activateProximityMonitoring() -> Bool {
+    UIDevice.current.isProximityMonitoringEnabled = true
+    let isMonitoringActive = UIDevice.current.isProximityMonitoringEnabled
+    if isMonitoringActive {
+      if !isObserverRegistered {
+        NotificationCenter.default.addObserver(
+          self,
+          selector: #selector(proximityStateDidChange(_:)),
+          name: UIDevice.proximityStateDidChangeNotification,
+          object: UIDevice.current
+        )
+        isObserverRegistered = true
+      }
+      let isNear = UIDevice.current.proximityState
+      if isNear != lastReportedNear {
         lastReportedNear = isNear
         eventSink?(isNear)
-      } else {
-        removeProximityObserverIfNeeded()
       }
-      return isMonitoringActive == enabled
+    } else {
+      monitoringDesired = false
+      removeProximityObserverIfNeeded()
     }
+    return isMonitoringActive
+  }
 
+  private func pauseProximityMonitoring() {
     removeProximityObserverIfNeeded()
     UIDevice.current.isProximityMonitoringEnabled = false
     if lastReportedNear {
       lastReportedNear = false
       eventSink?(false)
     }
-    return UIDevice.current.isProximityMonitoringEnabled == enabled
   }
 
   @objc private func proximityStateDidChange(_ notification: Notification) {
     let emit = { [weak self] in
       guard let self = self else { return }
+      guard self.monitoringDesired, self.isObserverRegistered else { return }
       let isNear = UIDevice.current.proximityState
+      guard isNear != self.lastReportedNear else { return }
       self.lastReportedNear = isNear
       self.eventSink?(isNear)
     }
@@ -124,7 +147,12 @@ private final class ProximityStreamHandler: NSObject, FlutterStreamHandler {
   }
 
   override func applicationWillResignActive(_ application: UIApplication) {
-    _ = proximityHandler.setMonitoringEnabled(false)
+    proximityHandler.pauseForResignActive()
     super.applicationWillResignActive(application)
+  }
+
+  override func applicationDidBecomeActive(_ application: UIApplication) {
+    super.applicationDidBecomeActive(application)
+    proximityHandler.restoreIfDesired()
   }
 }
