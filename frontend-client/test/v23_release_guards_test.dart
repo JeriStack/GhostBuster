@@ -42,6 +42,19 @@ void main() {
         manifest,
         isNot(contains('android.permission.ACCESS_NETWORK_STATE')),
       );
+
+      // Debug & profile manifests carry dev-only INTERNET for Dart VM Service /
+      // hot reload over localhost without leaking INTERNET into release builds.
+      for (final variant in ['debug', 'profile']) {
+        final variantManifest =
+            File('android/app/src/$variant/AndroidManifest.xml');
+        expect(variantManifest.existsSync(), isTrue,
+            reason: '$variant manifest needed for Flutter VM service');
+        expect(
+          variantManifest.readAsStringSync(),
+          contains('android.permission.INTERNET'),
+        );
+      }
     });
 
     test(
