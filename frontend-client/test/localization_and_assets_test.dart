@@ -229,16 +229,11 @@ void main() {
       final voiceSource = File('lib/screens/voice_script_manager_screen.dart')
           .readAsStringSync();
 
-      expect(countdownSource, contains('l10n?.countdownBannerBrand'));
-      expect(countdownSource, contains('l10n?.countdownBannerStealth'));
-      expect(
-        countdownSource,
-        isNot(contains("const TextSpan(text: 'PHANTOM EXIT")),
-      );
-      expect(
-        countdownSource,
-        isNot(contains("text: 'STEALTH ACTIVE'")),
-      );
+      expect(countdownSource, contains('l10n?.countdownStandingBy'));
+      expect(countdownSource, contains('l10n?.countdownSilent'));
+      expect(countdownSource, contains('l10n?.countdownKeepOpen'));
+      expect(countdownSource, isNot(contains('PHANTOM EXIT')));
+      expect(countdownSource, isNot(contains('STEALTH ACTIVE')));
 
       expect(stealthSource, contains('l10n?.customCallerSaveFailed'));
       expect(
@@ -445,14 +440,14 @@ void main() {
     });
 
     testWidgets(
-        'CountdownScreen renders localized banner across en, tl, and ceb',
+        'CountdownScreen renders localized calm status across en, tl, and ceb',
         (tester) async {
-      final expectedStealth = {
-        'en': 'STEALTH ACTIVE',
-        'tl': 'AKTIBO ANG STEALTH',
-        'ceb': 'AKTIBO ANG STEALTH',
+      final expectedStandingBy = {
+        'en': 'Standing by...',
+        'tl': 'Nakaantabay...',
+        'ceb': 'Naghulat...',
       };
-      for (final entry in expectedStealth.entries) {
+      for (final entry in expectedStandingBy.entries) {
         await tester.pumpWidget(
           _buildLocalizedScreen(
             CountdownScreen(
@@ -466,10 +461,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(
-          find.textContaining('PHANTOM EXIT  ·  ${entry.value}'),
-          findsOneWidget,
-        );
+        expect(find.text(entry.value), findsOneWidget);
+        expect(find.textContaining('PHANTOM EXIT'), findsNothing);
       }
     });
 

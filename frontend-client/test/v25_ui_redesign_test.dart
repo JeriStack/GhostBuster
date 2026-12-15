@@ -12,8 +12,11 @@ import 'package:frontend_client/models/call_state.dart';
 import 'package:frontend_client/providers/call_provider.dart';
 import 'package:frontend_client/providers/voice_script_manager_controller.dart';
 import 'package:frontend_client/screens/active_call_ui.dart';
+import 'package:frontend_client/screens/call_ended_screen.dart';
+import 'package:frontend_client/screens/countdown_screen.dart';
 import 'package:frontend_client/screens/incoming_call_ui.dart';
 import 'package:frontend_client/screens/stealth_trigger.dart';
+import 'package:frontend_client/screens/voice_script_manager_screen.dart';
 import 'package:frontend_client/services/audio_service.dart';
 import 'package:frontend_client/services/device_services.dart';
 import 'package:frontend_client/services/voice_scenario_store.dart';
@@ -1248,5 +1251,431 @@ void main() {
         });
       }
     }
+  });
+
+  group(
+      'Task 4 — Calm Countdown, Realistic Call Ended & Studio Voice Script Manager',
+      () {
+    setUpAll(() async {
+      expect(await loadSdkRoboto(), isTrue);
+    });
+
+    Widget wrapUtilityScreen(
+      Widget child, {
+      Locale locale = const Locale('en'),
+      ThemeData? theme,
+      CallProvider? callProvider,
+    }) {
+      final app = MaterialApp(
+        locale: locale,
+        theme: theme ?? GhostTheme.dark(),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          FallbackMaterialLocalizationsDelegate(),
+          FallbackCupertinoLocalizationsDelegate(),
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: child,
+      );
+      if (callProvider == null) return app;
+      return ChangeNotifierProvider<CallProvider>.value(
+        value: callProvider,
+        child: app,
+      );
+    }
+
+    testWidgets(
+        'CountdownScreen renders calm utility timer without PHANTOM EXIT banner or glossy shadows',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      var cancelled = 0;
+      var previewed = 0;
+
+      for (final theme in [GhostTheme.dark(), GhostTheme.light()]) {
+        await tester.pumpWidget(
+          wrapUtilityScreen(
+            CountdownScreen(
+              delaySeconds: 90,
+              remainingSeconds: 45,
+              callerName: 'Ate Grace',
+              onCancel: () => cancelled++,
+              onPreviewIncoming: () => previewed++,
+            ),
+            theme: theme,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Standing by...'), findsOneWidget);
+        expect(find.text('00:45'), findsOneWidget);
+        expect(find.text('Ate Grace'), findsOneWidget);
+        expect(find.text('CANCEL'), findsOneWidget);
+        expect(find.text('Preview incoming call screen'), findsOneWidget);
+
+        // Zero PHANTOM EXIT or STEALTH ACTIVE banner text.
+        expect(find.textContaining('PHANTOM EXIT'), findsNothing);
+        expect(find.textContaining('STEALTH ACTIVE'), findsNothing);
+
+        // Tabular digits and 3px precision progress ring.
+        final timeWidget = tester.widget<Text>(find.text('00:45'));
+        expect(
+          timeWidget.style?.fontFeatures,
+          contains(const FontFeature.tabularFigures()),
+        );
+        final ring = tester.widget<CircularProgressIndicator>(
+          find.byType(CircularProgressIndicator),
+        );
+        expect(ring.strokeWidth, 3);
+
+        // Touch targets >= 48dp.
+        final cancelBtn = find.byType(OutlinedButton);
+        expect(tester.getSize(cancelBtn).height, greaterThanOrEqualTo(52));
+        final previewBtn = find.byType(TextButton);
+        expect(tester.getSize(previewBtn).height, greaterThanOrEqualTo(48));
+      }
+
+      await tester.tap(find.byType(OutlinedButton));
+      await tester.pump();
+      expect(cancelled, 1);
+
+      await tester.tap(find.byType(TextButton));
+      await tester.pump();
+      expect(previewed, 1);
+
+      // Source guard: no _glossyIconShadows or PHANTOM EXIT banner.
+      final source =
+          File('lib/screens/countdown_screen.dart').readAsStringSync();
+      expect(source, isNot(contains('_glossyIconShadows')));
+      expect(source, isNot(contains('PHANTOM EXIT')));
+    });
+
+    for (final code in const ['en', 'tl', 'ceb']) {
+      testWidgets(
+          'CountdownScreen renders with zero overflow at 320x568 @ 2.0x in $code',
+          (tester) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1.0;
+        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        await tester.pumpWidget(
+          wrapUtilityScreen(
+            CountdownScreen(
+              delaySeconds: 90,
+              remainingSeconds: 45,
+              callerName: 'Landlord (Maintenance)',
+              onCancel: () {},
+              onPreviewIncoming: () {},
+            ),
+            locale: Locale(code),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull, reason: 'Countdown $code');
+        expect(find.text('00:45'), findsOneWidget);
+        expect(find.textContaining('PHANTOM EXIT'), findsNothing);
+      });
+    }
+
+    testWidgets(
+        'CallEndedScreen renders dark post-call surface, muted phone-ended badge, tabular summary, and Return button',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      var returned = 0;
+      await tester.pumpWidget(
+        wrapUtilityScreen(
+          CallEndedScreen(
+            callerName: 'Ate Grace',
+            durationText: '01:24',
+            onReturnToSetup: () => returned++,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      expect(scaffold.backgroundColor, const Color(0xFF0A0D11));
+
+      expect(find.byIcon(Icons.call_end_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle_outline_rounded), findsNothing);
+      expect(find.text('Call ended'), findsOneWidget);
+      expect(find.text('Your call has ended.'), findsOneWidget);
+      expect(find.text('Ate Grace  ·  01:24'), findsOneWidget);
+      expect(find.text('RETURN TO SETUP'), findsOneWidget);
+
+      final summaryText = tester.widget<Text>(find.text('Ate Grace  ·  01:24'));
+      expect(
+        summaryText.style?.fontFeatures,
+        contains(const FontFeature.tabularFigures()),
+      );
+
+      final returnBtn = find.byType(FilledButton);
+      expect(tester.getSize(returnBtn).height, greaterThanOrEqualTo(52));
+      final filledWidget = tester.widget<FilledButton>(returnBtn);
+      expect(
+        filledWidget.style?.backgroundColor?.resolve(<WidgetState>{}),
+        const Color(0xFF1F252D),
+      );
+
+      await tester.tap(returnBtn);
+      await tester.pump();
+      expect(returned, 1);
+    });
+
+    for (final code in const ['en', 'tl', 'ceb']) {
+      testWidgets(
+          'CallEndedScreen renders with zero overflow at 320x568 @ 2.0x in $code',
+          (tester) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1.0;
+        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        await tester.pumpWidget(
+          wrapUtilityScreen(
+            CallEndedScreen(
+              callerName: 'Landlord (Maintenance)',
+              durationText: '02:15',
+              onReturnToSetup: () {},
+            ),
+            locale: Locale(code),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull, reason: 'CallEnded $code');
+        expect(find.text('Landlord (Maintenance)  ·  02:15'), findsOneWidget);
+      });
+    }
+
+    testWidgets(
+        'VoiceScriptManagerScreen removes Bell MT, renders 11-bar studio level meter in recording phase, and fits 320x568 @ 2.0x',
+        (tester) async {
+      final source = File('lib/screens/voice_script_manager_screen.dart')
+          .readAsStringSync();
+      expect(source, isNot(contains('Bell MT')));
+
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final recorder = FakeVoiceRecorder();
+      final storage = FakeRecordingFileStorage();
+      final store = VoiceScenarioStore(
+        backend: InMemoryMetadataBackend(),
+        storage: storage,
+      );
+      final audio = RecordingAudioService();
+      final controller = VoiceScriptManagerController(
+        recorder: recorder,
+        store: store,
+        audio: audio,
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        wrapUtilityScreen(
+          VoiceScriptManagerScreen(controller: controller),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Verify zero Bell MT fontFamily in rendered widget tree.
+      final screenContext =
+          tester.element(find.byType(VoiceScriptManagerScreen));
+      expect(Theme.of(screenContext).textTheme.bodyMedium?.fontFamily,
+          isNot('Bell MT'));
+      expect(find.byIcon(Icons.mic_none_rounded), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Enter recording phase -> verify deterministic 11-bar level meter scales with amplitude & zero overflow.
+      await tester.runAsync(() => controller.startRecording());
+      await tester.pump();
+
+      final meterFinder = find.byKey(const Key('voice_recording_level_meter'));
+      expect(meterFinder, findsOneWidget);
+      final barContainers = find.descendant(
+        of: meterFinder,
+        matching: find.byType(Container),
+      );
+      expect(barContainers, findsNWidgets(11));
+      final quietCenterHeight = tester.getSize(barContainers.at(5)).height;
+
+      recorder.emitAmplitude(0.95);
+      await tester.pump();
+      final loudCenterHeight = tester.getSize(barContainers.at(5)).height;
+      expect(loudCenterHeight, greaterThan(quietCenterHeight));
+
+      expect(find.text('Recording...'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Enter review phase -> verify inset card & zero overflow.
+      await tester.runAsync(() => controller.stopRecording());
+      await tester.pump();
+      expect(find.text('Recording captured'), findsOneWidget);
+      expect(find.byIcon(Icons.save_rounded), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final code in const ['en', 'tl', 'ceb']) {
+      testWidgets(
+          'VoiceScriptManagerScreen list, recording, and review fit 320x568 @ 2.0x in $code',
+          (tester) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1.0;
+        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        final storage = FakeRecordingFileStorage()
+          ..existing.addAll(['/tmp/voice/s1.m4a', '/tmp/voice/s2.m4a']);
+        final store = VoiceScenarioStore(
+          backend: InMemoryMetadataBackend(),
+          storage: storage,
+        );
+        await store.upsert(
+          makeScenario(
+            id: 's1',
+            name: 'Emergency Ride Home',
+            description: 'Quick pickup excuse',
+            filePath: '/tmp/voice/s1.m4a',
+            durationMs: 8000,
+          ),
+        );
+        await store.upsert(
+          makeScenario(
+            id: 's2',
+            name: 'Landlord Pipe Leak',
+            description: 'Urgent maintenance callback',
+            filePath: '/tmp/voice/s2.m4a',
+            durationMs: 12000,
+          ),
+        );
+
+        final controller = VoiceScriptManagerController(
+          recorder: FakeVoiceRecorder(),
+          store: store,
+          audio: RecordingAudioService(),
+        );
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          wrapUtilityScreen(
+            VoiceScriptManagerScreen(
+              controller: controller,
+              selectedScenarioId: 's1',
+            ),
+            locale: Locale(code),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(tester.takeException(), isNull, reason: 'Voice list $code');
+
+        await tester.runAsync(() => controller.startRecording());
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: 'Voice recording $code');
+
+        await tester.runAsync(() => controller.stopRecording());
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: 'Voice review $code');
+      });
+    }
+
+    testWidgets(
+        'VoiceScriptManagerScreen renaming selected clip updates CallProvider.selectedVoiceScenarioName and deleting clears it',
+        (tester) async {
+      final storage = FakeRecordingFileStorage()
+        ..existing.add('/tmp/voice/s1.m4a');
+      final store = VoiceScenarioStore(
+        backend: InMemoryMetadataBackend(),
+        storage: storage,
+      );
+      await store.upsert(
+        makeScenario(
+          id: 's1',
+          name: 'Original Name',
+          filePath: '/tmp/voice/s1.m4a',
+          durationMs: 8000,
+        ),
+      );
+
+      final callProvider = CallProvider(
+        audioService: RecordingAudioService(),
+        screenWake: _NoOpScreenWake(),
+        assetProbe: _allAssetsPresent,
+        fileExistsProbe: _allFilesPresent,
+        vibrationController: _NoOpVibration(),
+      );
+      addTearDown(callProvider.dispose);
+      callProvider.selectRecordedVoice(
+        scenarioId: 's1',
+        filePath: '/tmp/voice/s1.m4a',
+        scenarioName: 'Original Name',
+      );
+
+      final controller = VoiceScriptManagerController(
+        recorder: FakeVoiceRecorder(),
+        store: store,
+        audio: RecordingAudioService(),
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        wrapUtilityScreen(
+          VoiceScriptManagerScreen(
+            controller: controller,
+            selectedScenarioId: callProvider.selectedVoiceScenarioId,
+          ),
+          callProvider: callProvider,
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('Original Name'), findsOneWidget);
+      expect(callProvider.selectedVoiceScenarioName, 'Original Name');
+
+      // Rename via overflow menu -> sheet -> Save.
+      await tester.tap(find.byIcon(Icons.more_vert_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rename').last);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField).first, 'Boss Urgent Call');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Boss Urgent Call'), findsOneWidget);
+      expect(callProvider.selectedVoiceScenarioName, 'Boss Urgent Call');
+
+      // Delete active clip -> clears CallProvider selection & name.
+      await tester.tap(find.byIcon(Icons.more_vert_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(callProvider.selectedVoiceScenarioId, isNull);
+      expect(callProvider.selectedVoiceScenarioName, isNull);
+    });
   });
 }
