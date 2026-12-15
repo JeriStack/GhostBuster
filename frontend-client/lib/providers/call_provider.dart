@@ -1,10 +1,15 @@
 import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import '../models/call_state.dart';
 import '../services/audio_service.dart';
 import '../services/caller_persona_store.dart';
 import '../services/device_services.dart';
 import '../services/setup_preferences_store.dart';
+
+/// Probes whether a recorded voice file still exists on disk.
+typedef FileExistsProbe = Future<bool> Function(String filePath);
 
 /// Centralized state provider for the GhostBuster simulated call lifecycle.
 ///
@@ -14,6 +19,7 @@ class CallProvider extends ChangeNotifier {
   final AudioServiceBase _audioService;
   final ScreenWakeController _screenWake;
   final AssetProbe _assetProbe;
+  final FileExistsProbe _fileExistsProbe;
   final SetupPreferencesStore? _preferencesStore;
   final CallerPersonaStore? _personaStore;
   final RingVibrationController _vibrationController;
@@ -51,10 +57,19 @@ class CallProvider extends ChangeNotifier {
   static const int minCountdownDelay = 10;
   static const int maxCountdownDelay = 180;
 
+  static Future<bool> _defaultFileExistsProbe(String filePath) async {
+    try {
+      return await File(filePath).exists();
+    } catch (_) {
+      return false;
+    }
+  }
+
   CallProvider({
     AudioServiceBase? audioService,
     ScreenWakeController? screenWake,
     AssetProbe? assetProbe,
+    FileExistsProbe? fileExistsProbe,
     SetupPreferencesStore? preferencesStore,
     CallerPersonaStore? personaStore,
     RingVibrationController? vibrationController,
@@ -62,6 +77,7 @@ class CallProvider extends ChangeNotifier {
   })  : _audioService = audioService ?? AudioService(),
         _screenWake = screenWake ?? const PlatformScreenWakeController(),
         _assetProbe = assetProbe ?? bundleAssetExists,
+        _fileExistsProbe = fileExistsProbe ?? _defaultFileExistsProbe,
         _preferencesStore = preferencesStore,
         _personaStore = personaStore,
         _vibrationController =
@@ -374,29 +390,59 @@ class CallProvider extends ChangeNotifier {
     unawaited(refreshAudioReadiness());
   }
 
-  /// Checks whether the selected ringtone and persona voice are bundled.
+  /// Checks whether the selected ringtone and voice (recorded file or persona
+  /// asset) are available.
   ///
   /// Missing audio never blocks a call; the setup screen warns instead.
-  /// Later checks supersede earlier ones that are still in flight.
+  /// Missing recorded files are auto-cleared so readiness falls back to the
+  /// persona's bundled asset. Later checks supersede earlier ones in flight.
   Future<void> refreshAudioReadiness() async {
     final check = ++_readinessCheck;
     final ringtonePath = ringtoneAsset;
-    final voicePath = _session.persona.audioTrackAsset;
+    final selectedPath = _session.selectedVoiceFilePath;
+    final hasRecordedVoice = selectedPath != null && selectedPath.isNotEmpty;
 
     bool ringtoneOk;
     bool voiceOk;
+    var clearedStaleRecording = false;
     try {
       ringtoneOk = await _assetProbe(ringtonePath);
-      voiceOk = voicePath != null &&
-          voicePath.isNotEmpty &&
-          await _assetProbe(voicePath);
+      if (_isDisposed || check != _readinessCheck) return;
+
+      if (hasRecordedVoice) {
+        final recordedExists = await _fileExistsProbe(selectedPath);
+        if (_isDisposed || check != _readinessCheck) return;
+        if (recordedExists) {
+          voiceOk = true;
+        } else {
+          if (_canEditConfiguration &&
+              _session.selectedVoiceFilePath == selectedPath) {
+            _preferencesRevision++;
+            _session = _session.copyWith(clearSelectedVoice: true);
+            clearedStaleRecording = true;
+          }
+          final voicePath = _session.persona.audioTrackAsset;
+          voiceOk = voicePath != null &&
+              voicePath.isNotEmpty &&
+              await _assetProbe(voicePath);
+        }
+      } else {
+        final voicePath = _session.persona.audioTrackAsset;
+        voiceOk = voicePath != null &&
+            voicePath.isNotEmpty &&
+            await _assetProbe(voicePath);
+      }
     } catch (error) {
       debugPrint('[CallProvider] Audio readiness check failed: $error');
       return;
     }
 
     if (_isDisposed || check != _readinessCheck) return;
-    if (_ringtoneAvailable == ringtoneOk && _voiceAvailable == voiceOk) return;
+    if (!clearedStaleRecording &&
+        _ringtoneAvailable == ringtoneOk &&
+        _voiceAvailable == voiceOk) {
+      return;
+    }
     _ringtoneAvailable = ringtoneOk;
     _voiceAvailable = voiceOk;
     notifyListeners();
@@ -759,7 +805,9 @@ class CallProvider extends ChangeNotifier {
       selectedVoiceScenarioId: scenarioId,
       selectedVoiceFilePath: filePath,
     );
+    _voiceAvailable = null;
     notifyListeners();
+    unawaited(refreshAudioReadiness());
   }
 
   /// Clears any selected recording, reverting to the persona's bundled asset.
@@ -771,7 +819,9 @@ class CallProvider extends ChangeNotifier {
     }
     _preferencesRevision++;
     _session = _session.copyWith(clearSelectedVoice: true);
+    _voiceAvailable = null;
     notifyListeners();
+    unawaited(refreshAudioReadiness());
   }
 
   /// Runs one fire-and-forget audio operation and contains its failure.

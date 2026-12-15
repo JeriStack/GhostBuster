@@ -2031,52 +2031,92 @@ class _VoiceScriptEntry extends StatelessWidget {
     final c = GhostPalette.of(context);
     final l10n = AppLocalizations.of(context);
     final usesRecorded = callProvider?.usesRecordedVoice ?? false;
-    return Semantics(
-      button: true,
-      label: l10n?.voiceManagerTitle ?? 'Voice Script Manager',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+    return Material(
+      color: Colors.transparent,
+      child: Ink(
+        decoration: BoxDecoration(
+          color: c.field,
           borderRadius: BorderRadius.circular(10),
-          onTap: onOpen,
-          child: Ink(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-            decoration: BoxDecoration(
-              color: c.field,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: c.border),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.graphic_eq_rounded, color: c.muted, size: 21),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n?.voiceManagerEntry ?? 'Voice scripts',
-                        style: TextStyle(color: c.textPrimary, fontSize: 14),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        usesRecorded
-                            ? (l10n?.voiceSelectedForCall ??
-                                'Selected for call')
-                            : (l10n?.voiceCreateRecording ??
-                                'Create Recording'),
-                        style: TextStyle(
+          border: Border.all(color: usesRecorded ? c.accent : c.border),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                button: true,
+                label: l10n?.voiceManagerTitle ?? 'Voice Script Manager',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: onOpen,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 13,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.graphic_eq_rounded,
                           color: usesRecorded ? c.accent : c.muted,
-                          fontSize: 12,
+                          size: 21,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n?.voiceManagerEntry ?? 'Voice scripts',
+                                style: TextStyle(
+                                  color: c.textPrimary,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                usesRecorded
+                                    ? (l10n?.voiceSelectedForCall ??
+                                        'Selected for call')
+                                    : (l10n?.voiceCreateRecording ??
+                                        'Create Recording'),
+                                style: TextStyle(
+                                  color: usesRecorded ? c.accent : c.muted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          color: c.muted,
+                          size: 22,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                Icon(Icons.chevron_right_rounded, color: c.muted, size: 22),
-              ],
+              ),
             ),
-          ),
+            if (usesRecorded)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: TextButton(
+                  key: const ValueKey<String>('clear_recorded_voice_button'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: c.muted,
+                    minimumSize: const Size(48, 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                  ),
+                  onPressed: callProvider?.clearRecordedVoice,
+                  child: const Text('Clear'),
+                ),
+              ),
+          ],
         ),
       ),
     );

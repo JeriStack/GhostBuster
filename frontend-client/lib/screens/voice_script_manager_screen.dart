@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/voice_scenario.dart';
+import '../providers/call_provider.dart';
 import '../providers/voice_script_manager_controller.dart';
+import '../services/voice_recorder.dart';
 import '../theme/app_theme.dart';
 
 /// Full-screen Voice Script Manager. Returns the [VoiceScenario] the user chose
@@ -13,6 +18,7 @@ class VoiceScriptManagerScreen extends StatefulWidget {
     required this.controller,
     this.selectedScenarioId,
     this.recordingBlocked = false,
+    this.onOpenSettings,
   });
 
   final VoiceScriptManagerController controller;
@@ -23,6 +29,9 @@ class VoiceScriptManagerScreen extends StatefulWidget {
   /// When true, recording is disabled because a simulated call is active.
   final bool recordingBlocked;
 
+  /// Optional settings launcher override for testing permanently denied state.
+  final Future<bool> Function()? onOpenSettings;
+
   @override
   State<VoiceScriptManagerScreen> createState() =>
       _VoiceScriptManagerScreenState();
@@ -32,6 +41,8 @@ class _VoiceScriptManagerScreenState extends State<VoiceScriptManagerScreen> {
   GhostPalette get c => GhostPalette.of(context);
 
   VoiceScriptManagerController get _c => widget.controller;
+
+  bool _showSettingsBanner = false;
 
   @override
   void initState() {
@@ -49,8 +60,11 @@ class _VoiceScriptManagerScreenState extends State<VoiceScriptManagerScreen> {
   }
 
   void _onChange() {
-    if (mounted) setState(() {});
+    if (_c.phase == ManagerPhase.recording && _showSettingsBanner) {
+      _showSettingsBanner = false;
+    }
     _maybeShowError();
+    if (mounted) setState(() {});
   }
 
   AppLocalizations? get _l10n => AppLocalizations.of(context);
@@ -59,19 +73,21 @@ class _VoiceScriptManagerScreenState extends State<VoiceScriptManagerScreen> {
     final error = _c.error;
     if (error == RecordingError.none) return;
     final l10n = _l10n;
+    if (error == RecordingError.permissionPermanentlyDenied) {
+      _showSettingsBanner = true;
+      _c.clearError();
+      return;
+    }
     final message = switch (error) {
       RecordingError.permissionDenied =>
         l10n?.voiceMicDenied ?? 'Microphone permission is required to record.',
-      RecordingError.permissionPermanentlyDenied =>
-        l10n?.voiceMicDeniedForever ??
-            'Microphone access is blocked. Enable it in system settings.',
       RecordingError.startFailed =>
         l10n?.voiceRecordFailed ?? 'Recording failed. Please try again.',
       RecordingError.saveFailed =>
         l10n?.voiceSaveFailed ?? 'Could not save the recording.',
       RecordingError.emptyRecording =>
         l10n?.voiceEmptyRecording ?? 'The recording file is missing or empty.',
-      RecordingError.none => '',
+      RecordingError.permissionPermanentlyDenied || RecordingError.none => '',
     };
     _c.clearError();
     if (!mounted || message.isEmpty) return;
@@ -88,22 +104,41 @@ class _VoiceScriptManagerScreenState extends State<VoiceScriptManagerScreen> {
     );
   }
 
+  Future<void> _openSettings() async {
+    final launcher =
+        widget.onOpenSettings ?? VoiceRecorder.openPermissionSettings;
+    await launcher();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = _l10n;
+    final canPop =
+        _c.phase != ManagerPhase.recording && _c.phase != ManagerPhase.review;
     return Theme(
       data: Theme.of(context).copyWith(
         textTheme: Theme.of(context).textTheme.apply(fontFamily: 'Bell MT'),
       ),
-      child: Scaffold(
-        backgroundColor: c.background,
-        appBar: AppBar(
+      child: PopScope<Object?>(
+        canPop: canPop,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          if (_c.phase != ManagerPhase.recording &&
+              _c.phase != ManagerPhase.review) {
+            return;
+          }
+          unawaited(_c.cancelRecording());
+        },
+        child: Scaffold(
           backgroundColor: c.background,
-          foregroundColor: c.textPrimary,
-          title: Text(l10n?.voiceManagerTitle ?? 'Voice Script Manager'),
+          appBar: AppBar(
+            backgroundColor: c.background,
+            foregroundColor: c.textPrimary,
+            title: Text(l10n?.voiceManagerTitle ?? 'Voice Script Manager'),
+          ),
+          body: SafeArea(child: _buildBody()),
+          floatingActionButton: _buildFab(),
         ),
-        body: SafeArea(child: _buildBody()),
-        floatingActionButton: _buildFab(),
       ),
     );
   }
@@ -134,33 +169,105 @@ class _VoiceScriptManagerScreenState extends State<VoiceScriptManagerScreen> {
           l10n: _l10n,
           onSave: _promptSave,
         ),
-      ManagerPhase.list => _c.isEmpty ? _buildEmpty() : _buildList(),
+      ManagerPhase.list => _buildListPhase(),
     };
+  }
+
+  Widget _buildListPhase() {
+    final content = _c.isEmpty ? _buildEmpty() : _buildList();
+    if (!_showSettingsBanner) return content;
+    final l10n = _l10n;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: c.warningSurface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: c.warning.withValues(alpha: 0.6)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.mic_off_rounded, color: c.warning, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n?.voiceMicDeniedForever ??
+                            'Microphone access is blocked. Enable it in system settings.',
+                        style: TextStyle(
+                          color: c.textPrimary,
+                          fontSize: 13,
+                          height: 1.35,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextButton(
+                        key: const ValueKey<String>('open_settings_button'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: c.accent,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: const Size(48, 48),
+                          tapTargetSize: MaterialTapTargetSize.padded,
+                        ),
+                        onPressed: _openSettings,
+                        child: const Text('Open Settings'),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: l10n?.voiceCancel ?? 'Dismiss',
+                  onPressed: () => setState(() => _showSettingsBanner = false),
+                  icon: Icon(Icons.close_rounded, color: c.muted, size: 18),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(child: content),
+      ],
+    );
   }
 
   Widget _buildEmpty() {
     final l10n = _l10n;
-    return Center(
-      child: Padding(
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
         padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.graphic_eq_rounded, color: c.muted, size: 64),
-            const SizedBox(height: 16),
-            Text(
-              l10n?.voiceEmptyTitle ?? 'No voice scripts yet',
-              style: TextStyle(color: c.textPrimary, fontSize: 20),
-              textAlign: TextAlign.center,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: (constraints.maxHeight - 64).clamp(0.0, double.infinity),
+          ),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.graphic_eq_rounded, color: c.muted, size: 64),
+                const SizedBox(height: 16),
+                Text(
+                  l10n?.voiceEmptyTitle ?? 'No voice scripts yet',
+                  style: TextStyle(color: c.textPrimary, fontSize: 20),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  l10n?.voiceEmptyBody ??
+                      'Record your own emergency voice script to play during a simulated call.',
+                  style: TextStyle(color: c.muted, fontSize: 14),
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              l10n?.voiceEmptyBody ??
-                  'Record your own emergency voice script to play during a simulated call.',
-              style: TextStyle(color: c.muted, fontSize: 14),
-              textAlign: TextAlign.center,
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -254,7 +361,19 @@ class _VoiceScriptManagerScreenState extends State<VoiceScriptManagerScreen> {
     );
     if (confirmed == true) {
       await _c.delete(scenario.id);
-      if (mounted) _toast(l10n?.voiceDeletedSuccess ?? 'Recording deleted.');
+      if (mounted) {
+        CallProvider? callProvider;
+        try {
+          callProvider = context.read<CallProvider>();
+        } catch (_) {
+          callProvider = null;
+        }
+        if (callProvider != null &&
+            callProvider.selectedVoiceScenarioId == scenario.id) {
+          callProvider.clearRecordedVoice();
+        }
+        _toast(l10n?.voiceDeletedSuccess ?? 'Recording deleted.');
+      }
     }
   }
 
@@ -266,80 +385,157 @@ class _VoiceScriptManagerScreenState extends State<VoiceScriptManagerScreen> {
     String initialDescription = '',
   }) {
     final l10n = _l10n;
-    final nameController = TextEditingController(text: initialName);
-    final descController = TextEditingController(text: initialDescription);
     return showModalBottomSheet<(String, String)>(
       context: context,
       backgroundColor: c.surface,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (sheetContext) {
-        return Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 4,
-            bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  color: c.textPrimary,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+      builder: (_) => _ScenarioNameSheet(
+        title: title,
+        saveLabel: saveLabel,
+        initialName: initialName,
+        initialDescription: initialDescription,
+        nameLabel: l10n?.voiceNameLabel ?? 'Scenario name',
+        descriptionLabel:
+            l10n?.voiceDescriptionLabel ?? 'Description (optional)',
+        emptyNameError: 'Please enter a name for this recording.',
+      ),
+    );
+  }
+}
+
+class _ScenarioNameSheet extends StatefulWidget {
+  const _ScenarioNameSheet({
+    required this.title,
+    required this.saveLabel,
+    required this.initialName,
+    required this.initialDescription,
+    required this.nameLabel,
+    required this.descriptionLabel,
+    required this.emptyNameError,
+  });
+
+  final String title;
+  final String saveLabel;
+  final String initialName;
+  final String initialDescription;
+  final String nameLabel;
+  final String descriptionLabel;
+  final String emptyNameError;
+
+  @override
+  State<_ScenarioNameSheet> createState() => _ScenarioNameSheetState();
+}
+
+class _ScenarioNameSheetState extends State<_ScenarioNameSheet> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _descController;
+  String? _nameError;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.initialName);
+    _descController = TextEditingController(text: widget.initialDescription);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _descController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final trimmed = _nameController.text.trim();
+    if (trimmed.isEmpty) {
+      setState(() => _nameError = widget.emptyNameError);
+      return;
+    }
+    Navigator.of(context).pop((trimmed, _descController.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = GhostPalette.of(context);
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 4,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              widget.title,
+              style: TextStyle(
+                color: c.textPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _nameController,
+              autofocus: true,
+              style: TextStyle(color: c.textPrimary),
+              onChanged: (value) {
+                if (_nameError != null && value.trim().isNotEmpty) {
+                  setState(() => _nameError = null);
+                }
+              },
+              onSubmitted: (_) => _submit(),
+              decoration: InputDecoration(
+                labelText: widget.nameLabel,
+                labelStyle: TextStyle(color: c.muted),
+                errorText: _nameError,
+                errorStyle: TextStyle(color: c.danger),
+                enabledBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: c.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: c.accent),
+                ),
+                errorBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: c.danger),
+                ),
+                focusedErrorBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: c.danger),
                 ),
               ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: nameController,
-                autofocus: true,
-                style: TextStyle(color: c.textPrimary),
-                decoration: InputDecoration(
-                  labelText: l10n?.voiceNameLabel ?? 'Scenario name',
-                  labelStyle: TextStyle(color: c.muted),
-                  enabledBorder: OutlineInputBorder(
-                    borderSide: BorderSide(color: c.border),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderSide: BorderSide(color: c.accent),
-                  ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _descController,
+              style: TextStyle(color: c.textPrimary),
+              maxLines: 2,
+              decoration: InputDecoration(
+                labelText: widget.descriptionLabel,
+                labelStyle: TextStyle(color: c.muted),
+                enabledBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: c.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: c.accent),
                 ),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: descController,
-                style: TextStyle(color: c.textPrimary),
-                maxLines: 2,
-                decoration: InputDecoration(
-                  labelText:
-                      l10n?.voiceDescriptionLabel ?? 'Description (optional)',
-                  labelStyle: TextStyle(color: c.muted),
-                  enabledBorder: OutlineInputBorder(
-                    borderSide: BorderSide(color: c.border),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderSide: BorderSide(color: c.accent),
-                  ),
-                ),
+            ),
+            const SizedBox(height: 20),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: c.accent,
+                foregroundColor: c.onAccent,
               ),
-              const SizedBox(height: 20),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: c.accent,
-                  foregroundColor: c.onAccent,
-                ),
-                onPressed: () => Navigator.of(sheetContext)
-                    .pop((nameController.text, descController.text)),
-                child: Text(saveLabel),
-              ),
-            ],
-          ),
-        );
-      },
+              onPressed: _submit,
+              child: Text(widget.saveLabel),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -479,58 +675,71 @@ class _RecordingView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = GhostPalette.of(context);
     final paused = controller.isPaused;
-    return Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          _MicIndicator(level: paused ? 0 : controller.level),
-          const SizedBox(height: 28),
-          Text(
-            controller.formattedElapsed,
-            style: TextStyle(
-              color: c.textPrimary,
-              fontSize: 44,
-              fontWeight: FontWeight.w300,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.all(28),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: (constraints.maxHeight - 56).clamp(0.0, double.infinity),
           ),
-          const SizedBox(height: 8),
-          Text(
-            paused
-                ? (l10n?.voicePaused ?? 'Paused')
-                : (l10n?.voiceRecordingNow ?? 'Recording...'),
-            style: TextStyle(color: c.muted, fontSize: 15),
-          ),
-          const SizedBox(height: 40),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _RoundAction(
-                icon: Icons.close_rounded,
-                label: l10n?.voiceCancel ?? 'Cancel',
-                color: c.muted,
-                onTap: controller.cancelRecording,
+              _MicIndicator(level: paused ? 0 : controller.level),
+              const SizedBox(height: 28),
+              Text(
+                controller.formattedElapsed,
+                style: TextStyle(
+                  color: c.textPrimary,
+                  fontSize: 44,
+                  fontWeight: FontWeight.w300,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
-              _RoundAction(
-                icon: paused ? Icons.mic_rounded : Icons.pause_rounded,
-                label: paused
-                    ? (l10n?.voiceResume ?? 'Resume')
-                    : (l10n?.voicePause ?? 'Pause'),
-                color: c.accent,
-                onTap: paused
-                    ? controller.resumeRecording
-                    : controller.pauseRecording,
+              const SizedBox(height: 8),
+              Text(
+                paused
+                    ? (l10n?.voicePaused ?? 'Paused')
+                    : (l10n?.voiceRecordingNow ?? 'Recording...'),
+                style: TextStyle(color: c.muted, fontSize: 15),
               ),
-              _RoundAction(
-                icon: Icons.stop_rounded,
-                label: l10n?.voiceStop ?? 'Stop',
-                color: c.danger,
-                onTap: controller.stopRecording,
+              const SizedBox(height: 40),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Expanded(
+                    child: _RoundAction(
+                      icon: Icons.close_rounded,
+                      label: l10n?.voiceCancel ?? 'Cancel',
+                      color: c.muted,
+                      onTap: controller.cancelRecording,
+                    ),
+                  ),
+                  Expanded(
+                    child: _RoundAction(
+                      icon: paused ? Icons.mic_rounded : Icons.pause_rounded,
+                      label: paused
+                          ? (l10n?.voiceResume ?? 'Resume')
+                          : (l10n?.voicePause ?? 'Pause'),
+                      color: c.accent,
+                      onTap: paused
+                          ? controller.resumeRecording
+                          : controller.pauseRecording,
+                    ),
+                  ),
+                  Expanded(
+                    child: _RoundAction(
+                      icon: Icons.stop_rounded,
+                      label: l10n?.voiceStop ?? 'Stop',
+                      color: c.danger,
+                      onTap: controller.stopRecording,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -603,7 +812,11 @@ class _RoundAction extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Text(label, style: TextStyle(color: color, fontSize: 13)),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: color, fontSize: 13),
+          ),
         ],
       ),
     );
@@ -625,66 +838,80 @@ class _ReviewView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = GhostPalette.of(context);
     final isPreviewing = controller.previewingId == '__pending__';
-    return Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.graphic_eq_rounded, color: c.accent, size: 64),
-          const SizedBox(height: 20),
-          Text(
-            l10n?.voiceReviewTitle ?? 'Recording captured',
-            style: TextStyle(color: c.textPrimary, fontSize: 20),
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.all(28),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: (constraints.maxHeight - 56).clamp(0.0, double.infinity),
           ),
-          const SizedBox(height: 6),
-          Text(
-            controller.formattedElapsed,
-            style: TextStyle(color: c.muted, fontSize: 15),
-          ),
-          const SizedBox(height: 32),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _RoundAction(
-                icon: isPreviewing
-                    ? Icons.stop_rounded
-                    : Icons.play_arrow_rounded,
-                label: isPreviewing
-                    ? (l10n?.voiceStopPreview ?? 'Stop')
-                    : (l10n?.voicePreview ?? 'Preview'),
-                color: c.accent,
-                onTap: () => isPreviewing
-                    ? controller.stopPreview()
-                    : controller.previewPending(),
+              Icon(Icons.graphic_eq_rounded, color: c.accent, size: 64),
+              const SizedBox(height: 20),
+              Text(
+                l10n?.voiceReviewTitle ?? 'Recording captured',
+                style: TextStyle(color: c.textPrimary, fontSize: 20),
+                textAlign: TextAlign.center,
               ),
-              _RoundAction(
-                icon: Icons.refresh_rounded,
-                label: l10n?.voiceRetake ?? 'Retake',
-                color: c.muted,
-                onTap: controller.retake,
+              const SizedBox(height: 6),
+              Text(
+                controller.formattedElapsed,
+                style: TextStyle(color: c.muted, fontSize: 15),
               ),
-              _RoundAction(
-                icon: Icons.close_rounded,
-                label: l10n?.voiceCancel ?? 'Cancel',
-                color: c.danger,
-                onTap: controller.cancelRecording,
+              const SizedBox(height: 32),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Expanded(
+                    child: _RoundAction(
+                      icon: isPreviewing
+                          ? Icons.stop_rounded
+                          : Icons.play_arrow_rounded,
+                      label: isPreviewing
+                          ? (l10n?.voiceStopPreview ?? 'Stop')
+                          : (l10n?.voicePreview ?? 'Preview'),
+                      color: c.accent,
+                      onTap: () => isPreviewing
+                          ? controller.stopPreview()
+                          : controller.previewPending(),
+                    ),
+                  ),
+                  Expanded(
+                    child: _RoundAction(
+                      icon: Icons.refresh_rounded,
+                      label: l10n?.voiceRetake ?? 'Retake',
+                      color: c.muted,
+                      onTap: controller.retake,
+                    ),
+                  ),
+                  Expanded(
+                    child: _RoundAction(
+                      icon: Icons.close_rounded,
+                      label: l10n?.voiceCancel ?? 'Cancel',
+                      color: c.danger,
+                      onTap: controller.cancelRecording,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 32),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: c.accent,
+                    foregroundColor: c.onAccent,
+                  ),
+                  onPressed: () => onSave(),
+                  icon: const Icon(Icons.save_rounded),
+                  label: Text(l10n?.voiceSave ?? 'Save'),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 32),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: c.accent,
-                foregroundColor: c.onAccent,
-              ),
-              onPressed: () => onSave(),
-              icon: const Icon(Icons.save_rounded),
-              label: Text(l10n?.voiceSave ?? 'Save'),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
