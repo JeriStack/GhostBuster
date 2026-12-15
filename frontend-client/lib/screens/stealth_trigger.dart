@@ -1213,6 +1213,7 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                             Expanded(
                               child: PopupMenuButton<String>(
                                 initialValue: selectedRingtone,
+                                tooltip: l10n?.setupRingtone ?? 'Ringtone',
                                 onSelected: (value) {
                                   _stopRingtonePreview();
                                   setState(() => _selectedRingtone = value);
@@ -1226,58 +1227,34 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                                       child: Text(ringtoneLabel(l10n, id)),
                                     ),
                                 ],
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    14,
-                                    12,
-                                    4,
-                                    12,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 48,
                                   ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        Icons.notifications_none_rounded,
-                                        color: c.muted,
-                                        size: 20,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: useStackedCompactLayout
-                                            ? Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    l10n?.setupRingtone ??
-                                                        'Ringtone',
-                                                    style: TextStyle(
-                                                      color: c.textPrimary,
-                                                      fontSize: 14.5,
-                                                      fontWeight:
-                                                          FontWeight.w500,
-                                                    ),
-                                                  ),
-                                                  const SizedBox(height: 2),
-                                                  Text(
-                                                    ringtoneLabel(
-                                                      l10n,
-                                                      selectedRingtone,
-                                                    ),
-                                                    style: TextStyle(
-                                                      color: c.muted,
-                                                      fontSize: 13,
-                                                    ),
-                                                  ),
-                                                ],
-                                              )
-                                            : Row(
-                                                children: [
-                                                  Expanded(
-                                                    child: Text(
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      14,
+                                      12,
+                                      4,
+                                      12,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.notifications_none_rounded,
+                                          color: c.muted,
+                                          size: 20,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: useStackedCompactLayout
+                                              ? Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
                                                       l10n?.setupRingtone ??
                                                           'Ringtone',
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
                                                       style: TextStyle(
                                                         color: c.textPrimary,
                                                         fontSize: 14.5,
@@ -1285,33 +1262,63 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                                                             FontWeight.w500,
                                                       ),
                                                     ),
-                                                  ),
-                                                  const SizedBox(width: 8),
-                                                  Flexible(
-                                                    child: Text(
+                                                    const SizedBox(height: 2),
+                                                    Text(
                                                       ringtoneLabel(
                                                         l10n,
                                                         selectedRingtone,
                                                       ),
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      textAlign: TextAlign.end,
                                                       style: TextStyle(
                                                         color: c.muted,
-                                                        fontSize: 13.5,
+                                                        fontSize: 13,
                                                       ),
                                                     ),
-                                                  ),
-                                                ],
-                                              ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Icon(
-                                        Icons.chevron_right_rounded,
-                                        color: c.muted,
-                                        size: 20,
-                                      ),
-                                    ],
+                                                  ],
+                                                )
+                                              : Row(
+                                                  children: [
+                                                    Expanded(
+                                                      child: Text(
+                                                        l10n?.setupRingtone ??
+                                                            'Ringtone',
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: TextStyle(
+                                                          color: c.textPrimary,
+                                                          fontSize: 14.5,
+                                                          fontWeight:
+                                                              FontWeight.w500,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    Flexible(
+                                                      child: Text(
+                                                        ringtoneLabel(
+                                                          l10n,
+                                                          selectedRingtone,
+                                                        ),
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        textAlign:
+                                                            TextAlign.end,
+                                                        style: TextStyle(
+                                                          color: c.muted,
+                                                          fontSize: 13.5,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Icon(
+                                          Icons.chevron_right_rounded,
+                                          color: c.muted,
+                                          size: 20,
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),

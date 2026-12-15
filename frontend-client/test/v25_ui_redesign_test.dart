@@ -717,5 +717,37 @@ void main() {
       expect(provider.selectedVoiceScenarioName, 'Boss Urgent');
       expect(find.text('Boss Urgent'), findsOneWidget);
     });
+
+    testWidgets(
+        'Ringtone PopupMenuButton meets >= 48dp height at 1.0x scale with localized tooltip',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.0;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final provider = makeProvider();
+      addTearDown(provider.dispose);
+
+      await pumpSetup(tester, provider: provider);
+
+      final popupFinder = find.byType(PopupMenuButton<String>);
+      expect(popupFinder, findsOneWidget);
+      final popup = tester.widget<PopupMenuButton<String>>(popupFinder);
+      expect(popup.tooltip, 'Ringtone');
+      expect(
+        tester.getSize(popupFinder).height,
+        greaterThanOrEqualTo(48.0),
+      );
+      final inkWellFinder = find.descendant(
+        of: popupFinder,
+        matching: find.byType(InkWell),
+      );
+      expect(
+        tester.getSize(inkWellFinder.first).height,
+        greaterThanOrEqualTo(48.0),
+      );
+    });
   });
 }
