@@ -204,7 +204,7 @@ void main() {
 
   group('ActiveCallScreen 360dp single-row controls & 320x568 @ 2.0x wrap', () {
     testWidgets(
-        'at 360x800 @ 1.0x all 4 control buttons share the exact same dy center',
+        'at 360x800 @ 1.0x all 3 control buttons share the exact same dy center',
         (tester) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1.0;
@@ -224,15 +224,15 @@ void main() {
 
       expect(tester.takeException(), isNull);
       final buttons = find.byType(CallControlButton);
-      expect(buttons, findsNWidgets(4));
+      expect(buttons, findsNWidgets(3));
 
       final centers = [
-        for (var i = 0; i < 4; i++) tester.getCenter(buttons.at(i)).dy,
+        for (var i = 0; i < 3; i++) tester.getCenter(buttons.at(i)).dy,
       ];
       expect(
         centers.every((dy) => (dy - centers.first).abs() < 0.01),
         isTrue,
-        reason: 'Expected all 4 buttons on 1 row, got dy centers: $centers',
+        reason: 'Expected all 3 buttons on 1 row, got dy centers: $centers',
       );
     });
 
@@ -257,7 +257,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.byType(CallControlButton), findsNWidgets(4));
+      expect(find.byType(CallControlButton), findsNWidgets(3));
       expect(find.byType(Wrap), findsWidgets);
     });
   });
@@ -390,6 +390,10 @@ void main() {
           find.byKey(const Key('caller_name_field')),
           'Ate Grace',
         );
+        await tester.enterText(
+          find.byKey(const Key('caller_number_field')),
+          '09534672896',
+        );
         final saveBtn = find.byKey(const Key('save_caller_button'));
         await tester.ensureVisible(saveBtn);
         await tester.tap(saveBtn);
@@ -404,7 +408,7 @@ void main() {
     });
 
     testWidgets(
-        'switching from Easter Egg persona back to Riley Morgan in tl/ceb resets voiceScriptText and controller to localized default',
+        'switching from Easter Egg persona back to empty caller in tl/ceb resets voiceScriptText to localized default',
         (tester) async {
       for (final lang in ['tl', 'ceb']) {
         final provider = CallProvider(
@@ -441,43 +445,24 @@ void main() {
           final titaPreset =
               CallerPersona.easterEggPersonas.first.presetScriptFor(lang)!;
           expect(provider.voiceScriptText, titaPreset);
-          expect(
-            tester
-                .widget<TextField>(find.byType(TextField).last)
-                .controller!
-                .text,
-            titaPreset,
-          );
 
-          // Switch back to Riley Morgan
-          await tester.ensureVisible(callerCard);
-          await tester.tap(callerCard);
-          await tester.pumpAndSettle();
-
-          final rileyTile = find.text('Riley Morgan').last;
-          await tester.ensureVisible(rileyTile);
-          await tester.tap(rileyTile);
+          // Clearing the selected caller returns setup to its empty state.
+          provider.setPersona(CallerPersona.noContactPersona);
           await tester.pumpAndSettle();
 
           final expectedDefault = CallSession.defaultScriptForLanguage(lang);
-          expect(provider.persona, CallerPersona.defaultPersona);
+          expect(provider.persona, CallerPersona.noContactPersona);
+          expect(provider.hasCaller, isFalse);
           expect(provider.voiceScriptText, expectedDefault);
-          expect(
-            tester
-                .widget<TextField>(find.byType(TextField).last)
-                .controller!
-                .text,
-            expectedDefault,
-          );
         } finally {
           semantics.dispose();
         }
       }
     });
 
-    testWidgets(
+    test(
         'switching script language does not overwrite user-edited custom script',
-        (tester) async {
+        () {
       final provider = CallProvider(
         audioService: RecordingAudioService(),
         screenWake: _NoOpScreenWake(),
@@ -486,34 +471,15 @@ void main() {
       );
       addTearDown(provider.dispose);
 
-      await tester.pumpWidget(
-        _wrapScreen(
-          provider: provider,
-          child: const StealthTriggerScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final scriptField = find.byType(TextField).last;
-      await tester.ensureVisible(scriptField);
-      await tester.enterText(scriptField, 'User custom emergency note');
-      await tester.pump();
-
-      final tagalogChip = find.text('Tagalog');
-      await tester.ensureVisible(tagalogChip);
-      await tester.tap(tagalogChip);
-      await tester.pump();
+      provider.setVoiceScriptText('User custom emergency note');
+      provider.setScriptLanguage('tl');
 
       expect(provider.languageCode, 'tl');
       expect(provider.voiceScriptText, 'User custom emergency note');
-      expect(
-        tester.widget<TextField>(scriptField).controller!.text,
-        'User custom emergency note',
-      );
     });
 
     testWidgets(
-        'when app UI locale is tl or ceb and provider.languageCode is en, script initializes to English default',
+        'when app UI locale is tl or ceb and provider.languageCode is en, Setup preserves English default script',
         (tester) async {
       for (final uiLocale in [const Locale('tl'), const Locale('ceb')]) {
         final provider = CallProvider(
@@ -535,10 +501,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final scriptField =
-            tester.widget<TextField>(find.byType(TextField).last);
         expect(
-          scriptField.controller!.text,
+          provider.voiceScriptText,
           CallSession.defaultScriptForLanguage('en'),
         );
       }
@@ -587,7 +551,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      for (final label in ['10 sec', 'Custom', 'English', 'Tagalog']) {
+      for (final label in ['10 sec', '30 sec', '1 min', '3 min', 'Custom']) {
         final finder = find.text(label);
         await tester.ensureVisible(finder);
         final inkWell = find.ancestor(
@@ -609,7 +573,7 @@ void main() {
         () {
       final dark = GhostTheme.dark();
       expect(dark.colorScheme.primary, GhostPalette.dark.accent);
-      expect(dark.colorScheme.primary, const Color(0xFF8BC49A));
+      expect(dark.colorScheme.primary, const Color(0xFF34C759));
     });
 
     testWidgets(
@@ -702,6 +666,93 @@ void main() {
           'SystemChrome.setEnabledSystemUIOverlays:[SystemUiOverlay.top, SystemUiOverlay.bottom]',
         ),
       );
+    });
+
+    testWidgets(
+        'ScreenPreviewHost localizes built-in landlord and work_boss names across countdown, incoming, active, and ended screens',
+        (tester) async {
+      final provider = CallProvider(
+        audioService: RecordingAudioService(),
+        screenWake: _NoOpScreenWake(),
+        assetProbe: _allAssetsPresent,
+        vibrationController: _NoOpVibration(),
+      );
+      addTearDown(provider.dispose);
+
+      final landlord =
+          CallerPersona.defaultPersonas.firstWhere((p) => p.id == 'landlord');
+      provider.setPersona(landlord);
+
+      await tester.pumpWidget(
+        _wrapScreen(
+          provider: provider,
+          locale: const Locale('tl'),
+          child: const ScreenPreviewHost(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final expectedLandlordTl =
+          AppLocalizations.of(tester.element(find.byType(ScreenPreviewHost)))!
+              .personaLandlord;
+      expect(expectedLandlordTl, isNot('Landlord (Maintenance)'));
+
+      provider.startCountdown();
+      await tester.pump();
+      expect(find.textContaining(expectedLandlordTl), findsWidgets);
+
+      provider.triggerRinging();
+      await tester.pump();
+      expect(find.text(expectedLandlordTl), findsOneWidget);
+
+      provider.answerCall();
+      await tester.pump();
+      expect(find.text(expectedLandlordTl), findsOneWidget);
+
+      provider.endCall();
+      await tester.pump();
+      expect(find.textContaining(expectedLandlordTl), findsOneWidget);
+    });
+
+    testWidgets(
+        'audio_warning_record_voice_cta meets 48dp touch target with warningText contrast and 360dp delay chips center cleanly',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final provider = CallProvider(
+        audioService: RecordingAudioService(),
+        screenWake: _NoOpScreenWake(),
+        // Simulate missing peer voice asset so warning banner + CTA render.
+        assetProbe: (path) async => path.contains('ringtone'),
+        vibrationController: _NoOpVibration(),
+      );
+      addTearDown(provider.dispose);
+
+      await tester.pumpWidget(
+        _wrapScreen(
+          provider: provider,
+          theme: GhostTheme.light(),
+          child: const StealthTriggerScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final ctaFinder = find.byKey(const Key('audio_warning_record_voice_cta'));
+      await tester.ensureVisible(ctaFinder);
+      final ctaSize = tester.getSize(ctaFinder);
+      expect(ctaSize.height, greaterThanOrEqualTo(48));
+
+      final ctaButton = tester.widget<TextButton>(ctaFinder);
+      expect(
+        ctaButton.style?.foregroundColor?.resolve(<WidgetState>{}),
+        GhostPalette.light.warningText,
+      );
+
+      final customDelayText = tester.widget<Text>(find.text('Custom'));
+      expect(customDelayText.textAlign, TextAlign.center);
     });
   });
 }

@@ -15,8 +15,8 @@ Security updates are applied to the active release line and integration branches
 
 | Version / Branch | Supported |
 | :--- | :--- |
-| `v2.1.x` (`main` / `develop`) | Yes |
-| `v2.0.x` | Security backports as needed |
+| `v2.3.x` (`main` / `develop`) | Yes |
+| `v2.0.x` – `v2.2.x` | Security backports as needed |
 | `< 2.0` | No |
 
 ---
@@ -47,7 +47,7 @@ Please include:
 
 GhostBuster is built as a **100% offline-first, zero-telemetry** simulated call application:
 
-- **No Network Permissions on Android:** `AndroidManifest.xml` declares only `android.permission.RECORD_AUDIO` (requested on demand for in-app voice recording) and intentionally omits `INTERNET`.
-- **On-Device Voice Privacy:** Recordings created in the Voice Script Manager are saved strictly in app-private local storage (`voice_scenarios/`), never uploaded to any server, and permanently removed (both metadata and `.m4a` audio file) when deleted. File paths and transcripts are never logged.
-- **No Secrets in Version Control:** `.env` files, signing keys (`*.keystore`, `*.jks`, `*.pem`, `*.key`), private voice samples (`backend-tools/voice_samples/`), and model weights are excluded by `.gitignore` and enforced by CI (`.github/scripts/check_repo_hygiene.py`) alongside GitHub Secret Scanning and Push Protection.
+- **No Network Permissions on Android:** The release manifest (`frontend-client/android/app/src/main/AndroidManifest.xml`) declares only `android.permission.RECORD_AUDIO` (requested on demand for in-app voice recording), `android.permission.MODIFY_AUDIO_SETTINGS` (for smooth earpiece/speaker routing), and `android.permission.VIBRATE` (for realistic ringing vibration), sets `android:allowBackup="false"`, and intentionally omits `INTERNET` and `ACCESS_NETWORK_STATE`. Dev-only manifests (`src/debug/` and `src/profile/`) declare `INTERNET` strictly for Flutter hot reload and DevTools during local development and are excluded from release APKs/AABs.
+- **On-Device Voice & Contact Photo Privacy:** Recordings created in the Voice Script Manager (`voice_scenarios/`) and contact photos selected via the OS photo picker (`NSPhotoLibraryUsageDescription` on iOS, system Photo Picker on Android) are stored strictly in app-private local storage, never uploaded to any server, and permanently removed when deleted. File paths and transcripts are never logged.
+- **No Secrets in Version Control:** `.env` files, `frontend-client/android/key.properties`, signing keys (`*.keystore`, `*.jks`, `*.pem`, `*.key`), private voice samples (`backend-tools/voice_samples/`), and model weights are excluded by `.gitignore` and enforced by CI (`.github/scripts/check_repo_hygiene.py`) alongside GitHub Secret Scanning and Push Protection.
 - **Ethical & Legal Boundaries:** GhostBuster simulates calls locally inside the app and must never be used to spoof real carrier calls, impersonate emergency services/public officials, or process/redistribute recognizable voices without explicit informed consent.

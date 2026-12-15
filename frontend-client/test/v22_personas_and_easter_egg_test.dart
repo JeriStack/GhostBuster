@@ -488,6 +488,7 @@ void main() {
           'number': ' +63 917 555 0123 ',
           'relationship': 'Sister',
           'avatar_color_value': 0xFF1F6E7A,
+          'avatar_image_path': 'local/caller-photos/ate-bea.jpg',
           'is_custom': false,
           'is_easter_egg': true,
         },
@@ -512,6 +513,7 @@ void main() {
       expect(loaded[0].number, '+63 917 555 0123');
       expect(loaded[0].relationship, 'Sister');
       expect(loaded[0].avatarColorValue, 0xFF1F6E7A);
+      expect(loaded[0].avatarImagePath, 'local/caller-photos/ate-bea.jpg');
       expect(loaded[0].isCustom, isTrue);
       expect(loaded[0].isEasterEgg, isFalse);
 

@@ -91,6 +91,18 @@ void main() {
       expect(kt, contains('MODE_NORMAL'));
       expect(kt, contains('setCommunicationDevice'));
       expect(kt, contains('VibrationEffect.createWaveform'));
+      final onPauseSection = kt
+          .split('override fun onPause()')
+          .last
+          .split('override fun onStop()')
+          .first;
+      expect(onPauseSection, contains('stopRingVibration()'));
+      final onStopSection = kt
+          .split('override fun onStop()')
+          .last
+          .split('override fun onDestroy()')
+          .first;
+      expect(onStopSection, contains('stopRingVibration()'));
       final onDestroySection = kt.split('override fun onDestroy()').last;
       expect(onDestroySection, contains('stopRingVibration()'));
       expect(onDestroySection, contains('applyCallAudioRoute("normal")'));

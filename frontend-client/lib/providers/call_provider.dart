@@ -38,6 +38,7 @@ class CallProvider extends ChangeNotifier {
   List<CallerPersona> _customPersonas = const [];
   bool _easterEggUnlocked = false;
   bool _easterEggEnabled = false;
+  bool _hasSelectedCaller = false;
 
   bool _isStealthBlackout = false;
   bool _screenKeptOn = false;
@@ -131,15 +132,16 @@ class CallProvider extends ChangeNotifier {
   List<CallerPersona> get customPersonas =>
       List<CallerPersona>.unmodifiable(_customPersonas);
 
-  /// All selectable callers: built-in presets, user custom callers, and
-  /// Hacktoberfest Cebu Easter Egg callers when enabled.
+  /// All selectable callers: user-created callers and enabled Easter Egg
+  /// callers.
   List<CallerPersona> get availablePersonas =>
       List<CallerPersona>.unmodifiable([
-        ...CallerPersona.defaultPersonas,
         ..._customPersonas,
         if (_easterEggUnlocked && _easterEggEnabled)
           ...CallerPersona.easterEggPersonas,
       ]);
+
+  bool get hasCaller => _hasSelectedCaller;
 
   /// Whether pitch-black Stealth Blackout Mode is currently active.
   bool get isStealthBlackout => _isStealthBlackout;
@@ -149,6 +151,9 @@ class CallProvider extends ChangeNotifier {
 
   /// Device file path of the selected user recording, if any.
   String? get selectedVoiceFilePath => _session.selectedVoiceFilePath;
+
+  /// Display name of the selected user recording, if known.
+  String? get selectedVoiceScenarioName => _session.selectedVoiceScenarioName;
 
   /// Whether a user recording (rather than a bundled asset) will be played.
   bool get usesRecordedVoice =>
@@ -252,9 +257,13 @@ class CallProvider extends ChangeNotifier {
       loaded.personaId,
       customPersonas: nextCustomPersonas,
     );
+    final hasSelectedCaller = loaded.personaId != CallerPersona.noContactId &&
+        !CallerPersona.isBuiltInId(persona.id);
     if (persona.isEasterEgg && !easterEggEnabled) {
       persona = CallerPersona.defaultPersona;
     }
+    _hasSelectedCaller =
+        hasSelectedCaller && (persona.isCustom || persona.isEasterEgg);
 
     final ringtone = SetupPreferences.isValidRingtoneId(loaded.ringtoneId)
         ? loaded.ringtoneId
@@ -342,7 +351,8 @@ class CallProvider extends ChangeNotifier {
     final store = _preferencesStore;
     if (store == null) return;
     final snapshot = SetupPreferences(
-      personaId: _session.persona.id,
+      personaId:
+          _hasSelectedCaller ? _session.persona.id : CallerPersona.noContactId,
       ringtoneId: _session.ringtoneId,
       delaySeconds: validateDelay(_session.countdownSeconds)
           ? _session.countdownSeconds
@@ -502,7 +512,14 @@ class CallProvider extends ChangeNotifier {
         !_easterEggEnabled) {
       return;
     }
-    if (_session.persona == persona) return;
+    if (_session.persona == persona) {
+      if (!_hasSelectedCaller && persona.id != CallerPersona.noContactId) {
+        _hasSelectedCaller = true;
+        notifyListeners();
+        _persistPreferences();
+      }
+      return;
+    }
     final presetScript = persona.presetScriptFor(_session.languageCode);
     String? nextScript;
     if (presetScript != null && presetScript.isNotEmpty) {
@@ -515,6 +532,7 @@ class CallProvider extends ChangeNotifier {
       persona: persona,
       voiceScriptText: nextScript,
     );
+    _hasSelectedCaller = persona.id != CallerPersona.noContactId;
     _voiceAvailable = null;
     notifyListeners();
     _persistPreferences();
@@ -644,6 +662,7 @@ class CallProvider extends ChangeNotifier {
             persona: savedPersona,
             voiceScriptText: nextScript,
           );
+          _hasSelectedCaller = true;
           _voiceAvailable = null;
           _persistPreferences();
           unawaited(refreshAudioReadiness());
@@ -713,6 +732,7 @@ class CallProvider extends ChangeNotifier {
               ? CallSession.defaultScriptForLanguage(_session.languageCode)
               : null,
         );
+        _hasSelectedCaller = false;
         _voiceAvailable = null;
         _persistPreferences();
         unawaited(refreshAudioReadiness());
@@ -776,6 +796,7 @@ class CallProvider extends ChangeNotifier {
             ? CallSession.defaultScriptForLanguage(_session.languageCode)
             : null,
       );
+      _hasSelectedCaller = false;
       _voiceAvailable = null;
       unawaited(refreshAudioReadiness());
     }
@@ -827,32 +848,60 @@ class CallProvider extends ChangeNotifier {
   ///
   /// Ignored mid-simulation. Passing an empty/blank path clears the selection
   /// and falls back to the persona's bundled asset.
-  void selectRecordedVoice(
-      {required String scenarioId, required String filePath}) {
+  void selectRecordedVoice({
+    required String scenarioId,
+    required String filePath,
+    String? scenarioName,
+  }) {
     if (!_canEditConfiguration) return;
     if (filePath.isEmpty) {
       clearRecordedVoice();
       return;
     }
-    if (_session.selectedVoiceScenarioId == scenarioId &&
-        _session.selectedVoiceFilePath == filePath) {
+    final trimmedName = scenarioName?.trim();
+    final normalizedName =
+        (trimmedName == null || trimmedName.isEmpty) ? null : trimmedName;
+    final idOrPathChanged = _session.selectedVoiceScenarioId != scenarioId ||
+        _session.selectedVoiceFilePath != filePath;
+    if (!idOrPathChanged &&
+        _session.selectedVoiceScenarioName == normalizedName) {
       return;
     }
     _preferencesRevision++;
     _session = _session.copyWith(
       selectedVoiceScenarioId: scenarioId,
       selectedVoiceFilePath: filePath,
+      selectedVoiceScenarioName: normalizedName,
+      clearSelectedVoiceScenarioName: normalizedName == null,
     );
-    _voiceAvailable = null;
+    if (idOrPathChanged) {
+      _voiceAvailable = null;
+    }
     notifyListeners();
-    unawaited(refreshAudioReadiness());
+    if (idOrPathChanged) {
+      unawaited(refreshAudioReadiness());
+    }
+  }
+
+  /// Updates the display name of the currently selected recorded voice
+  /// scenario when [scenarioId] matches the active selection.
+  void updateRecordedVoiceName(String scenarioId, String name) {
+    if (!_canEditConfiguration) return;
+    if (_session.selectedVoiceScenarioId != scenarioId) return;
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || _session.selectedVoiceScenarioName == trimmed) {
+      return;
+    }
+    _session = _session.copyWith(selectedVoiceScenarioName: trimmed);
+    notifyListeners();
   }
 
   /// Clears any selected recording, reverting to the persona's bundled asset.
   void clearRecordedVoice() {
     if (!_canEditConfiguration) return;
     if (_session.selectedVoiceScenarioId == null &&
-        _session.selectedVoiceFilePath == null) {
+        _session.selectedVoiceFilePath == null &&
+        _session.selectedVoiceScenarioName == null) {
       return;
     }
     _preferencesRevision++;
@@ -1261,6 +1310,7 @@ class CallProvider extends ChangeNotifier {
     _runAudio('stopAll', _audioService.stopAll);
 
     _session = const CallSession();
+    _hasSelectedCaller = false;
     notifyListeners();
   }
 

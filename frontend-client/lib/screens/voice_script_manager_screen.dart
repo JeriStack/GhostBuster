@@ -110,35 +110,51 @@ class _VoiceScriptManagerScreenState extends State<VoiceScriptManagerScreen> {
     await launcher();
   }
 
+  CallProvider? _maybeCallProvider() {
+    try {
+      return context.read<CallProvider>();
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = _l10n;
     final canPop =
         _c.phase != ManagerPhase.recording && _c.phase != ManagerPhase.review;
-    return Theme(
-      data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(fontFamily: 'Bell MT'),
-      ),
-      child: PopScope<Object?>(
-        canPop: canPop,
-        onPopInvokedWithResult: (didPop, _) {
-          if (didPop) return;
-          if (_c.phase != ManagerPhase.recording &&
-              _c.phase != ManagerPhase.review) {
-            return;
-          }
-          unawaited(_c.cancelRecording());
-        },
-        child: Scaffold(
+    return PopScope<Object?>(
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_c.phase != ManagerPhase.recording &&
+            _c.phase != ManagerPhase.review) {
+          return;
+        }
+        unawaited(_c.cancelRecording());
+      },
+      child: Scaffold(
+        backgroundColor: c.background,
+        appBar: AppBar(
           backgroundColor: c.background,
-          appBar: AppBar(
-            backgroundColor: c.background,
-            foregroundColor: c.textPrimary,
-            title: Text(l10n?.voiceManagerTitle ?? 'Voice Script Manager'),
+          foregroundColor: c.textPrimary,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Text(
+            l10n?.voiceManagerTitle ?? 'Voice Script Manager',
+            style: TextStyle(
+              color: c.textPrimary,
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-          body: SafeArea(child: _buildBody()),
-          floatingActionButton: _buildFab(),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Divider(height: 1, thickness: 1, color: c.border),
+          ),
         ),
+        body: SafeArea(child: _buildBody()),
+        floatingActionButton: _buildFab(),
       ),
     );
   }
@@ -147,15 +163,24 @@ class _VoiceScriptManagerScreenState extends State<VoiceScriptManagerScreen> {
     if (_c.phase != ManagerPhase.list) return null;
     final l10n = _l10n;
     final blocked = widget.recordingBlocked;
+    final label = l10n?.voiceCreateRecording ?? 'Create Recording';
     return FloatingActionButton.extended(
+      elevation: 0,
+      highlightElevation: 0,
       backgroundColor: blocked ? c.surfaceRaised : c.accent,
       foregroundColor: blocked ? c.muted : c.onAccent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
       onPressed: blocked
           ? () => _toast(l10n?.voiceRecordBlocked ??
               'Finish the current call before recording.')
           : _c.startRecording,
       icon: const Icon(Icons.mic_rounded),
-      label: Text(l10n?.voiceCreateRecording ?? 'Create Recording'),
+      label: Text(
+        label,
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
     );
   }
 
@@ -201,7 +226,7 @@ class _VoiceScriptManagerScreenState extends State<VoiceScriptManagerScreen> {
                         l10n?.voiceMicDeniedForever ??
                             'Microphone access is blocked. Enable it in system settings.',
                         style: TextStyle(
-                          color: c.textPrimary,
+                          color: c.warningText,
                           fontSize: 13,
                           height: 1.35,
                         ),
@@ -228,6 +253,10 @@ class _VoiceScriptManagerScreenState extends State<VoiceScriptManagerScreen> {
                 ),
                 IconButton(
                   tooltip: l10n?.voiceCancel ?? 'Dismiss',
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
                   onPressed: () => setState(() => _showSettingsBanner = false),
                   icon: Icon(Icons.close_rounded, color: c.muted, size: 18),
                 ),
@@ -244,30 +273,55 @@ class _VoiceScriptManagerScreenState extends State<VoiceScriptManagerScreen> {
     final l10n = _l10n;
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.fromLTRB(28, 32, 28, 104),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            minHeight: (constraints.maxHeight - 64).clamp(0.0, double.infinity),
+            minWidth: (constraints.maxWidth - 56).clamp(0.0, double.infinity),
+            minHeight:
+                (constraints.maxHeight - 136).clamp(0.0, double.infinity),
           ),
           child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.graphic_eq_rounded, color: c.muted, size: 64),
-                const SizedBox(height: 16),
-                Text(
-                  l10n?.voiceEmptyTitle ?? 'No voice scripts yet',
-                  style: TextStyle(color: c.textPrimary, fontSize: 20),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  l10n?.voiceEmptyBody ??
-                      'Record your own emergency voice script to play during a simulated call.',
-                  style: TextStyle(color: c.muted, fontSize: 14),
-                  textAlign: TextAlign.center,
-                ),
-              ],
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: c.surfaceRaised,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.mic_none_rounded,
+                      color: c.muted,
+                      size: 28,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    l10n?.voiceEmptyTitle ?? 'No voice scripts yet',
+                    style: TextStyle(
+                      color: c.textPrimary,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    l10n?.voiceEmptyBody ??
+                        'Record your own emergency voice script to play during a simulated call.',
+                    style: TextStyle(
+                      color: c.muted,
+                      fontSize: 14,
+                      height: 1.4,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -278,31 +332,36 @@ class _VoiceScriptManagerScreenState extends State<VoiceScriptManagerScreen> {
   Widget _buildList() {
     final l10n = _l10n;
     final scenarios = _c.scenarios;
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-      itemCount: scenarios.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        final scenario = scenarios[index];
-        final isSelected = scenario.id == widget.selectedScenarioId;
-        final isPreviewing = _c.previewingId == scenario.id;
-        return _ScenarioTile(
-          scenario: scenario,
-          isSelected: isSelected,
-          isPreviewing: isPreviewing,
-          l10n: l10n,
-          onPreviewToggle: () async {
-            if (isPreviewing) {
-              await _c.stopPreview();
-            } else {
-              await _c.previewScenario(scenario);
-            }
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+          itemCount: scenarios.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final scenario = scenarios[index];
+            final isSelected = scenario.id == widget.selectedScenarioId;
+            final isPreviewing = _c.previewingId == scenario.id;
+            return _ScenarioTile(
+              scenario: scenario,
+              isSelected: isSelected,
+              isPreviewing: isPreviewing,
+              l10n: l10n,
+              onPreviewToggle: () async {
+                if (isPreviewing) {
+                  await _c.stopPreview();
+                } else {
+                  await _c.previewScenario(scenario);
+                }
+              },
+              onUse: () => Navigator.of(context).pop(scenario),
+              onRename: () => _promptRename(scenario),
+              onDelete: () => _confirmDelete(scenario),
+            );
           },
-          onUse: () => Navigator.of(context).pop(scenario),
-          onRename: () => _promptRename(scenario),
-          onDelete: () => _confirmDelete(scenario),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -329,6 +388,13 @@ class _VoiceScriptManagerScreenState extends State<VoiceScriptManagerScreen> {
     );
     if (result == null) return;
     await _c.rename(scenario.id, name: result.$1, description: result.$2);
+    if (!mounted) return;
+    final callProvider = _maybeCallProvider();
+    if (callProvider != null &&
+        (callProvider.selectedVoiceScenarioId == scenario.id ||
+            widget.selectedScenarioId == scenario.id)) {
+      callProvider.updateRecordedVoiceName(scenario.id, result.$1);
+    }
   }
 
   Future<void> _confirmDelete(VoiceScenario scenario) async {
@@ -364,12 +430,7 @@ class _VoiceScriptManagerScreenState extends State<VoiceScriptManagerScreen> {
     if (confirmed == true) {
       await _c.delete(scenario.id);
       if (mounted) {
-        CallProvider? callProvider;
-        try {
-          callProvider = context.read<CallProvider>();
-        } catch (_) {
-          callProvider = null;
-        }
+        final callProvider = _maybeCallProvider();
         if (callProvider != null &&
             callProvider.selectedVoiceScenarioId == scenario.id) {
           callProvider.clearRecordedVoice();
@@ -478,7 +539,7 @@ class _ScenarioNameSheetState extends State<_ScenarioNameSheet> {
               style: TextStyle(
                 color: c.textPrimary,
                 fontSize: 18,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 16),
@@ -497,16 +558,22 @@ class _ScenarioNameSheetState extends State<_ScenarioNameSheet> {
                 labelStyle: TextStyle(color: c.muted),
                 errorText: _nameError,
                 errorStyle: TextStyle(color: c.danger),
+                filled: true,
+                fillColor: c.field,
                 enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(color: c.border),
                 ),
                 focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(color: c.accent),
                 ),
                 errorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(color: c.danger),
                 ),
                 focusedErrorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(color: c.danger),
                 ),
               ),
@@ -519,10 +586,14 @@ class _ScenarioNameSheetState extends State<_ScenarioNameSheet> {
               decoration: InputDecoration(
                 labelText: widget.descriptionLabel,
                 labelStyle: TextStyle(color: c.muted),
+                filled: true,
+                fillColor: c.field,
                 enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(color: c.border),
                 ),
                 focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(color: c.accent),
                 ),
               ),
@@ -532,9 +603,16 @@ class _ScenarioNameSheetState extends State<_ScenarioNameSheet> {
               style: FilledButton.styleFrom(
                 backgroundColor: c.accent,
                 foregroundColor: c.onAccent,
+                minimumSize: const Size.fromHeight(52),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
               onPressed: _submit,
-              child: Text(widget.saveLabel),
+              child: Text(
+                widget.saveLabel,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         ),
@@ -567,57 +645,64 @@ class _ScenarioTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = GhostPalette.of(context);
+    final previewLabel = isPreviewing
+        ? (l10n?.voiceStopPreview ?? 'Stop preview')
+        : (l10n?.voicePreview ?? 'Preview');
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: isSelected ? c.accent : c.border),
       ),
-      padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+      padding: const EdgeInsets.fromLTRB(12, 12, 8, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Semantics(
-                button: true,
-                label: isPreviewing
-                    ? (l10n?.voiceStopPreview ?? 'Stop preview')
-                    : (l10n?.voicePreview ?? 'Preview'),
-                child: IconButton(
-                  onPressed: onPreviewToggle,
-                  icon: Icon(
-                    isPreviewing
-                        ? Icons.stop_circle_rounded
-                        : Icons.play_circle_rounded,
-                    color: c.accent,
-                    size: 34,
-                  ),
+              IconButton(
+                tooltip: previewLabel,
+                onPressed: onPreviewToggle,
+                constraints: const BoxConstraints.tightFor(
+                  width: 48,
+                  height: 48,
+                ),
+                style: IconButton.styleFrom(
+                  backgroundColor:
+                      isPreviewing ? c.selectedFill : c.surfaceRaised,
+                  foregroundColor: isPreviewing ? c.accent : c.textPrimary,
+                  shape: const CircleBorder(),
+                ),
+                icon: Icon(
+                  isPreviewing ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                  size: 24,
                 ),
               ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       scenario.name,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: c.textPrimary,
-                        fontSize: 16,
+                        fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      scenario.description.isEmpty
-                          ? scenario.formattedDuration
-                          : '${scenario.formattedDuration} · ${scenario.description}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: c.muted, fontSize: 13),
-                    ),
+                    if (scenario.description.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        scenario.description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: c.muted, fontSize: 13),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -645,21 +730,77 @@ class _ScenarioTile extends StatelessWidget {
               ),
             ],
           ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: onUse,
-              icon: Icon(
-                isSelected ? Icons.check_rounded : Icons.call_rounded,
-                color: c.accent,
-                size: 18,
-              ),
-              label: Text(
-                isSelected
-                    ? (l10n?.voiceSelectedForCall ?? 'Selected for call')
-                    : (l10n?.voiceUseForCall ?? 'Use for call'),
-                style: TextStyle(color: c.accent),
-              ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.surfaceRaised,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    scenario.formattedDuration,
+                    style: TextStyle(
+                      color: c.muted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+                if (isSelected)
+                  TextButton.icon(
+                    onPressed: onUse,
+                    style: TextButton.styleFrom(
+                      backgroundColor: c.selectedFill,
+                      foregroundColor: c.textPrimary,
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      shape: const StadiumBorder(),
+                    ),
+                    icon: const Icon(Icons.check_rounded, size: 16),
+                    label: Text(
+                      l10n?.voiceSelectedForCall ?? 'Selected for call',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  )
+                else
+                  TextButton.icon(
+                    onPressed: onUse,
+                    style: TextButton.styleFrom(
+                      foregroundColor: c.accent,
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                    ),
+                    icon: const Icon(Icons.call_rounded, size: 17),
+                    label: Text(
+                      l10n?.voiceUseForCall ?? 'Use for call',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
@@ -678,149 +819,214 @@ class _RecordingView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = GhostPalette.of(context);
     final paused = controller.isPaused;
+    final statusText = paused
+        ? (l10n?.voicePaused ?? 'Paused')
+        : (l10n?.voiceRecordingNow ?? 'Recording...');
+
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
-        padding: const EdgeInsets.all(28),
+        padding: const EdgeInsets.all(24),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            minHeight: (constraints.maxHeight - 56).clamp(0.0, double.infinity),
+            minWidth: (constraints.maxWidth - 48).clamp(0.0, double.infinity),
+            minHeight: (constraints.maxHeight - 48).clamp(0.0, double.infinity),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _MicIndicator(level: paused ? 0 : controller.level),
-              const SizedBox(height: 28),
-              Text(
-                controller.formattedElapsed,
-                style: TextStyle(
-                  color: c.textPrimary,
-                  fontSize: 44,
-                  fontWeight: FontWeight.w300,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                paused
-                    ? (l10n?.voicePaused ?? 'Paused')
-                    : (l10n?.voiceRecordingNow ?? 'Recording...'),
-                style: TextStyle(color: c.muted, fontSize: 15),
-              ),
-              const SizedBox(height: 40),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: _RoundAction(
-                      icon: Icons.close_rounded,
-                      label: l10n?.voiceCancel ?? 'Cancel',
-                      color: c.muted,
-                      onTap: controller.cancelRecording,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: paused ? c.muted : c.danger,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            statusText,
+                            style: TextStyle(
+                              color: c.textPrimary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  Expanded(
-                    child: _RoundAction(
-                      icon: paused ? Icons.mic_rounded : Icons.pause_rounded,
-                      label: paused
-                          ? (l10n?.voiceResume ?? 'Resume')
-                          : (l10n?.voicePause ?? 'Pause'),
-                      color: c.accent,
-                      onTap: paused
-                          ? controller.resumeRecording
-                          : controller.pauseRecording,
+                  const SizedBox(height: 24),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      controller.formattedElapsed,
+                      style: TextStyle(
+                        color: c.textPrimary,
+                        fontSize: 52,
+                        fontWeight: FontWeight.w300,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
-                  Expanded(
-                    child: _RoundAction(
-                      icon: Icons.stop_rounded,
-                      label: l10n?.voiceStop ?? 'Stop',
-                      color: c.danger,
-                      onTap: controller.stopRecording,
-                    ),
+                  const SizedBox(height: 24),
+                  _AmplitudeLevelMeter(
+                    level: paused ? 0.0 : controller.level,
+                    isPaused: paused,
+                  ),
+                  const SizedBox(height: 36),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: controller.cancelRecording,
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: c.surface,
+                          foregroundColor: c.textPrimary,
+                          minimumSize: const Size(48, 52),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          side: BorderSide(color: c.border),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                        label: Text(l10n?.voiceCancel ?? 'Cancel'),
+                      ),
+                      FilledButton.icon(
+                        onPressed: paused
+                            ? controller.resumeRecording
+                            : controller.pauseRecording,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: c.surfaceRaised,
+                          foregroundColor: c.textPrimary,
+                          minimumSize: const Size(48, 52),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        icon: Icon(
+                          paused ? Icons.mic_rounded : Icons.pause_rounded,
+                          size: 20,
+                        ),
+                        label: Text(
+                          paused
+                              ? (l10n?.voiceResume ?? 'Resume')
+                              : (l10n?.voicePause ?? 'Pause'),
+                        ),
+                      ),
+                      FilledButton.icon(
+                        onPressed: controller.stopRecording,
+                        style: FilledButton.styleFrom(
+                          backgroundColor:
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? const Color(0xFFC5221F)
+                                  : c.danger,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(48, 52),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 12,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        icon: const Icon(Icons.stop_rounded, size: 20),
+                        label: Text(
+                          l10n?.voiceStop ?? 'Stop',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MicIndicator extends StatelessWidget {
-  const _MicIndicator({required this.level});
-
-  /// Normalized 0..1 microphone level.
-  final double level;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = GhostPalette.of(context);
-    final ringSize = 140.0 + (level.clamp(0.0, 1.0) * 60.0);
-    return SizedBox(
-      width: 220,
-      height: 220,
-      child: Center(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          width: ringSize,
-          height: ringSize,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: c.accent.withValues(alpha: 0.12),
-            border: Border.all(color: c.accent.withValues(alpha: 0.5)),
-          ),
-          child: Center(
-            child: Icon(Icons.mic_rounded, color: c.accent, size: 56),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RoundAction extends StatelessWidget {
-  const _RoundAction({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color color;
-  final Future<void> Function() onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = GhostPalette.of(context);
-    return Semantics(
-      button: true,
-      label: label,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Material(
-            color: c.surfaceRaised,
-            shape: CircleBorder(side: BorderSide(color: color)),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () => onTap(),
-              child: SizedBox.square(
-                dimension: 72,
-                child: Icon(icon, color: color, size: 32),
-              ),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: color, fontSize: 13),
-          ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Deterministic 11-bar symmetric studio amplitude visualizer.
+class _AmplitudeLevelMeter extends StatelessWidget {
+  const _AmplitudeLevelMeter({
+    required this.level,
+    required this.isPaused,
+  });
+
+  static const _barWeights = <double>[
+    0.24,
+    0.40,
+    0.58,
+    0.76,
+    0.90,
+    1.0,
+    0.90,
+    0.76,
+    0.58,
+    0.40,
+    0.24,
+  ];
+
+  final double level;
+  final bool isPaused;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = GhostPalette.of(context);
+    final clamped = level.clamp(0.0, 1.0);
+    return ExcludeSemantics(
+      child: SizedBox(
+        key: const Key('voice_recording_level_meter'),
+        height: 60,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            for (var i = 0; i < _barWeights.length; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              Container(
+                width: 6,
+                height: isPaused
+                    ? 8.0 + (8.0 * _barWeights[i])
+                    : 8.0 + (48.0 * _barWeights[i] * (0.18 + 0.82 * clamped)),
+                decoration: BoxDecoration(
+                  color: isPaused ? c.border : c.accent,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -841,81 +1047,178 @@ class _ReviewView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = GhostPalette.of(context);
     final isPreviewing = controller.previewingId == '__pending__';
+    final scaledText = MediaQuery.textScalerOf(context).scale(14);
+
     return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        padding: const EdgeInsets.all(28),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: (constraints.maxHeight - 56).clamp(0.0, double.infinity),
+      builder: (context, constraints) {
+        final stackActions = constraints.maxWidth < 340 || scaledText > 20;
+        final retakeButton = OutlinedButton.icon(
+          onPressed: controller.retake,
+          style: OutlinedButton.styleFrom(
+            backgroundColor: c.surface,
+            foregroundColor: c.textPrimary,
+            minimumSize: const Size.fromHeight(52),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            side: BorderSide(color: c.border),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.graphic_eq_rounded, color: c.accent, size: 64),
-              const SizedBox(height: 20),
-              Text(
-                l10n?.voiceReviewTitle ?? 'Recording captured',
-                style: TextStyle(color: c.textPrimary, fontSize: 20),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                controller.formattedElapsed,
-                style: TextStyle(color: c.muted, fontSize: 15),
-              ),
-              const SizedBox(height: 32),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  Expanded(
-                    child: _RoundAction(
-                      icon: isPreviewing
-                          ? Icons.stop_rounded
-                          : Icons.play_arrow_rounded,
-                      label: isPreviewing
-                          ? (l10n?.voiceStopPreview ?? 'Stop')
-                          : (l10n?.voicePreview ?? 'Preview'),
-                      color: c.accent,
-                      onTap: () => isPreviewing
-                          ? controller.stopPreview()
-                          : controller.previewPending(),
+          icon: const Icon(Icons.refresh_rounded, size: 20),
+          label: Text(l10n?.voiceRetake ?? 'Retake'),
+        );
+        final saveButton = FilledButton.icon(
+          onPressed: () => onSave(),
+          style: FilledButton.styleFrom(
+            backgroundColor: c.accent,
+            foregroundColor: c.onAccent,
+            minimumSize: const Size.fromHeight(52),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          icon: const Icon(Icons.save_rounded, size: 20),
+          label: Text(
+            l10n?.voiceSave ?? 'Save',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        );
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: (constraints.maxWidth - 48).clamp(0.0, double.infinity),
+              minHeight:
+                  (constraints.maxHeight - 48).clamp(0.0, double.infinity),
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: c.selectedFill,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.graphic_eq_rounded,
+                                color: c.accent,
+                                size: 24,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            l10n?.voiceReviewTitle ?? 'Recording captured',
+                            style: TextStyle(
+                              color: c.textPrimary,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 6),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              controller.formattedElapsed,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: c.textPrimary,
+                                fontSize: 32,
+                                fontWeight: FontWeight.w300,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          FilledButton.icon(
+                            onPressed: () => isPreviewing
+                                ? controller.stopPreview()
+                                : controller.previewPending(),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: isPreviewing
+                                  ? c.selectedFill
+                                  : c.surfaceRaised,
+                              foregroundColor: c.textPrimary,
+                              minimumSize: const Size.fromHeight(48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            icon: Icon(
+                              isPreviewing
+                                  ? Icons.stop_rounded
+                                  : Icons.play_arrow_rounded,
+                              size: 22,
+                            ),
+                            label: Text(
+                              isPreviewing
+                                  ? (l10n?.voiceStopPreview ?? 'Stop preview')
+                                  : (l10n?.voicePreview ?? 'Preview'),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: _RoundAction(
-                      icon: Icons.refresh_rounded,
-                      label: l10n?.voiceRetake ?? 'Retake',
-                      color: c.muted,
-                      onTap: controller.retake,
+                    const SizedBox(height: 20),
+                    if (stackActions) ...[
+                      saveButton,
+                      const SizedBox(height: 10),
+                      retakeButton,
+                    ] else
+                      Row(
+                        children: [
+                          Expanded(child: retakeButton),
+                          const SizedBox(width: 12),
+                          Expanded(child: saveButton),
+                        ],
+                      ),
+                    const SizedBox(height: 8),
+                    Center(
+                      child: TextButton(
+                        onPressed: controller.cancelRecording,
+                        style: TextButton.styleFrom(
+                          foregroundColor: c.muted,
+                          minimumSize: const Size(48, 48),
+                        ),
+                        child: Text(l10n?.voiceCancel ?? 'Cancel'),
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: _RoundAction(
-                      icon: Icons.close_rounded,
-                      label: l10n?.voiceCancel ?? 'Cancel',
-                      color: c.danger,
-                      onTap: controller.cancelRecording,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: c.accent,
-                    foregroundColor: c.onAccent,
-                  ),
-                  onPressed: () => onSave(),
-                  icon: const Icon(Icons.save_rounded),
-                  label: Text(l10n?.voiceSave ?? 'Save'),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

@@ -28,11 +28,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("Initializing GhostBuster database tables...")
     init_db()
 
-    # Seed default personas on startup
+    # Remove defaults seeded by older versions while preserving user callers.
     db = SessionLocal()
     try:
-        PersonaService.seed_default_personas(db)
-        logger.info("Default caller personas verified/seeded.")
+        PersonaService.remove_legacy_default_personas(db)
+        logger.info("Legacy default caller personas removed.")
     finally:
         db.close()
 

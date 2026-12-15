@@ -4,7 +4,6 @@ import 'package:frontend_client/main.dart';
 import 'package:frontend_client/models/call_state.dart';
 import 'package:frontend_client/providers/call_provider.dart';
 import 'package:frontend_client/services/audio_service.dart';
-import 'package:frontend_client/widgets/slide_button.dart';
 
 import 'helpers/real_fonts.dart';
 
@@ -142,6 +141,7 @@ void main() {
     setUp(() {
       mockAudio = MockAudioService();
       callProvider = CallProvider(audioService: mockAudio);
+      callProvider.setPersona(CallerPersona.defaultPersona);
     });
 
     tearDown(() {
@@ -182,19 +182,15 @@ void main() {
         expect(find.text('Riley Morgan'), findsOneWidget);
         expect(mockAudio.ringtonePlayCount, 1);
 
-        // 6. Answer call via SlideButton
-        final slideButton = find.byType(SlideButton);
-        await tester.ensureVisible(slideButton);
-        final sliderRect = tester.getRect(slideButton);
-        await tester.dragFrom(
-          Offset(sliderRect.left + 35, sliderRect.center.dy),
-          Offset(sliderRect.width, 0),
-        );
+        // 6. Answer call via Answer button
+        final answerButton = find.byIcon(Icons.call_rounded);
+        await tester.ensureVisible(answerButton);
+        await tester.tap(answerButton);
         await tester.pumpAndSettle();
 
         // 7. Active call screen active, ringtone stopped, peer audio playing
         expect(callProvider.state, CallLifecycleState.active);
-        expect(find.text('Connected'), findsOneWidget);
+        expect(find.text('00:00'), findsOneWidget);
         expect(mockAudio.isRingtonePlaying, isFalse);
         expect(mockAudio.peerAudioPlayCount, 1);
 
@@ -269,7 +265,7 @@ void main() {
     );
 
     testWidgets(
-      'accessible tap-to-answer alternative answers call successfully',
+      'accessible Answer button answers call successfully',
       (tester) async {
         await tester.pumpWidget(GhostBusterApp(provider: callProvider));
         await tester.pumpAndSettle();
@@ -279,14 +275,14 @@ void main() {
 
         expect(callProvider.state, CallLifecycleState.ringing);
 
-        // Tap the accessible alternative button
-        final tapAnswerButton = find.text('TAP TO ANSWER');
-        await tester.ensureVisible(tapAnswerButton);
-        await tester.tap(tapAnswerButton);
+        // Tap the Answer button
+        final answerButton = find.text('Answer');
+        await tester.ensureVisible(answerButton);
+        await tester.tap(answerButton);
         await tester.pumpAndSettle();
 
         expect(callProvider.state, CallLifecycleState.active);
-        expect(find.text('Connected'), findsOneWidget);
+        expect(find.text('00:00'), findsOneWidget);
         expect(mockAudio.peerAudioPlayCount, 1);
       },
     );

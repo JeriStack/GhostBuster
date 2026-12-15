@@ -129,6 +129,7 @@ void main() {
         // Treat the ringtone asset as missing, voice assets as present.
         assetProbe: (path) async => !path.contains('ringtone_telephone'),
       );
+      provider.setPersona(CallerPersona.defaultPersonas.first);
       await provider.refreshAudioReadiness();
       expect(provider.ringtoneMissing, isTrue);
       expect(provider.voiceMissing, isFalse);
@@ -257,6 +258,7 @@ void main() {
     Future<void> pumpApp(
       WidgetTester tester, {
       AssetProbe probe = _allPresent,
+      bool withCaller = true,
     }) async {
       audio = RecordingAudioService();
       provider = CallProvider(
@@ -264,6 +266,15 @@ void main() {
         screenWake: FakeScreenWake(),
         assetProbe: probe,
       );
+      if (withCaller) {
+        provider.setPersona(
+          const CallerPersona(
+            id: 'custom_test',
+            name: 'Test Caller',
+            number: '+1 (555) 000-0000',
+          ),
+        );
+      }
       await tester.pumpWidget(GhostBusterApp(provider: provider));
       await tester.pumpAndSettle();
     }
@@ -302,9 +313,10 @@ void main() {
       expect(provider.validateDelay(provider.delaySeconds), isTrue);
     });
 
-    testWidgets('caller picker changes the caller everywhere', (tester) async {
+    testWidgets('caller picker starts empty and offers custom caller creation',
+        (tester) async {
       final semantics = tester.ensureSemantics();
-      await pumpApp(tester);
+      await pumpApp(tester, withCaller: false);
       final card = find.bySemanticsLabel(RegExp('^Choose caller'));
       expect(card, findsOneWidget, reason: 'caller card is a labelled button');
       await tester.ensureVisible(card);
@@ -312,39 +324,41 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Choose caller'), findsWidgets);
-      await tester.tap(find.text('Landlord (Maintenance)').last);
-      await tester.pumpAndSettle();
+      expect(find.text("You haven't added any callers yet."), findsOneWidget);
+      expect(find.text('Riley Morgan'), findsNothing);
+      expect(find.text('Landlord (Maintenance)'), findsNothing);
+      expect(find.text('Office Dispatch'), findsNothing);
+      expect(find.byKey(const Key('add_custom_caller_button')), findsOneWidget);
+      expect(provider.hasCaller, isFalse);
 
-      expect(provider.persona.id, 'landlord');
-      expect(find.text('Landlord (Maintenance)'), findsOneWidget);
-      expect(find.text('Property manager'), findsOneWidget);
-      expect(find.text('VOICE: URGENT'), findsOneWidget);
-
-      provider.triggerRinging();
-      await tester.pump();
-      expect(find.text('Landlord (Maintenance)'), findsOneWidget);
-      expect(find.text('+1 (555) 876-5432'), findsOneWidget);
+      final armButton = tester.widget<FilledButton>(
+        find.ancestor(
+          of: find.text('ARM STEALTH MODE'),
+          matching: find.byType(FilledButton),
+        ),
+      );
+      expect(armButton.onPressed, isNull);
       semantics.dispose();
     });
 
-    testWidgets('persona without a recording is labelled SCRIPT ONLY',
+    testWidgets('persona without a recording shows missing-voice notice',
         (tester) async {
       await pumpApp(tester);
       provider.setPersona(_office);
       await tester.pumpAndSettle();
-      expect(find.text('SCRIPT ONLY'), findsOneWidget);
+      expect(find.textContaining('No voice recording'), findsOneWidget);
+      expect(
+        find.byKey(const Key('audio_warning_record_voice_cta')),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('ringtone menu and script language reach the provider',
-        (tester) async {
+    testWidgets('ringtone menu reaches the provider', (tester) async {
       await pumpApp(tester);
       await tapText(tester, 'Telephone');
       await tester.tap(find.text('Classic Phone').last);
       await tester.pumpAndSettle();
       expect(provider.ringtoneId, 'classic');
-
-      await tapText(tester, 'Tagalog');
-      expect(provider.languageCode, 'tl');
     });
 
     testWidgets('setup is restored after a full call', (tester) async {
@@ -352,12 +366,17 @@ void main() {
       provider.setPersona(_landlord);
       await tester.pumpAndSettle();
       await tapText(tester, '1 min');
-      await tester.enterText(find.byType(TextField).last, 'My own words');
+      await tapText(tester, 'Telephone');
+      await tester.tap(find.text('Classic Phone').last);
+      await tester.pumpAndSettle();
       await tapText(tester, 'ARM STEALTH MODE');
       expect(find.text('01:00'), findsOneWidget);
 
       await tapText(tester, 'Preview incoming call screen');
-      await tapText(tester, 'TAP TO ANSWER');
+      final answerCall = find.byIcon(Icons.call_rounded);
+      await tester.ensureVisible(answerCall);
+      await tester.tap(answerCall);
+      await tester.pumpAndSettle();
       final endCall = find.byIcon(Icons.call_end_rounded);
       await tester.ensureVisible(endCall);
       await tester.tap(endCall);
@@ -366,10 +385,8 @@ void main() {
 
       expect(find.text('ARM STEALTH MODE'), findsOneWidget);
       expect(find.text('Landlord (Maintenance)'), findsOneWidget);
-      expect(
-        tester.widget<TextField>(find.byType(TextField).last).controller!.text,
-        'My own words',
-      );
+      expect(find.text('Classic Phone'), findsOneWidget);
+      expect(provider.ringtoneId, 'classic');
       await tapText(tester, 'ARM STEALTH MODE');
       expect(find.text('01:00'), findsOneWidget, reason: 'delay restored');
       await tapText(tester, 'CANCEL');
@@ -427,25 +444,24 @@ void main() {
       await tapText(tester, 'CANCEL');
     });
 
-    testWidgets('Script button hides and shows the script card',
+    testWidgets(
+        'Active call screen omits legacy script card and shows live muted status',
         (tester) async {
       await pumpApp(tester);
       provider.triggerRinging();
       provider.answerCall();
       await tester.pump();
-      expect(find.text('EMERGENCY SCRIPT'), findsOneWidget);
-
-      final scriptButton = find.text('Script');
-      await tester.ensureVisible(scriptButton);
-      await tester.tap(scriptButton);
-      await tester.pump();
       expect(find.text('EMERGENCY SCRIPT'), findsNothing);
-      expect(find.text('Connected'), findsOneWidget);
+      expect(find.text('Script'), findsNothing);
+      expect(find.text('00:00'), findsOneWidget);
 
-      await tester.ensureVisible(scriptButton);
-      await tester.tap(scriptButton);
+      final muteButton = find.text('Mute');
+      await tester.ensureVisible(muteButton);
+      await tester.tap(muteButton);
       await tester.pump();
-      expect(find.text('EMERGENCY SCRIPT'), findsOneWidget);
+      expect(find.text('Muted'), findsOneWidget);
+      expect(find.text('Unmute'), findsOneWidget);
+
       provider.endCall();
       await tester.pump();
     });

@@ -177,6 +177,20 @@ class AppLocalizationsCeb extends AppLocalizations {
   String get setupIncomingCall => 'MOSULOD NGA TAWAG';
 
   @override
+  String get setupNoCallerSelected => 'Walay napiling kontak';
+
+  @override
+  String get setupNoCallerHint =>
+      'Pagdugang og custom nga caller aron makasugod.';
+
+  @override
+  String get setupNoCallersAvailable => 'Wala pa kay nadugang nga caller.';
+
+  @override
+  String get setupCallerRequired =>
+      'Pagdugang og caller sa dili pa magsugod og simulated nga tawag.';
+
+  @override
   String get setupPreview => 'TAN-AWA';
 
   @override
@@ -301,7 +315,7 @@ class AppLocalizationsCeb extends AppLocalizations {
 
   @override
   String get setupAudioMissingVoice =>
-      'Walay recording sa tingog alang niini nga motawag. Ang script ra sa screen ang ipakita.';
+      'Wala pay napiling voice recording. Pag-record og mubo nga clip aron naa kay madungog nga tinuod nga tingog inig tubag nimo.';
 
   @override
   String get countdownKeepOpen =>
@@ -487,16 +501,40 @@ class AppLocalizationsCeb extends AppLocalizations {
   String get callerNumberLabel => 'Numero sa telepono';
 
   @override
-  String get callerNumberHint => 'pan. +63 917 555 0100';
+  String get callerNumberHint => 'pan. 09534672896';
 
   @override
-  String get callerRelationshipLabel => 'Label / relasyon (opsyonal)';
+  String get callerNumberInvalid =>
+      'Ibutang ang eksaktong 11 ka digit (pan. 09534672896).';
+
+  @override
+  String get callerPhotoTitle => 'Litrato sa motawag';
+
+  @override
+  String get callerPhotoSubtitle => 'Pagdugang og litrato gikan sa gallery';
+
+  @override
+  String get callerPhotoAddAction => 'Pagdugang og litrato';
+
+  @override
+  String get callerPhotoChangeAction => 'Ilisan';
+
+  @override
+  String get callerPhotoRemoveAction => 'Tangtanga';
+
+  @override
+  String get callerPhotoPickFailed =>
+      'Dili maablihan ang mga litrato. Sulayi pag-usab.';
+
+  @override
+  String get callerPhotoSaveFailed =>
+      'Dili ma-save ang napiling litrato. Sulayi pag-usab.';
+
+  @override
+  String get callerRelationshipLabel => 'Relasyon (opsyonal)';
 
   @override
   String get callerRelationshipHint => 'pan. Pamilya, Trabaho, Silingan';
-
-  @override
-  String get callerAvatarColorLabel => 'Kolor sa avatar';
 
   @override
   String get callerSaveAction => 'I-save ang motawag';
@@ -610,4 +648,10 @@ class AppLocalizationsCeb extends AppLocalizations {
 
   @override
   String get easterEggRelTraffic => 'Trapiko sa Banilad';
+
+  @override
+  String get answer => 'Tubaga';
+
+  @override
+  String get activeCallMutedStatus => 'Naka-mute';
 }

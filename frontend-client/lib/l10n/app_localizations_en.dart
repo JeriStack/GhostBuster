@@ -174,7 +174,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupDelaySet => 'SET';
 
   @override
-  String get setupIncomingCall => 'INCOMING CALL';
+  String get setupIncomingCall => 'MY CONTACT';
+
+  @override
+  String get setupNoCallerSelected => 'No contact selected';
+
+  @override
+  String get setupNoCallerHint => 'Add a custom caller to get started.';
+
+  @override
+  String get setupNoCallersAvailable => 'You haven\'t added any callers yet.';
+
+  @override
+  String get setupCallerRequired =>
+      'Add a caller before starting a simulated call.';
 
   @override
   String get setupPreview => 'PREVIEW';
@@ -300,7 +313,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupAudioMissingVoice =>
-      'No voice recording for this caller. Only the on-screen script will be shown.';
+      'No voice recording selected yet. Record a short clip so you hear a real voice when you answer.';
 
   @override
   String get countdownKeepOpen =>
@@ -481,16 +494,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callerNumberLabel => 'Phone number';
 
   @override
-  String get callerNumberHint => 'e.g. +63 917 555 0100';
+  String get callerNumberHint => '09534672896';
 
   @override
-  String get callerRelationshipLabel => 'Label / relationship (optional)';
+  String get callerNumberInvalid =>
+      'Enter exactly 11 digits (e.g. 09534672896).';
+
+  @override
+  String get callerPhotoTitle => 'Caller photo';
+
+  @override
+  String get callerPhotoSubtitle => 'Add a photo from your gallery';
+
+  @override
+  String get callerPhotoAddAction => 'Add photo';
+
+  @override
+  String get callerPhotoChangeAction => 'Change';
+
+  @override
+  String get callerPhotoRemoveAction => 'Remove';
+
+  @override
+  String get callerPhotoPickFailed =>
+      'Couldn\'t open photos. Please try again.';
+
+  @override
+  String get callerPhotoSaveFailed =>
+      'Couldn\'t save the selected photo. Please try again.';
+
+  @override
+  String get callerRelationshipLabel => 'Relationship (optional)';
 
   @override
   String get callerRelationshipHint => 'e.g. Family, Work, Neighbor';
-
-  @override
-  String get callerAvatarColorLabel => 'Avatar color';
 
   @override
   String get callerSaveAction => 'Save caller';
@@ -603,4 +640,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get easterEggRelTraffic => 'Banilad Gridlock';
+
+  @override
+  String get answer => 'Answer';
+
+  @override
+  String get activeCallMutedStatus => 'Muted';
 }

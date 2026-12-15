@@ -170,22 +170,21 @@ class MainActivity : FlutterActivity(), SensorEventListener {
         val vib = vibrator ?: return false
         if (!vib.hasVibrator()) return false
 
-        if (audioManager?.ringerMode == AudioManager.RINGER_MODE_SILENT) {
-            vib.cancel()
-            return true
-        }
-
+        // Uses USAGE_MEDIA rather than USAGE_RINGTONE (and avoids checking
+        // ringerMode == RINGER_MODE_SILENT, which Android reports whenever
+        // Do Not Disturb / Zen Mode is active) so an explicitly armed simulated
+        // call still vibrates reliably during meetings or DND.
         val pattern = longArrayOf(0L, 500L, 700L)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val effect = VibrationEffect.createWaveform(pattern, 0)
             val attrs = VibrationAttributes.Builder()
-                .setUsage(VibrationAttributes.USAGE_RINGTONE)
+                .setUsage(VibrationAttributes.USAGE_MEDIA)
                 .build()
             vib.vibrate(effect, attrs)
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val effect = VibrationEffect.createWaveform(pattern, 0)
             val attrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
             @Suppress("DEPRECATION")
@@ -282,8 +281,14 @@ class MainActivity : FlutterActivity(), SensorEventListener {
     }
 
     override fun onPause() {
+        stopRingVibration()
         pauseProximityMonitoring(emitFalseIfNear = true)
         super.onPause()
+    }
+
+    override fun onStop() {
+        stopRingVibration()
+        super.onStop()
     }
 
     override fun onDestroy() {

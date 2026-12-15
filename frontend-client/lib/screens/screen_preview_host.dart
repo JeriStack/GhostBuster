@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_localizations.dart';
 import '../models/call_state.dart';
 import '../providers/call_provider.dart';
 import '../theme/app_theme.dart';
@@ -101,9 +102,20 @@ class _ScreenPreviewHostState extends State<ScreenPreviewHost>
     );
   }
 
+  String _localizedCallerName(CallProvider callProvider) {
+    final l10n = AppLocalizations.of(context);
+    final persona = callProvider.persona;
+    return switch (persona.id) {
+      'landlord' => l10n?.personaLandlord ?? persona.name,
+      'work_boss' => l10n?.personaOffice ?? persona.name,
+      _ => persona.name,
+    };
+  }
+
   Widget _buildPage(CallProvider? callProvider) {
     // If CallProvider is available, state-machine lifecycle is the single source of truth
     if (callProvider != null) {
+      final callerName = _localizedCallerName(callProvider);
       if (callProvider.isStealthBlackout &&
           (callProvider.state == CallLifecycleState.configuration ||
               callProvider.state == CallLifecycleState.countdown)) {
@@ -128,15 +140,16 @@ class _ScreenPreviewHostState extends State<ScreenPreviewHost>
         CallLifecycleState.countdown => CountdownScreen(
             delaySeconds: callProvider.delaySeconds,
             remainingSeconds: callProvider.remainingCountdown,
-            callerName: callProvider.persona.name,
+            callerName: callerName,
             onCancel: () => callProvider.cancelCountdown(),
             onPreviewIncoming: () => callProvider.triggerRinging(),
           ),
         CallLifecycleState.ringing => IncomingCallScreen(
-            callerName: callProvider.persona.name,
+            callerName: callerName,
             callerNumber: callProvider.persona.number,
             callSkinId: callProvider.callSkinId,
             avatarColorValue: callProvider.persona.avatarColorValue,
+            avatarImagePath: callProvider.persona.avatarImagePath,
             avatarBadge: callProvider.persona.displayInitials,
             onAnswer: () => callProvider.answerCall(),
             onDecline: () => callProvider.declineCall(),
@@ -145,13 +158,14 @@ class _ScreenPreviewHostState extends State<ScreenPreviewHost>
         // the 00:18 placeholder is only for the provider-less preview below.
         CallLifecycleState.active => ActiveCallScreen(
             script: callProvider.voiceScriptText,
-            callerName: callProvider.persona.name,
+            callerName: callerName,
             durationText: callProvider.formattedElapsedTime,
             isMuted: callProvider.isMuted,
             isSpeakerOn: callProvider.isSpeakerOn,
             isProximityNear: callProvider.isProximityNear,
             callSkinId: callProvider.callSkinId,
             avatarColorValue: callProvider.persona.avatarColorValue,
+            avatarImagePath: callProvider.persona.avatarImagePath,
             avatarBadge: callProvider.persona.displayInitials,
             onToggleMute: () => callProvider.toggleMute(),
             onToggleSpeaker: () => callProvider.toggleSpeaker(),
@@ -161,7 +175,7 @@ class _ScreenPreviewHostState extends State<ScreenPreviewHost>
         // returnToSetup keeps the user's caller/delay/script/ringtone so the
         // next simulation is one tap away (reset() would discard them).
         CallLifecycleState.ended => CallEndedScreen(
-            callerName: callProvider.persona.name,
+            callerName: callerName,
             durationSeconds: callProvider.activeDurationSeconds,
             durationText: callProvider.formattedElapsedTime,
             onReturnToSetup: () => callProvider.returnToSetup(),

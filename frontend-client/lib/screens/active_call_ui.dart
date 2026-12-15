@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -6,12 +7,13 @@ import '../models/call_state.dart';
 import '../widgets/call_screen_components.dart';
 import '../widgets/dial_pad_button.dart';
 
-/// Screen simulating an active ongoing phone call with elapsed time display,
-/// selectable call screen skins, and live DTMF keypad controls.
+/// Screen simulating a hyper-realistic active ongoing phone call with elapsed
+/// duration display, live DTMF keypad with dialed digits readout, proximity
+/// cheek-guard shield, and platform-adaptive native call controls.
 class ActiveCallScreen extends StatefulWidget {
   const ActiveCallScreen({
     super.key,
-    required this.script,
+    this.script = '',
     required this.onEndCall,
     this.callerName = 'Riley Morgan',
     this.durationText = '00:18',
@@ -21,11 +23,14 @@ class ActiveCallScreen extends StatefulWidget {
     this.onToggleSpeaker,
     this.callSkinId = CallScreenSkin.defaultId,
     this.avatarColorValue,
+    this.avatarImagePath,
     this.avatarBadge,
     this.onDialDigit,
     this.isProximityNear = false,
   });
 
+  /// Retained for backward constructor compatibility; no script overlay is
+  /// rendered on the active call screen.
   final String script;
   final VoidCallback onEndCall;
   final String callerName;
@@ -35,11 +40,14 @@ class ActiveCallScreen extends StatefulWidget {
   final VoidCallback? onToggleMute;
   final VoidCallback? onToggleSpeaker;
 
-  /// Visual skin identifier (`ghostbuster`, `android`, or `ios`).
+  /// Visual skin identifier retained for backward compatibility.
   final String callSkinId;
 
   /// Optional ARGB color value tinting the caller avatar.
   final int? avatarColorValue;
+
+  /// Optional locally stored caller photo shown in the avatar.
+  final String? avatarImagePath;
 
   /// Optional badge/initials displayed inside the caller avatar.
   final String? avatarBadge;
@@ -58,20 +66,33 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
   bool _localMuted = false;
   bool _keypadVisible = false;
   bool _localSpeakerOn = false;
-
-  /// The Script button shows/hides the script card (e.g. before showing the
-  /// screen to someone). Visible by default, as in the original design.
-  bool _scriptVisible = true;
+  String _dialedDigits = '';
 
   bool get _muted => widget.isMuted ?? _localMuted;
   bool get _speakerOn => widget.isSpeakerOn ?? _localSpeakerOn;
 
+  void _handleDialDigit(String digit) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _dialedDigits = '$_dialedDigits$digit';
+    });
+    widget.onDialDigit?.call(digit);
+  }
+
+  void _handleBackspace() {
+    if (_dialedDigits.isEmpty) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _dialedDigits = _dialedDigits.substring(0, _dialedDigits.length - 1);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final style = CallSkinStyle.of(widget.callSkinId);
-    final isAndroid = style.id == CallScreenSkin.android;
-    final isIos = style.id == CallScreenSkin.ios;
+    final resolvedSkin = CallSkinStyle.of(widget.callSkinId);
+    final isIosPlatform = defaultTargetPlatform == TargetPlatform.iOS;
+    final style = isIosPlatform ? CallSkinStyle.ios : CallSkinStyle.android;
     final useSingleRowControls =
         MediaQuery.textScalerOf(context).scale(1.0) <= 1.35;
 
@@ -124,25 +145,12 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
           }
         },
       ),
-      CallControlButton(
-        icon: Icons.notes_rounded,
-        label: l10n?.activeCallScript ?? 'Script',
-        semanticsLabel:
-            l10n?.semanticsToggleScript ?? 'Toggle emergency script',
-        isSelected: _scriptVisible,
-        surfaceColor: style.controlFill,
-        selectedColor: style.controlSelectedFill,
-        selectedForegroundColor: style.controlSelectedForeground,
-        borderColor: style.controlBorder,
-        expand: useSingleRowControls,
-        onTap: () => setState(() => _scriptVisible = !_scriptVisible),
-      ),
     ];
 
     return PopScope(
       canPop: false,
       child: Scaffold(
-        key: ValueKey<String>('active_call_skin_${style.id}'),
+        key: ValueKey<String>('active_call_skin_${resolvedSkin.id}'),
         backgroundColor: style.backgroundColor,
         body: Stack(
           fit: StackFit.expand,
@@ -163,106 +171,142 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
                     child: SafeArea(
                       child: LayoutBuilder(
                         builder: (context, constraints) {
+                          final minHeight = (constraints.maxHeight - 56)
+                              .clamp(0.0, double.infinity);
+
                           return SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                            padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
                             child: Center(
                               child: ConstrainedBox(
-                                constraints:
-                                    const BoxConstraints(maxWidth: 500),
+                                constraints: BoxConstraints(
+                                  minHeight: minHeight,
+                                  maxWidth: 440,
+                                ),
                                 child: Column(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
-                                    if (_scriptVisible) ...[
-                                      EmergencyScriptCard(
-                                        script: widget.script,
-                                        title: l10n?.activeCallScriptTitle ??
-                                            'EMERGENCY SCRIPT',
-                                        surfaceColor: style.surfaceColor,
-                                        borderColor: style.borderColor,
-                                        titleColor: style.mutedColor,
-                                        borderRadius: style.scriptCardRadius,
-                                      ),
-                                      SizedBox(height: isIos ? 26 : 34),
-                                    ],
-                                    CallAvatar(
-                                      diameter: isIos ? 104 : 138,
-                                      colorValue: widget.avatarColorValue,
-                                      badge: widget.avatarBadge,
-                                      defaultFillColor: style.avatarDefaultFill,
-                                      borderColor: style.avatarDefaultBorder,
-                                      showHalo: isAndroid,
-                                    ),
-                                    const SizedBox(height: 20),
-                                    Text(
-                                      widget.callerName,
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 32,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    SizedBox(height: isIos ? 16 : 28),
-                                    Text(
-                                      l10n?.callConnected ?? 'Connected',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: style.accentGreen,
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        widget.durationText ?? '00:18',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 44,
-                                          fontWeight: FontWeight.w300,
-                                          fontFeatures: [
-                                            FontFeature.tabularFigures()
-                                          ],
+                                    Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          widget.callerName,
+                                          maxLines: 2,
+                                          textAlign: TextAlign.center,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 30,
+                                            fontWeight: FontWeight.w500,
+                                            letterSpacing: -0.3,
+                                            height: 1.15,
+                                          ),
                                         ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 38),
-                                    if (useSingleRowControls)
-                                      Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          for (var i = 0;
-                                              i < controlButtons.length;
-                                              i++) ...[
-                                            if (i > 0) const SizedBox(width: 4),
-                                            Expanded(child: controlButtons[i]),
-                                          ],
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          widget.durationText ?? '00:18',
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                            color: Color(0xFFB4BCC7),
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w400,
+                                            fontFeatures: [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                        if (_muted) ...[
+                                          const SizedBox(height: 8),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 3,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0x1AFFFFFF),
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                            ),
+                                            child: Text(
+                                              l10n?.activeCallMutedStatus ??
+                                                  'Muted',
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(
+                                                color: Color(0xFFAEB6C2),
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ),
                                         ],
-                                      )
-                                    else
-                                      Wrap(
-                                        alignment: WrapAlignment.center,
-                                        spacing:
-                                            constraints.maxWidth < 370 ? 8 : 12,
-                                        runSpacing: 16,
-                                        children: controlButtons,
+                                      ],
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 16,
                                       ),
-                                    if (_keypadVisible) ...[
-                                      const SizedBox(height: 22),
-                                      _PreviewKeypad(
-                                        style: style,
-                                        onDialDigit: widget.onDialDigit,
-                                        onClose: () {
-                                          setState(
-                                              () => _keypadVisible = false);
-                                        },
-                                      ),
-                                    ],
-                                    const SizedBox(height: 30),
-                                    _EndCallButton(
-                                      style: style,
-                                      onPressed: widget.onEndCall,
+                                      child: _keypadVisible
+                                          ? _ActiveCallKeypad(
+                                              style: style,
+                                              dialedDigits: _dialedDigits,
+                                              onDialDigit: _handleDialDigit,
+                                              onBackspace: _handleBackspace,
+                                              onClose: () {
+                                                setState(() =>
+                                                    _keypadVisible = false);
+                                              },
+                                            )
+                                          : CallAvatar(
+                                              diameter: 96,
+                                              colorValue:
+                                                  widget.avatarColorValue,
+                                              imagePath: widget.avatarImagePath,
+                                              badge: widget.avatarBadge,
+                                              defaultFillColor:
+                                                  style.avatarDefaultFill,
+                                              borderColor:
+                                                  style.avatarDefaultBorder,
+                                              showHalo: false,
+                                            ),
+                                    ),
+                                    Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (useSingleRowControls)
+                                          ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                              maxWidth: 320,
+                                            ),
+                                            child: Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                for (var i = 0;
+                                                    i < controlButtons.length;
+                                                    i++) ...[
+                                                  if (i > 0)
+                                                    const SizedBox(width: 12),
+                                                  Expanded(
+                                                    child: controlButtons[i],
+                                                  ),
+                                                ],
+                                              ],
+                                            ),
+                                          )
+                                        else
+                                          Wrap(
+                                            alignment: WrapAlignment.center,
+                                            spacing: 12,
+                                            runSpacing: 16,
+                                            children: controlButtons,
+                                          ),
+                                        const SizedBox(height: 26),
+                                        _EndCallButton(
+                                          style: style,
+                                          isIosPlatform: isIosPlatform,
+                                          onPressed: widget.onEndCall,
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
@@ -297,16 +341,20 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
   }
 }
 
-class _PreviewKeypad extends StatelessWidget {
-  const _PreviewKeypad({
+class _ActiveCallKeypad extends StatelessWidget {
+  const _ActiveCallKeypad({
     required this.style,
+    required this.dialedDigits,
+    required this.onDialDigit,
+    required this.onBackspace,
     required this.onClose,
-    this.onDialDigit,
   });
 
   final CallSkinStyle style;
+  final String dialedDigits;
+  final ValueChanged<String> onDialDigit;
+  final VoidCallback onBackspace;
   final VoidCallback onClose;
-  final ValueChanged<String>? onDialDigit;
 
   @override
   Widget build(BuildContext context) {
@@ -326,18 +374,59 @@ class _PreviewKeypad extends StatelessWidget {
       ('#', ''),
     ];
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: style.keypadSurface,
-        borderRadius: BorderRadius.circular(style.keypadRadius),
-        border: Border.all(color: style.keypadBorder),
-      ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 300),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final buttonSize = constraints.maxWidth < 228 ? 56.0 : 64.0;
+          final buttonSize = constraints.maxWidth < 248 ? 60.0 : 66.0;
           return Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.center,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          reverse: true,
+                          child: Text(
+                            dialedDigits,
+                            key: const Key('active_call_dialed_digits'),
+                            maxLines: 1,
+                            softWrap: false,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 26,
+                              fontWeight: FontWeight.w400,
+                              letterSpacing: 1.5,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (dialedDigits.isNotEmpty)
+                      IconButton(
+                        key: const Key('active_call_keypad_backspace'),
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        onPressed: onBackspace,
+                        icon: const Icon(
+                          Icons.backspace_outlined,
+                          color: Color(0xFFB4BCC7),
+                          size: 22,
+                        ),
+                        tooltip: l10n?.voiceDelete ?? 'Delete',
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
               for (var row = 0; row < 4; row++) ...[
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -348,16 +437,13 @@ class _PreviewKeypad extends StatelessWidget {
                         subtext: digits[row * 3 + column].$2,
                         size: buttonSize,
                         backgroundColor: style.keypadKeyFill,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          onDialDigit?.call(digits[row * 3 + column].$1);
-                        },
+                        onTap: () => onDialDigit(digits[row * 3 + column].$1),
                       ),
                   ],
                 ),
                 if (row < 3) const SizedBox(height: 10),
               ],
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Semantics(
                 button: true,
                 label: l10n?.semanticsHideKeypad ?? 'Hide keypad',
@@ -366,14 +452,19 @@ class _PreviewKeypad extends StatelessWidget {
                 child: TextButton(
                   onPressed: onClose,
                   style: TextButton.styleFrom(
-                    foregroundColor: Colors.white,
+                    foregroundColor: Colors.white.withValues(alpha: 0.9),
+                    minimumSize: const Size(88, 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
                     textStyle: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.8,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                   child: Text(
-                    l10n?.hideKeypad.toUpperCase() ?? 'HIDE KEYPAD',
+                    l10n?.hideKeypad ?? 'Hide Keypad',
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -389,23 +480,40 @@ class _PreviewKeypad extends StatelessWidget {
 class _EndCallButton extends StatelessWidget {
   const _EndCallButton({
     required this.style,
+    required this.isIosPlatform,
     required this.onPressed,
   });
 
   final CallSkinStyle style;
+  final bool isIosPlatform;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final isAndroid = style.id == CallScreenSkin.android;
-    final isIos = style.id == CallScreenSkin.ios;
     final endCallSemantics = l10n?.semanticsEndCall ?? 'End call';
 
-    final Widget control = isAndroid
-        ? SizedBox(
-            width: 112,
-            height: 68,
+    final Widget control = isIosPlatform
+        ? SizedBox.square(
+            dimension: 70,
+            child: Material(
+              color: style.accentRed,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onPressed,
+                child: const Icon(
+                  Icons.call_end_rounded,
+                  color: Colors.white,
+                  size: 30,
+                ),
+              ),
+            ),
+          )
+        : SizedBox(
+            width: 84,
+            height: 64,
             child: Material(
               color: style.accentRed,
               borderRadius: BorderRadius.circular(999),
@@ -415,23 +523,7 @@ class _EndCallButton extends StatelessWidget {
                 child: const Icon(
                   Icons.call_end_rounded,
                   color: Colors.white,
-                  size: 32,
-                ),
-              ),
-            ),
-          )
-        : SizedBox.square(
-            dimension: isIos ? 78 : 86,
-            child: Material(
-              color: style.accentRed,
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: onPressed,
-                child: Icon(
-                  Icons.call_end_rounded,
-                  color: Colors.white,
-                  size: isIos ? 34 : 36,
+                  size: 30,
                 ),
               ),
             ),
@@ -440,24 +532,9 @@ class _EndCallButton extends StatelessWidget {
     return Semantics(
       label: endCallSemantics,
       button: true,
-      child: Column(
-        children: [
-          control,
-          const SizedBox(height: 10),
-          ExcludeSemantics(
-            child: Text(
-              l10n?.endCall.toUpperCase() ?? 'END CALL',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.5,
-              ),
-            ),
-          ),
-        ],
-      ),
+      excludeSemantics: true,
+      onTap: onPressed,
+      child: control,
     );
   }
 }

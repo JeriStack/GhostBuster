@@ -36,7 +36,7 @@ class SharedPreferencesSetupBackend implements SetupPreferencesBackend {
 /// locale).
 @immutable
 class SetupPreferences {
-  static const String defaultPersonaId = 'riley_morgan';
+  static const String defaultPersonaId = CallerPersona.noContactId;
   static const String defaultRingtoneId = RingtoneOption.defaultId;
   static const int defaultDelaySeconds = 10;
   static const int minDelaySeconds = 10;
@@ -93,22 +93,24 @@ class SetupPreferences {
 
   static const SetupPreferences defaults = SetupPreferences();
 
-  /// Whether [id] matches a built-in persona, an Easter Egg preset, or a
-  /// well-formed `custom_*` caller ID.
+  /// Whether [id] is the empty state, a legacy built-in, an Easter Egg preset,
+  /// or a well-formed `custom_*` caller ID. Legacy IDs are accepted for
+  /// migration compatibility but are not treated as selected callers.
   static bool isValidPersonaId(String? id) {
     if (id == null) return false;
-    return CallerPersona.isBuiltInId(id) ||
+    return id == CallerPersona.noContactId ||
+        CallerPersona.isBuiltInId(id) ||
         CallerPersona.isEasterEggId(id) ||
         CallerPersona.isValidCustomId(id);
   }
 
-  /// Resolves [id] to a known [CallerPersona] across built-in presets,
-  /// Easter Egg presets, and optional [customPersonas], falling back to
-  /// [CallerPersona.defaultPersona].
+  /// Resolves [id] to a known built-in, Easter Egg, or user-created caller,
+  /// falling back to [CallerPersona.defaultPersona].
   static CallerPersona personaForId(
     String? id, {
     Iterable<CallerPersona> customPersonas = const [],
   }) {
+    if (id == CallerPersona.noContactId) return CallerPersona.defaultPersona;
     if (id != null) {
       for (final persona in CallerPersona.defaultPersonas) {
         if (persona.id == id) return persona;

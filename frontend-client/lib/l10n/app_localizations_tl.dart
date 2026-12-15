@@ -177,6 +177,20 @@ class AppLocalizationsTl extends AppLocalizations {
   String get setupIncomingCall => 'PAPASOK NA TAWAG';
 
   @override
+  String get setupNoCallerSelected => 'Walang napiling contact';
+
+  @override
+  String get setupNoCallerHint =>
+      'Magdagdag ng custom na caller para makapagsimula.';
+
+  @override
+  String get setupNoCallersAvailable => 'Wala ka pang naidaragdag na caller.';
+
+  @override
+  String get setupCallerRequired =>
+      'Magdagdag ng caller bago magsimula ng simulated na tawag.';
+
+  @override
   String get setupPreview => 'SILIPIN';
 
   @override
@@ -300,7 +314,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get setupAudioMissingVoice =>
-      'Walang recording ng boses para sa tumatawag na ito. Ang script lang sa screen ang ipapakita.';
+      'Wala pang napiling voice recording. Mag-record ng maikling clip para may maririnig kang totoong boses pagkasagot mo.';
 
   @override
   String get countdownKeepOpen =>
@@ -486,16 +500,40 @@ class AppLocalizationsTl extends AppLocalizations {
   String get callerNumberLabel => 'Numero ng telepono';
 
   @override
-  String get callerNumberHint => 'hal. +63 917 555 0100';
+  String get callerNumberHint => 'hal. 09534672896';
 
   @override
-  String get callerRelationshipLabel => 'Label / relasyon (opsyonal)';
+  String get callerNumberInvalid =>
+      'Maglagay ng eksaktong 11 digit (hal. 09534672896).';
+
+  @override
+  String get callerPhotoTitle => 'Larawan ng tatawag';
+
+  @override
+  String get callerPhotoSubtitle => 'Magdagdag ng larawan mula sa gallery';
+
+  @override
+  String get callerPhotoAddAction => 'Magdagdag ng larawan';
+
+  @override
+  String get callerPhotoChangeAction => 'Palitan';
+
+  @override
+  String get callerPhotoRemoveAction => 'Alisin';
+
+  @override
+  String get callerPhotoPickFailed =>
+      'Hindi mabuksan ang mga larawan. Subukan muli.';
+
+  @override
+  String get callerPhotoSaveFailed =>
+      'Hindi ma-save ang napiling larawan. Subukan muli.';
+
+  @override
+  String get callerRelationshipLabel => 'Relasyon (opsyonal)';
 
   @override
   String get callerRelationshipHint => 'hal. Pamilya, Trabaho, Kapitbahay';
-
-  @override
-  String get callerAvatarColorLabel => 'Kulay ng avatar';
 
   @override
   String get callerSaveAction => 'I-save ang tatawag';
@@ -609,4 +647,10 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get easterEggRelTraffic => 'Trapiko sa Banilad';
+
+  @override
+  String get answer => 'Sagutin';
+
+  @override
+  String get activeCallMutedStatus => 'Naka-mute';
 }

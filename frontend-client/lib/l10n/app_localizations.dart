@@ -412,11 +412,35 @@ abstract class AppLocalizations {
   /// **'SET'**
   String get setupDelaySet;
 
-  /// Incoming call section heading
+  /// Contact section heading
   ///
   /// In en, this message translates to:
-  /// **'INCOMING CALL'**
+  /// **'MY CONTACT'**
   String get setupIncomingCall;
+
+  /// Caller field text when no caller has been added
+  ///
+  /// In en, this message translates to:
+  /// **'No contact selected'**
+  String get setupNoCallerSelected;
+
+  /// Hint shown when no caller has been added
+  ///
+  /// In en, this message translates to:
+  /// **'Add a custom caller to get started.'**
+  String get setupNoCallerHint;
+
+  /// Empty state in the caller picker
+  ///
+  /// In en, this message translates to:
+  /// **'You haven\'t added any callers yet.'**
+  String get setupNoCallersAvailable;
+
+  /// Validation message when starting without a caller
+  ///
+  /// In en, this message translates to:
+  /// **'Add a caller before starting a simulated call.'**
+  String get setupCallerRequired;
 
   /// Incoming call preview badge
   ///
@@ -655,7 +679,7 @@ abstract class AppLocalizations {
   /// Setup warning when the caller's voice file is missing
   ///
   /// In en, this message translates to:
-  /// **'No voice recording for this caller. Only the on-screen script will be shown.'**
+  /// **'No voice recording selected yet. Record a short clip so you hear a real voice when you answer.'**
   String get setupAudioMissingVoice;
 
   /// Countdown hint: the countdown only runs in the foreground
@@ -1009,13 +1033,61 @@ abstract class AppLocalizations {
   /// Form field hint example for the custom caller's phone number
   ///
   /// In en, this message translates to:
-  /// **'e.g. +63 917 555 0100'**
+  /// **'09534672896'**
   String get callerNumberHint;
 
-  /// Form field label for the optional caller relationship or tag
+  /// Validation error when a caller phone number is not exactly 11 digits
   ///
   /// In en, this message translates to:
-  /// **'Label / relationship (optional)'**
+  /// **'Enter exactly 11 digits (e.g. 09534672896).'**
+  String get callerNumberInvalid;
+
+  /// Title for the custom caller's photo section
+  ///
+  /// In en, this message translates to:
+  /// **'Caller photo'**
+  String get callerPhotoTitle;
+
+  /// Hint for choosing a caller photo from the gallery
+  ///
+  /// In en, this message translates to:
+  /// **'Add a photo from your gallery'**
+  String get callerPhotoSubtitle;
+
+  /// Action to add a caller photo
+  ///
+  /// In en, this message translates to:
+  /// **'Add photo'**
+  String get callerPhotoAddAction;
+
+  /// Action to change a caller photo
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get callerPhotoChangeAction;
+
+  /// Action to remove a caller photo
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get callerPhotoRemoveAction;
+
+  /// Error shown when the gallery cannot be opened
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open photos. Please try again.'**
+  String get callerPhotoPickFailed;
+
+  /// Error shown when a selected caller photo cannot be saved locally
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the selected photo. Please try again.'**
+  String get callerPhotoSaveFailed;
+
+  /// Form field label for the optional caller relationship
+  ///
+  /// In en, this message translates to:
+  /// **'Relationship (optional)'**
   String get callerRelationshipLabel;
 
   /// Form field hint example for the caller relationship or tag
@@ -1023,12 +1095,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'e.g. Family, Work, Neighbor'**
   String get callerRelationshipHint;
-
-  /// Label for selecting the custom caller's avatar accent color
-  ///
-  /// In en, this message translates to:
-  /// **'Avatar color'**
-  String get callerAvatarColorLabel;
 
   /// Primary action button to save a custom caller
   ///
@@ -1239,6 +1305,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Banilad Gridlock'**
   String get easterEggRelTraffic;
+
+  /// Short answer call action label
+  ///
+  /// In en, this message translates to:
+  /// **'Answer'**
+  String get answer;
+
+  /// Status label shown on active call when microphone is muted
+  ///
+  /// In en, this message translates to:
+  /// **'Muted'**
+  String get activeCallMutedStatus;
 }
 
 class _AppLocalizationsDelegate

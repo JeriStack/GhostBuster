@@ -43,6 +43,7 @@ class CallerPersona {
   final String? audioTrackAsset;
   final String? relationship;
   final int? avatarColorValue;
+  final String? avatarImagePath;
   final String? avatarBadge;
   final String? defaultRingtoneId;
   final bool isCustom;
@@ -58,6 +59,7 @@ class CallerPersona {
     this.audioTrackAsset,
     this.relationship,
     this.avatarColorValue,
+    this.avatarImagePath,
     this.avatarBadge,
     this.defaultRingtoneId,
     this.isCustom = false,
@@ -124,6 +126,8 @@ class CallerPersona {
     bool clearRelationship = false,
     int? avatarColorValue,
     bool clearAvatarColorValue = false,
+    String? avatarImagePath,
+    bool clearAvatarImagePath = false,
     String? avatarBadge,
     bool clearAvatarBadge = false,
     String? defaultRingtoneId,
@@ -149,6 +153,9 @@ class CallerPersona {
       avatarColorValue: clearAvatarColorValue
           ? null
           : (avatarColorValue ?? this.avatarColorValue),
+      avatarImagePath: clearAvatarImagePath
+          ? null
+          : (avatarImagePath ?? this.avatarImagePath),
       avatarBadge: clearAvatarBadge ? null : (avatarBadge ?? this.avatarBadge),
       defaultRingtoneId: clearDefaultRingtoneId
           ? null
@@ -164,6 +171,14 @@ class CallerPersona {
           : (presetScriptCeb ?? this.presetScriptCeb),
     );
   }
+
+  static const String noContactId = 'no_contact';
+
+  static const CallerPersona noContactPersona = CallerPersona(
+    id: noContactId,
+    name: '',
+    number: '',
+  );
 
   static const CallerPersona defaultPersona = CallerPersona(
     id: 'riley_morgan',
@@ -272,6 +287,7 @@ class CallerPersona {
           other.audioTrackAsset == audioTrackAsset &&
           other.relationship == relationship &&
           other.avatarColorValue == avatarColorValue &&
+          other.avatarImagePath == avatarImagePath &&
           other.avatarBadge == avatarBadge &&
           other.defaultRingtoneId == defaultRingtoneId &&
           other.isCustom == isCustom &&
@@ -288,6 +304,7 @@ class CallerPersona {
         audioTrackAsset,
         relationship,
         avatarColorValue,
+        avatarImagePath,
         avatarBadge,
         defaultRingtoneId,
         isCustom,
@@ -370,6 +387,9 @@ class CallSession {
   /// Takes precedence over the persona's bundled asset during a call.
   final String? selectedVoiceFilePath;
 
+  /// Display name of the selected user-recorded voice scenario, if known.
+  final String? selectedVoiceScenarioName;
+
   /// Seconds before an unanswered incoming call automatically times out.
   ///
   /// `0` disables automatic timeout ("Never"). Valid non-zero values fall in
@@ -436,6 +456,7 @@ class CallSession {
     this.ringtoneId = RingtoneOption.defaultId,
     this.selectedVoiceScenarioId,
     this.selectedVoiceFilePath,
+    this.selectedVoiceScenarioName,
     this.ringingTimeoutSeconds = defaultRingingTimeoutSeconds,
     this.autoEndOnVoiceComplete = false,
     this.callSkinId = CallScreenSkin.defaultId,
@@ -455,6 +476,8 @@ class CallSession {
     String? ringtoneId,
     String? selectedVoiceScenarioId,
     String? selectedVoiceFilePath,
+    String? selectedVoiceScenarioName,
+    bool clearSelectedVoiceScenarioName = false,
     bool clearSelectedVoice = false,
     int? ringingTimeoutSeconds,
     bool? autoEndOnVoiceComplete,
@@ -479,6 +502,10 @@ class CallSession {
       selectedVoiceFilePath: clearSelectedVoice
           ? null
           : (selectedVoiceFilePath ?? this.selectedVoiceFilePath),
+      selectedVoiceScenarioName:
+          (clearSelectedVoice || clearSelectedVoiceScenarioName)
+              ? null
+              : (selectedVoiceScenarioName ?? this.selectedVoiceScenarioName),
       ringingTimeoutSeconds:
           ringingTimeoutSeconds ?? this.ringingTimeoutSeconds,
       autoEndOnVoiceComplete:

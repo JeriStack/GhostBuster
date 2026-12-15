@@ -14,8 +14,7 @@ router = APIRouter(prefix="/personas", tags=["Personas"])
 
 @router.get("", response_model=List[PersonaResponse])
 def list_personas(db: Session = Depends(get_db)) -> List[PersonaResponse]:
-    """List all caller personas available for simulated calls."""
-    PersonaService.seed_default_personas(db)
+    """List user-created caller personas."""
     return PersonaService.get_all(db)
 
 

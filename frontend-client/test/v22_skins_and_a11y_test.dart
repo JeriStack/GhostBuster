@@ -62,7 +62,7 @@ void main() {
           expect(find.text('Tita Marites'), findsOneWidget);
           expect(find.text('+63 917 555 0199'), findsOneWidget);
           expect(find.text(customBadge), findsOneWidget);
-          expect(find.byType(SlideButton), findsOneWidget);
+          expect(find.byType(SlideButton), findsNothing);
 
           final avatarWidget = tester.widget<CallAvatar>(
             find.byType(CallAvatar),
@@ -188,7 +188,7 @@ void main() {
       expect(dialed, ['1', '5', '*', '0', '#']);
 
       // Hide keypad closes cleanly
-      final hideButton = find.text('HIDE KEYPAD');
+      final hideButton = find.text('Hide Keypad');
       await tester.ensureVisible(hideButton);
       await tester.tap(hideButton);
       await tester.pumpAndSettle();
@@ -261,7 +261,7 @@ void main() {
         );
         expect(
           find.bySemanticsLabel(l10n.semanticsToggleScript),
-          findsOneWidget,
+          findsNothing,
         );
 
         // Open keypad and verify localized digit + hide keypad semantics

@@ -18,7 +18,7 @@ class Persona(Base):
     number = Column(String(50), nullable=False)
     relationship = Column(String(100), default="Emergency contact")
     voice_style = Column(String(50), default="PANICKED")
-    ringtone = Column(String(50), default="containment")
+    ringtone = Column(String(50), default="telephone")
     audio_asset = Column(String(255), nullable=True)
     is_custom = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)

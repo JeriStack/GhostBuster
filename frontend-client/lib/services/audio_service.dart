@@ -112,6 +112,8 @@ class AudioService implements AudioServiceBase {
   bool _isVoicePlaying = false;
   bool _isPreviewPlaying = false;
   bool _dtmfPlayerUsed = false;
+  bool? _dtmfContextSpeakerEnabled;
+  bool _iosCallAudioSessionActive = false;
   bool _isSpeakerEnabled = false;
   bool _isVoiceMuted = false;
   String? _currentAsset;
@@ -238,12 +240,16 @@ class AudioService implements AudioServiceBase {
     }
   }
 
+  // Uses media usage rather than notificationRingtone so Android AppOps /
+  // Do Not Disturb (Zen Mode) does not silently mute an armed simulated call,
+  // and so in-app Volume Up/Down keys control the ringtone identically to
+  // setup ringtone previews.
   AudioContext _ringtoneAudioContext() => AudioContext(
         android: const AudioContextAndroid(
           isSpeakerphoneOn: true,
           audioMode: AndroidAudioMode.normal,
-          contentType: AndroidContentType.sonification,
-          usageType: AndroidUsageType.notificationRingtone,
+          contentType: AndroidContentType.music,
+          usageType: AndroidUsageType.media,
           audioFocus: AndroidAudioFocus.gainTransient,
         ),
         iOS: AudioContextIOS(
@@ -299,6 +305,13 @@ class AudioService implements AudioServiceBase {
         ),
       );
 
+  AudioContext _idleIosAudioContext() => AudioContext(
+        iOS: AudioContextIOS(
+          category: AVAudioSessionCategory.playback,
+          options: const {AVAudioSessionOptions.mixWithOthers},
+        ),
+      );
+
   Future<void> _applyRingtoneAudioContext() async {
     if (!_enableHardware || _isDisposed || _ringtonePlayer == null) return;
     try {
@@ -314,6 +327,9 @@ class AudioService implements AudioServiceBase {
       await _voicePlayer?.setAudioContext(
         _voiceAudioContext(speakerEnabled: _isSpeakerEnabled),
       );
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        _iosCallAudioSessionActive = true;
+      }
     } catch (e) {
       debugPrint('[AudioService] Voice audio context fallback: $e');
     }
@@ -331,11 +347,33 @@ class AudioService implements AudioServiceBase {
   Future<void> _applyDtmfAudioContext() async {
     if (!_enableHardware || _isDisposed || _dtmfPlayer == null) return;
     try {
+      final speakerEnabled = _isSpeakerEnabled;
       await _dtmfPlayer?.setAudioContext(
-        _dtmfAudioContext(speakerEnabled: _isSpeakerEnabled),
+        _dtmfAudioContext(speakerEnabled: speakerEnabled),
       );
+      _dtmfContextSpeakerEnabled = speakerEnabled;
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        _iosCallAudioSessionActive = true;
+      }
     } catch (e) {
       debugPrint('[AudioService] DTMF audio context fallback: $e');
+    }
+  }
+
+  Future<void> _resetIosCallAudioSession() async {
+    if (!_iosCallAudioSessionActive) return;
+    _iosCallAudioSessionActive = false;
+    if (!_enableHardware ||
+        kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.iOS) {
+      return;
+    }
+    final player = _voicePlayer ?? _dtmfPlayer;
+    if (player == null) return;
+    try {
+      await player.setAudioContext(_idleIosAudioContext());
+    } catch (e) {
+      debugPrint('[AudioService] iOS audio session reset fallback: $e');
     }
   }
 
@@ -548,6 +586,20 @@ class AudioService implements AudioServiceBase {
           !_isVoicePlaying) {
         return;
       }
+      if (kIsWeb && source is AssetSource) {
+        final exists = await bundleAssetExists(assetOrPath);
+        if (!exists) {
+          if (generation == _operationGeneration) {
+            _isVoicePlaying = false;
+          }
+          return;
+        }
+        if (_isDisposed ||
+            generation != _operationGeneration ||
+            !_isVoicePlaying) {
+          return;
+        }
+      }
       _activeVoiceGeneration = generation;
       await _voicePlayer?.play(source);
     } catch (e) {
@@ -652,11 +704,13 @@ class AudioService implements AudioServiceBase {
         }
         if (_isDisposed || dtmfGen != _dtmfGeneration) return;
       }
-      await _applyDtmfAudioContext();
-      if (_isDisposed || dtmfGen != _dtmfGeneration) return;
+      if (_dtmfContextSpeakerEnabled != _isSpeakerEnabled) {
+        await _applyDtmfAudioContext();
+        if (_isDisposed || dtmfGen != _dtmfGeneration) return;
+      }
       await player.setReleaseMode(ReleaseMode.stop);
       if (_isDisposed || dtmfGen != _dtmfGeneration) return;
-      await player.play(BytesSource(wavBytes));
+      await player.play(BytesSource(wavBytes, mimeType: 'audio/wav'));
     } catch (e) {
       debugPrint('[AudioService] DTMF playback fallback: $e');
     }
@@ -723,6 +777,8 @@ class AudioService implements AudioServiceBase {
       }
     }
 
+    _dtmfContextSpeakerEnabled = null;
+    await _resetIosCallAudioSession();
     await _setCallRoute(CallAudioRoute.normal);
 
     debugPrint('[AudioService] All audio tracks stopped');

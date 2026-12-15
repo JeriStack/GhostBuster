@@ -145,7 +145,7 @@ git push origin v2.3.0
 > You can also run a dry-run build from the **Actions** tab using `workflow_dispatch` on **GhostBuster Android Release** (`publish_draft_release: false` for workflow artifacts only, or `true` to create a manual draft release). Tag pushes (`refs/tags/v*`) automatically enforce `GHOSTBUSTER_REQUIRE_RELEASE_SIGNING=true` and fail fast if secrets are missing.
 
 The workflow executes:
-1. **`verify` job:** Flutter `pub get`, `dart format`, `flutter analyze`, `flutter test --reporter expanded`, Python `compileall` + `unittest`, and `python .github/scripts/check_repo_hygiene.py`.
+1. **`verify` job:** Flutter `pub get`, `dart format --output=none --set-exit-if-changed lib test tool`, `flutter analyze --no-pub`, `dart tool/fast_test.dart --shards=4 --reporter=compact` (or `flutter test --reporter expanded` on release workflow), Python `compileall` + `unittest`, and `python .github/scripts/check_repo_hygiene.py`.
 2. **`build-release` job:** Builds universal `app-release.apk`, ABI-split APKs (`--split-per-abi`), and Play Store `app-release.aab`, generates `SHA256SUMS.txt`, cleans up the temporary keystore (`if: always()`), and uploads `ghostbuster-android-release`.
 3. **`release-android` job:** Creates a **draft** GitHub Release with all `.apk`, `.aab`, and `SHA256SUMS.txt` files attached.
 
@@ -164,7 +164,7 @@ apksigner verify --print-certs app-release.apk
 aapt2 dump permissions app-release.apk
 ```
 
-Expected `aapt2 dump permissions` output contains `uses-permission: name='android.permission.RECORD_AUDIO'` and **zero** `INTERNET` or `ACCESS_NETWORK_STATE` entries.
+Expected `aapt2 dump permissions` output contains only `android.permission.RECORD_AUDIO`, `android.permission.MODIFY_AUDIO_SETTINGS`, and `android.permission.VIBRATE`, with **zero** `INTERNET` or `ACCESS_NETWORK_STATE` entries (`android:allowBackup="false"`). (Dev-only `src/debug/` and `src/profile/` manifests add `INTERNET` solely for local Flutter hot reload/DevTools and are never merged into release artifacts.)
 
 ### Step 4: Physical Device Smoke Test & Publish
 

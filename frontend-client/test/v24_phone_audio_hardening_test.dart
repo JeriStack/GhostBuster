@@ -486,6 +486,47 @@ void main() {
       );
       expect(dtmf.isPlayingNow, isTrue);
     });
+
+    test(
+        'playDtmfTone specifies audio/wav mimeType and avoids redundant AudioContext churn across same-route digits',
+        () async {
+      await service.playDtmfTone('1');
+      await service.playDtmfTone('2');
+      await service.playDtmfTone('3');
+
+      expect(dtmf.sourceHistory, hasLength(3));
+      for (final source in dtmf.sourceHistory) {
+        expect(source, isA<BytesSource>());
+        expect((source as BytesSource).mimeType, 'audio/wav');
+      }
+      expect(dtmf.audioContextHistory, hasLength(1));
+
+      await service.setSpeakerEnabled(true);
+      await service.playDtmfTone('4');
+      expect(dtmf.audioContextHistory, hasLength(2));
+    });
+
+    test('stopAll resets iOS AVAudioSession out of playAndRecord after a call',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      await service.playPeerAudio('assets/audio/peer_mom.mp3');
+      expect(
+        voice.lastAudioContext!.iOS.category,
+        AVAudioSessionCategory.playAndRecord,
+      );
+
+      await service.stopAll();
+      expect(
+        voice.lastAudioContext!.iOS.category,
+        AVAudioSessionCategory.playback,
+      );
+      expect(
+        voice.lastAudioContext!.iOS.options,
+        contains(AVAudioSessionOptions.mixWithOthers),
+      );
+    });
   });
 
   group('CallProvider.answerCall() - Task 2 Race-Free Sequencing', () {

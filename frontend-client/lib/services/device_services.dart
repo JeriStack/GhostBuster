@@ -73,8 +73,32 @@ class PlatformScreenWakeController implements ScreenWakeController {
 /// Returns whether a bundled asset can be loaded.
 typedef AssetProbe = Future<bool> Function(String assetPath);
 
-/// Default [AssetProbe]: tries to load the asset from the app bundle.
+Set<String>? _cachedBundleAssets;
+
+/// Clears the in-memory [AssetManifest] cache used by [bundleAssetExists].
+@visibleForTesting
+void resetBundleAssetCache() {
+  _cachedBundleAssets = null;
+}
+
+/// Default [AssetProbe]: checks Flutter's [AssetManifest] first so missing
+/// optional assets (such as unbundled peer voice tracks) return `false` without
+/// issuing a failing HTTP 404 fetch on Flutter Web, falling back to
+/// [rootBundle.load] when no manifest is present (e.g. minimal test bindings).
 Future<bool> bundleAssetExists(String assetPath) async {
+  var manifestAssets = _cachedBundleAssets;
+  if (manifestAssets == null) {
+    try {
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+      manifestAssets = manifest.listAssets().toSet();
+      _cachedBundleAssets = manifestAssets;
+    } catch (_) {
+      manifestAssets = null;
+    }
+  }
+  if (manifestAssets != null) {
+    return manifestAssets.contains(assetPath);
+  }
   try {
     await rootBundle.load(assetPath);
     return true;
