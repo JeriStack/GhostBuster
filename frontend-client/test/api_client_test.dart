@@ -127,6 +127,39 @@ void main() {
       expect(personas.first.name, 'Big Boss');
     });
 
+    test('getPersonas falls back to 3 canonical local personas when offline',
+        () async {
+      final mockClient = MockClient((request) async {
+        throw Exception('Backend offline');
+      });
+
+      final apiClient = GhostBusterApiClient(
+        client: mockClient,
+        baseUrl: 'http://localhost:8000',
+      );
+
+      final personas = await apiClient.getPersonas();
+      expect(personas.length, 3);
+      expect(
+        personas.map((p) => p.id).toList(),
+        ['riley_morgan', 'landlord', 'work_boss'],
+      );
+      expect(personas[0].name, 'Riley Morgan');
+      expect(personas[0].number, '+1 (555) 234-5678');
+      expect(personas[0].ringtone, 'telephone');
+      expect(personas[0].audioAsset, 'assets/audio/peer_mom.mp3');
+
+      expect(personas[1].name, 'Landlord (Maintenance)');
+      expect(personas[1].number, '+1 (555) 876-5432');
+      expect(personas[1].ringtone, 'classic');
+      expect(personas[1].audioAsset, 'assets/audio/peer_landlord.mp3');
+
+      expect(personas[2].name, 'Office Dispatch');
+      expect(personas[2].number, '+1 (555) 432-1098');
+      expect(personas[2].ringtone, 'modern1');
+      expect(personas[2].audioAsset, isNull);
+    });
+
     test('recordSession sends formatted JSON payload', () async {
       var recordedPayload = '';
       final mockClient = MockClient((request) async {

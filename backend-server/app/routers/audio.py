@@ -5,7 +5,11 @@ from __future__ import annotations
 from typing import List, Dict, Any
 from fastapi import APIRouter, HTTPException, status
 from app.schemas import AudioSynthesizeRequest, AudioSynthesizeResponse
-from app.services.audio_service import AudioBackendService
+from app.services.audio_service import (
+    AudioBackendService,
+    ConsentRequiredError,
+    InvalidAudioFilenameError,
+)
 
 router = APIRouter(prefix="/audio", tags=["Audio"])
 
@@ -15,7 +19,9 @@ def synthesize_audio(request: AudioSynthesizeRequest) -> AudioSynthesizeResponse
     """Synthesize escape dialogue audio via the backend tools TTS pipeline with consent checks."""
     try:
         return AudioBackendService.synthesize_speech(request)
-    except ValueError as e:
+    except InvalidAudioFilenameError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except ConsentRequiredError as e:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
