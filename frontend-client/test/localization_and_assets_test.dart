@@ -44,6 +44,8 @@ class _MockAudioService implements AudioServiceBase {
   @override
   Stream<void> get onVoiceComplete => const Stream<void>.empty();
   @override
+  Stream<void> get onPreviewComplete => const Stream<void>.empty();
+  @override
   Future<void> stopAll() async {}
   @override
   Future<void> dispose() async {}

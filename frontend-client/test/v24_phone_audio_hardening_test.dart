@@ -1,8 +1,26 @@
 import 'dart:async';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend_client/models/call_state.dart';
+import 'package:frontend_client/providers/call_provider.dart';
+import 'package:frontend_client/services/audio_service.dart';
 import 'package:frontend_client/services/device_services.dart';
+import 'package:frontend_client/services/dtmf_synthesizer.dart';
+
+import 'helpers/audio_fakes.dart';
+
+class _RecordingRouteController implements CallAudioRouteController {
+  final List<CallAudioRoute> routes = [];
+  Object? error;
+
+  @override
+  Future<void> setRoute(CallAudioRoute route) async {
+    routes.add(route);
+    if (error != null) throw error!;
+  }
+}
 
 class _RecordingVibrationController implements RingVibrationController {
   int startCount = 0;
@@ -238,6 +256,265 @@ void main() {
         equals(['startRingVibration', 'stopRingVibration']),
       );
       expect(fallback.disposeCount, 1);
+    });
+  });
+
+  group('AudioService - Task 2 Phone Audio Hardening', () {
+    late List<String> log;
+    late FakeAudioPlayer ringtone;
+    late FakeAudioPlayer voice;
+    late FakeAudioPlayer preview;
+    late FakeAudioPlayer dtmf;
+    late _RecordingRouteController routeController;
+    late AudioService service;
+
+    setUp(() {
+      log = [];
+      ringtone = FakeAudioPlayer('ringtone', log);
+      voice = FakeAudioPlayer('voice', log);
+      preview = FakeAudioPlayer('preview', log);
+      dtmf = FakeAudioPlayer('dtmf', log);
+      routeController = _RecordingRouteController();
+      service = AudioService.custom(
+        ringtonePlayer: ringtone,
+        voicePlayer: voice,
+        previewPlayer: preview,
+        dtmfPlayer: dtmf,
+        routeController: routeController,
+      );
+    });
+
+    tearDown(() async {
+      await service.dispose();
+    });
+
+    test(
+        'setSpeakerEnabled routes via CallAudioRouteController without calling setAudioContext mid-playback',
+        () async {
+      await service.playPeerAudio('assets/audio/peer_mom.mp3');
+
+      expect(voice.audioContextHistory, hasLength(1));
+      expect(routeController.routes, equals([CallAudioRoute.earpiece]));
+
+      await service.setSpeakerEnabled(true);
+      expect(service.isSpeakerEnabled, isTrue);
+      expect(voice.audioContextHistory, hasLength(1));
+      expect(dtmf.audioContextHistory, isEmpty);
+      expect(
+        routeController.routes,
+        equals([CallAudioRoute.earpiece, CallAudioRoute.speaker]),
+      );
+
+      await service.setSpeakerEnabled(false);
+      expect(service.isSpeakerEnabled, isFalse);
+      expect(voice.audioContextHistory, hasLength(1));
+      expect(dtmf.audioContextHistory, isEmpty);
+      expect(
+        routeController.routes,
+        equals([
+          CallAudioRoute.earpiece,
+          CallAudioRoute.speaker,
+          CallAudioRoute.earpiece,
+        ]),
+      );
+    });
+
+    test('stopAll and dispose reset CallAudioRoute to normal cleanly',
+        () async {
+      await service.playPeerAudio('assets/audio/peer_mom.mp3');
+      await service.setSpeakerEnabled(true);
+      await service.stopAll();
+
+      expect(routeController.routes.last, CallAudioRoute.normal);
+
+      // Errors from routeController must also be contained in stopAll/dispose.
+      await service.playVoiceFile('/tmp/voice.m4a');
+      routeController.error = PlatformException(code: 'ROUTE_ERR');
+      await expectLater(service.stopAll(), completes);
+      expect(routeController.routes.last, CallAudioRoute.normal);
+
+      routeController.error = null;
+      await service.playPeerAudio('assets/audio/peer_mom.mp3');
+      await expectLater(service.dispose(), completes);
+      expect(routeController.routes.last, CallAudioRoute.normal);
+    });
+
+    test(
+        'preview configures loudspeaker media context, emits onPreviewComplete naturally, and suppresses on manual stop',
+        () async {
+      var completions = 0;
+      var streamDone = false;
+      final sub = service.onPreviewComplete.listen(
+        (_) => completions++,
+        onDone: () => streamDone = true,
+      );
+      addTearDown(sub.cancel);
+
+      await service.playPreviewAsset('assets/audio/ringtone_telephone.mp3');
+      final assetCtx = preview.lastAudioContext;
+      expect(assetCtx, isNotNull);
+      expect(assetCtx!.android.usageType, AndroidUsageType.media);
+      expect(assetCtx.android.contentType, AndroidContentType.music);
+      expect(assetCtx.android.audioMode, AndroidAudioMode.normal);
+      expect(assetCtx.android.isSpeakerphoneOn, isTrue);
+      expect(
+        assetCtx.android.audioFocus,
+        AndroidAudioFocus.gainTransientMayDuck,
+      );
+      expect(service.isPreviewPlaying, isTrue);
+
+      preview.emitComplete();
+      await pumpEventQueue();
+      expect(completions, 1);
+      expect(service.isPreviewPlaying, isFalse);
+
+      // Duplicate completion for an already-ended preview is ignored.
+      preview.emitComplete();
+      await pumpEventQueue();
+      expect(completions, 1);
+
+      // File preview also uses loudspeaker media context and emits completion.
+      await service.playPreviewFile('/tmp/preview.m4a');
+      expect(
+        preview.lastAudioContext!.android.usageType,
+        AndroidUsageType.media,
+      );
+      expect(preview.lastAudioContext!.android.isSpeakerphoneOn, isTrue);
+      preview.emitComplete();
+      await pumpEventQueue();
+      expect(completions, 2);
+      expect(service.isPreviewPlaying, isFalse);
+
+      // Manual stopPreview must never emit onPreviewComplete.
+      await service.playPreviewAsset('assets/audio/ringtone_classic.mp3');
+      await service.stopPreview();
+      preview.emitComplete();
+      await pumpEventQueue();
+      expect(completions, 2);
+      expect(service.isPreviewPlaying, isFalse);
+
+      await service.dispose();
+      expect(streamDone, isTrue);
+    });
+
+    test('play errors immediately reset isVoicePlaying and isRingtonePlaying',
+        () async {
+      ringtone.playError = Exception('Missing ringtone');
+      await service.playRingtone();
+      expect(service.isRingtonePlaying, isFalse);
+      expect(service.isPlaying, isFalse);
+
+      voice.playError = Exception('Missing peer_mom.mp3');
+      await service.playPeerAudio('assets/audio/peer_mom.mp3');
+      expect(service.isVoicePlaying, isFalse);
+      expect(service.isPlaying, isFalse);
+
+      await service.playVoiceFile('/tmp/missing.m4a');
+      expect(service.isVoicePlaying, isFalse);
+      expect(service.isPlaying, isFalse);
+    });
+
+    test(
+        'rapid consecutive playDtmfTone stops prior tone and does not drop second digit on stale completion',
+        () async {
+      await service.playDtmfTone('1');
+      dtmf.emitComplete();
+      await service.playDtmfTone('2');
+
+      expect(log, contains('dtmf.stop'));
+      expect(dtmf.sourceHistory, hasLength(2));
+      expect(
+        (dtmf.sourceHistory[0] as BytesSource).bytes,
+        equals(DtmfSynthesizer.synthesize('1')),
+      );
+      expect(
+        (dtmf.sourceHistory[1] as BytesSource).bytes,
+        equals(DtmfSynthesizer.synthesize('2')),
+      );
+      expect(dtmf.isPlayingNow, isTrue);
+
+      // Overlapping unawaited calls with an older completion event.
+      log.clear();
+      dtmf.sourceHistory.clear();
+      final first = service.playDtmfTone('1');
+      final second = service.playDtmfTone('2');
+      dtmf.emitComplete();
+      await Future.wait([first, second]);
+
+      expect(dtmf.sourceHistory, hasLength(1));
+      expect(
+        (dtmf.sourceHistory.single as BytesSource).bytes,
+        equals(DtmfSynthesizer.synthesize('2')),
+      );
+      expect(dtmf.isPlayingNow, isTrue);
+    });
+  });
+
+  group('CallProvider.answerCall() - Task 2 Race-Free Sequencing', () {
+    test(
+        'answerCall with persona asset invokes playPeerAudio without concurrent stopAll',
+        () {
+      final audio = RecordingAudioService();
+      final provider = CallProvider(
+        audioService: audio,
+        vibrationController: _RecordingVibrationController(),
+      );
+      addTearDown(provider.dispose);
+
+      provider.triggerRinging();
+      provider.answerCall();
+
+      expect(
+        audio.log,
+        equals([
+          'playRingtone',
+          'playPeerAudio:assets/audio/peer_mom.mp3',
+        ]),
+      );
+    });
+
+    test(
+        'answerCall with recorded voice invokes playVoiceFile without concurrent stopAll',
+        () {
+      final audio = RecordingAudioService();
+      final provider = CallProvider(
+        audioService: audio,
+        vibrationController: _RecordingVibrationController(),
+      );
+      addTearDown(provider.dispose);
+
+      provider.selectRecordedVoice(
+        scenarioId: 'rec_1',
+        filePath: '/tmp/rec_1.m4a',
+      );
+      provider.triggerRinging();
+      provider.answerCall();
+
+      expect(
+        audio.log,
+        equals([
+          'playRingtone',
+          'playVoiceFile:/tmp/rec_1.m4a',
+        ]),
+      );
+    });
+
+    test('answerCall with no voice source still invokes stopAll', () {
+      final audio = RecordingAudioService();
+      final provider = CallProvider(
+        audioService: audio,
+        vibrationController: _RecordingVibrationController(),
+      );
+      addTearDown(provider.dispose);
+
+      final noAudioPersona = CallerPersona.defaultPersonas.firstWhere(
+        (p) => (p.audioTrackAsset ?? '').isEmpty,
+      );
+      provider.setPersona(noAudioPersona);
+      provider.triggerRinging();
+      provider.answerCall();
+
+      expect(audio.log, equals(['playRingtone', 'stopAll']));
     });
   });
 }

@@ -292,8 +292,8 @@ void main() {
         provider.answerCall();
         provider.declineCall();
         expect(provider.state, CallLifecycleState.active);
-        expect(
-            audio.log, ['playRingtone', 'stopAll', 'playPeerAudio:$_momVoice']);
+        expect(audio.log, ['playRingtone', 'playPeerAudio:$_momVoice']);
+        expect(audio.isRingtonePlaying, isFalse);
       });
     });
 
@@ -392,8 +392,8 @@ void main() {
         async.flushMicrotasks();
 
         expect(provider.state, CallLifecycleState.active);
-        expect(
-            audio.log, ['playRingtone', 'stopAll', 'playPeerAudio:$_momVoice']);
+        expect(audio.log, ['playRingtone', 'playPeerAudio:$_momVoice']);
+        expect(audio.isRingtonePlaying, isFalse);
         expect(async.periodicTimerCount, 1, reason: 'one duration timer');
 
         async.elapse(const Duration(seconds: 3));

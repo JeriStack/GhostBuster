@@ -26,6 +26,8 @@ class RecordingAudioService implements AudioServiceBase {
 
   final StreamController<void> _voiceCompleteController =
       StreamController<void>.broadcast();
+  final StreamController<void> _previewCompleteController =
+      StreamController<void>.broadcast();
 
   /// Number of calls to [operation] (matches `op` and `op:<argument>` entries).
   int count(String operation) => log
@@ -65,11 +67,22 @@ class RecordingAudioService implements AudioServiceBase {
   @override
   Stream<void> get onVoiceComplete => _voiceCompleteController.stream;
 
+  @override
+  Stream<void> get onPreviewComplete => _previewCompleteController.stream;
+
   /// Simulates the voice audio track finishing playback naturally.
   void emitVoiceComplete() {
     _voice = false;
     if (!_voiceCompleteController.isClosed) {
       _voiceCompleteController.add(null);
+    }
+  }
+
+  /// Simulates the preview audio track finishing playback naturally.
+  void emitPreviewComplete() {
+    _preview = false;
+    if (!_previewCompleteController.isClosed) {
+      _previewCompleteController.add(null);
     }
   }
 
@@ -152,6 +165,7 @@ class RecordingAudioService implements AudioServiceBase {
   Future<void> stopAll() => _record('stopAll', 'stopAll', () {
         _ringtone = false;
         _voice = false;
+        _preview = false;
         _speakerEnabled = false;
         _voiceMuted = false;
         _asset = null;
@@ -161,10 +175,14 @@ class RecordingAudioService implements AudioServiceBase {
   Future<void> dispose() => _record('dispose', 'dispose', () {
         _ringtone = false;
         _voice = false;
+        _preview = false;
         _speakerEnabled = false;
         _voiceMuted = false;
         if (!_voiceCompleteController.isClosed) {
           unawaited(_voiceCompleteController.close());
+        }
+        if (!_previewCompleteController.isClosed) {
+          unawaited(_previewCompleteController.close());
         }
       });
 }

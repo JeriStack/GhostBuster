@@ -65,7 +65,7 @@ class CallProvider extends ChangeNotifier {
         _preferencesStore = preferencesStore,
         _personaStore = personaStore,
         _vibrationController =
-            vibrationController ?? HapticRingVibrationController(),
+            vibrationController ?? PlatformRingVibrationController(),
         _proximitySensor =
             proximitySensor ?? PlatformProximitySensorController() {
     try {
@@ -1019,7 +1019,9 @@ class CallProvider extends ChangeNotifier {
 
   /// Answer incoming call, transition to active state, and start elapsed timer.
   ///
-  /// Halts ringtone prior to starting peer dialogue playback.
+  /// When a voice source is present, invokes [playVoiceFile] or [playPeerAudio]
+  /// directly (which stops the ringtone sequentially before starting voice);
+  /// otherwise calls [stopAll] to silence the ringtone.
   void answerCall() {
     if (_session.state != CallLifecycleState.ringing) return;
     final generation = ++_operationGeneration;
@@ -1027,9 +1029,20 @@ class CallProvider extends ChangeNotifier {
     _vibrationController.stop();
     _isStealthBlackout = false;
 
-    // Sequence: Reset voice controls if needed, stop ringtone before dialogue.
-    _resetVoiceAudioControls();
-    _runAudio('stopAll', _audioService.stopAll);
+    final recordedPath = _session.selectedVoiceFilePath;
+    final hasRecordedVoice = recordedPath != null && recordedPath.isNotEmpty;
+    final audioTrack = _session.persona.audioTrackAsset;
+    final hasAssetVoice =
+        !hasRecordedVoice && audioTrack != null && audioTrack.isNotEmpty;
+    final hasVoiceSource = hasRecordedVoice || hasAssetVoice;
+
+    if (_session.isSpeakerOn || _session.isMuted) {
+      _resetVoiceAudioControls();
+    }
+    if (!hasVoiceSource) {
+      _runAudio('stopAll', _audioService.stopAll);
+    }
+
     _session = _session.copyWith(
       state: CallLifecycleState.active,
       activeDurationSeconds: 0,
@@ -1050,17 +1063,12 @@ class CallProvider extends ChangeNotifier {
       notifyListeners();
     });
 
-    final recordedPath = _session.selectedVoiceFilePath;
-    if (recordedPath != null && recordedPath.isNotEmpty) {
+    if (hasRecordedVoice) {
       // A user recording takes precedence over the persona's bundled asset.
       _runAudio(
           'playVoiceFile', () => _audioService.playVoiceFile(recordedPath));
-    } else {
-      final audioTrack = _session.persona.audioTrackAsset;
-      if (audioTrack != null && audioTrack.isNotEmpty) {
-        _runAudio(
-            'playPeerAudio', () => _audioService.playPeerAudio(audioTrack));
-      }
+    } else if (hasAssetVoice) {
+      _runAudio('playPeerAudio', () => _audioService.playPeerAudio(audioTrack));
     }
   }
 
