@@ -32,11 +32,15 @@ const List<int> _pngSignature = <int>[
 
 void main() {
   group('v2.3 Android Manifest Privacy & Native Channel Contracts', () {
-    test('AndroidManifest declares RECORD_AUDIO and never declares INTERNET',
+    test(
+        'AndroidManifest declares RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, VIBRATE, allowBackup=false, and never declares INTERNET',
         () {
       final manifest =
           File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
       expect(manifest, contains('android.permission.RECORD_AUDIO'));
+      expect(manifest, contains('android.permission.MODIFY_AUDIO_SETTINGS'));
+      expect(manifest, contains('android.permission.VIBRATE'));
+      expect(manifest, contains('android:allowBackup="false"'));
       expect(manifest, isNot(contains('android.permission.INTERNET')));
       expect(
         manifest,
@@ -71,6 +75,25 @@ void main() {
       expect(kt, contains('override fun onResume()'));
       expect(kt, contains('override fun onPause()'));
       expect(kt, contains('override fun onDestroy()'));
+    });
+
+    test(
+        'MainActivity registers ghostbuster/audio for call routing and ring vibration',
+        () {
+      final kt = File(
+        'android/app/src/main/kotlin/com/ghostbuster/app/MainActivity.kt',
+      ).readAsStringSync();
+      expect(kt, contains('ghostbuster/audio'));
+      expect(kt, contains('setCallAudioRoute'));
+      expect(kt, contains('startRingVibration'));
+      expect(kt, contains('stopRingVibration'));
+      expect(kt, contains('MODE_IN_COMMUNICATION'));
+      expect(kt, contains('MODE_NORMAL'));
+      expect(kt, contains('setCommunicationDevice'));
+      expect(kt, contains('VibrationEffect.createWaveform'));
+      final onDestroySection = kt.split('override fun onDestroy()').last;
+      expect(onDestroySection, contains('stopRingVibration()'));
+      expect(onDestroySection, contains('applyCallAudioRoute("normal")'));
     });
 
     test(
