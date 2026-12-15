@@ -631,11 +631,18 @@ class CallProvider extends ChangeNotifier {
         if (shouldAutoSelectNew || isStillSelected) {
           final presetScript =
               savedPersona.presetScriptFor(_session.languageCode);
+          String? nextScript;
+          if (presetScript != null && presetScript.isNotEmpty) {
+            nextScript = presetScript;
+          } else if (shouldAutoSelectNew &&
+              _matchesPresetScript(
+                  _session.persona, _session.voiceScriptText)) {
+            nextScript =
+                CallSession.defaultScriptForLanguage(_session.languageCode);
+          }
           _session = _session.copyWith(
             persona: savedPersona,
-            voiceScriptText: (presetScript != null && presetScript.isNotEmpty)
-                ? presetScript
-                : null,
+            voiceScriptText: nextScript,
           );
           _voiceAvailable = null;
           _persistPreferences();

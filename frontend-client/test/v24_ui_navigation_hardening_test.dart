@@ -512,6 +512,72 @@ void main() {
       );
     });
 
+    testWidgets(
+        'when app UI locale is tl or ceb and provider.languageCode is en, script initializes to English default',
+        (tester) async {
+      for (final uiLocale in [const Locale('tl'), const Locale('ceb')]) {
+        final provider = CallProvider(
+          audioService: RecordingAudioService(),
+          screenWake: _NoOpScreenWake(),
+          assetProbe: _allAssetsPresent,
+          vibrationController: _NoOpVibration(),
+        );
+        provider.setLocale(uiLocale);
+        expect(provider.languageCode, 'en');
+        addTearDown(provider.dispose);
+
+        await tester.pumpWidget(
+          _wrapScreen(
+            provider: provider,
+            locale: uiLocale,
+            child: const StealthTriggerScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final scriptField =
+            tester.widget<TextField>(find.byType(TextField).last);
+        expect(
+          scriptField.controller!.text,
+          CallSession.defaultScriptForLanguage('en'),
+        );
+      }
+    });
+
+    test(
+        'saveCustomPersona resets Easter Egg comedy script to default when auto-selecting new custom caller',
+        () async {
+      final provider = CallProvider(
+        audioService: RecordingAudioService(),
+        screenWake: _NoOpScreenWake(),
+        assetProbe: _allAssetsPresent,
+        vibrationController: _NoOpVibration(),
+      );
+      addTearDown(provider.dispose);
+
+      provider.unlockEasterEgg();
+      provider.setScriptLanguage('ceb');
+      provider.setPersona(CallerPersona.easterEggPersonas.first);
+      expect(
+        provider.voiceScriptText,
+        CallerPersona.easterEggPersonas.first.presetScriptFor('ceb'),
+      );
+
+      final saved = await provider.saveCustomPersona(
+        const CallerPersona(
+          id: '',
+          name: 'Ate Grace',
+          number: '+63 917 555 0100',
+        ),
+      );
+      expect(saved, isTrue);
+      expect(provider.persona.name, 'Ate Grace');
+      expect(
+        provider.voiceScriptText,
+        CallSession.defaultScriptForLanguage('ceb'),
+      );
+    });
+
     testWidgets('_SelectionChip maintains >= 48dp minimum height',
         (tester) async {
       await tester.pumpWidget(

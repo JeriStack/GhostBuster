@@ -95,7 +95,9 @@ class VoiceScriptManagerController extends ChangeNotifier {
   String? _previewingId;
   bool _isDisposed = false;
   bool _isStartingRecording = false;
+  bool _isRetaking = false;
   int _generation = 0;
+  int _previewGeneration = 0;
 
   ManagerPhase get phase => _phase;
   List<VoiceScenario> get scenarios => List.unmodifiable(_scenarios);
@@ -174,11 +176,11 @@ class VoiceScriptManagerController extends ChangeNotifier {
     }
     _isStartingRecording = true;
     try {
+      final generation = ++_generation;
       _error = RecordingError.none;
       await stopPreview();
-      if (_isDisposed) return;
+      if (_isDisposed || generation != _generation) return;
 
-      final generation = ++_generation;
       final status = await _recorder.ensurePermission();
       if (_isDisposed || generation != _generation) return;
       if (status == MicPermissionStatus.permanentlyDenied) {
@@ -334,6 +336,7 @@ class VoiceScriptManagerController extends ChangeNotifier {
   /// Cancels an in-progress recording or discards a review recording.
   Future<void> cancelRecording() async {
     _generation++;
+    _previewGeneration++;
     _ticker?.cancel();
     _ticker = null;
     _stopwatch
@@ -366,46 +369,106 @@ class VoiceScriptManagerController extends ChangeNotifier {
 
   /// Discards the just-captured recording and starts a fresh one.
   Future<void> retake() async {
-    await stopPreview();
-    final oldPath = _pendingFilePath;
-    _pendingFilePath = null;
-    _pendingDurationMs = 0;
-    _elapsed = Duration.zero;
-    _level = 0;
-    _stopwatch
-      ..stop()
-      ..reset();
-    await _deleteFileIfExists(oldPath);
-    if (_isDisposed) return;
-    _phase = ManagerPhase.list;
-    await startRecording();
+    if (_isDisposed ||
+        _isRetaking ||
+        _isStartingRecording ||
+        _phase != ManagerPhase.review) {
+      return;
+    }
+    _isRetaking = true;
+    try {
+      final generation = ++_generation;
+      await stopPreview();
+      if (_isDisposed || generation != _generation) return;
+
+      final oldPath = _pendingFilePath;
+      _pendingFilePath = null;
+      _pendingDurationMs = 0;
+      _elapsed = Duration.zero;
+      _level = 0;
+      _stopwatch
+        ..stop()
+        ..reset();
+      await _deleteFileIfExists(oldPath);
+      if (_isDisposed || generation != _generation) return;
+      _phase = ManagerPhase.list;
+      await startRecording();
+    } finally {
+      _isRetaking = false;
+    }
   }
 
   /// Previews the pending (unsaved) recording.
   Future<void> previewPending() async {
+    if (_isDisposed) return;
     final path = _pendingFilePath;
     if (path == null) return;
-    await _audio.playPreviewFile(path);
+    final recordingGen = _generation;
+    final previewGen = ++_previewGeneration;
+    try {
+      await _audio.playPreviewFile(path);
+    } catch (error) {
+      debugPrint('[VoiceScriptManagerController] Preview failed: $error');
+    }
+    if (_isDisposed ||
+        recordingGen != _generation ||
+        previewGen != _previewGeneration ||
+        _pendingFilePath != path) {
+      return;
+    }
+    if (!_audio.isPreviewPlaying) {
+      if (_previewingId != null) {
+        _previewingId = null;
+        _safeNotify();
+      }
+      return;
+    }
     _previewingId = '__pending__';
     _safeNotify();
   }
 
   /// Previews a saved scenario, guarding against a missing file.
   Future<bool> previewScenario(VoiceScenario scenario) async {
+    if (_isDisposed) return false;
+    final recordingGen = _generation;
+    final previewGen = ++_previewGeneration;
     final exists = await _store.audioExists(scenario);
+    if (_isDisposed ||
+        recordingGen != _generation ||
+        previewGen != _previewGeneration) {
+      return false;
+    }
     if (!exists) {
       _error = RecordingError.emptyRecording;
       _safeNotify();
       return false;
     }
-    await _audio.playPreviewFile(scenario.filePath);
+    try {
+      await _audio.playPreviewFile(scenario.filePath);
+    } catch (error) {
+      debugPrint('[VoiceScriptManagerController] Preview failed: $error');
+    }
+    if (_isDisposed ||
+        recordingGen != _generation ||
+        previewGen != _previewGeneration) {
+      return false;
+    }
+    if (!_audio.isPreviewPlaying) {
+      if (_previewingId != null) {
+        _previewingId = null;
+        _safeNotify();
+      }
+      return false;
+    }
     _previewingId = scenario.id;
     _safeNotify();
     return true;
   }
 
   Future<void> stopPreview() async {
+    _previewGeneration++;
     await _audio.stopPreview();
+    if (_isDisposed) return;
     _previewingId = null;
     _safeNotify();
   }
@@ -475,6 +538,7 @@ class VoiceScriptManagerController extends ChangeNotifier {
     if (_isDisposed) return;
     _isDisposed = true;
     _generation++;
+    _previewGeneration++;
     _ticker?.cancel();
     _ticker = null;
     _stopwatch.stop();

@@ -82,6 +82,30 @@ class _DelayedMetadataBackend implements ScenarioMetadataBackend {
   }
 }
 
+class _GatedAudioService extends RecordingAudioService {
+  Completer<void>? stopPreviewGate;
+  bool silentlyFailPreview = false;
+
+  @override
+  Future<void> stopPreview() async {
+    await super.stopPreview();
+    final gate = stopPreviewGate;
+    stopPreviewGate = null;
+    if (gate != null) {
+      await gate.future;
+    }
+  }
+
+  @override
+  Future<void> playPreviewFile(String filePath) async {
+    if (silentlyFailPreview) {
+      log.add('playPreviewFile:$filePath');
+      return;
+    }
+    await super.playPreviewFile(filePath);
+  }
+}
+
 Widget _wrapApp({
   required Widget home,
   CallProvider? provider,
@@ -239,6 +263,9 @@ void main() {
 
       controller.dispose();
       await pumpEventQueue();
+      for (var i = 0; i < 20 && File(path).existsSync(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
 
       expect(recorder.log, contains('cancel'));
       expect(File(path).existsSync(), isFalse);
@@ -368,6 +395,120 @@ void main() {
       expect(saved, isNull);
       expect(controller.phase, ManagerPhase.review);
       expect(controller.scenarios, isEmpty);
+    });
+
+    test(
+        'cancelRecording during stopPreview in startRecording prevents permission check and start',
+        () async {
+      final gatedAudio = _GatedAudioService();
+      final localController = VoiceScriptManagerController(
+        recorder: recorder,
+        store: store,
+        audio: gatedAudio,
+      );
+      addTearDown(localController.dispose);
+
+      await localController.load();
+      final gate = Completer<void>();
+      gatedAudio.stopPreviewGate = gate;
+
+      final startFuture = localController.startRecording();
+      await pumpEventQueue();
+      await localController.cancelRecording();
+
+      gate.complete();
+      await startFuture;
+
+      expect(localController.phase, ManagerPhase.list);
+      expect(recorder.log, isEmpty);
+    });
+
+    test(
+        'double-tap retake guards against concurrent retakes and cancel during retake aborts cleanly',
+        () async {
+      final gatedAudio = _GatedAudioService();
+      var idCounter = 0;
+      final localController = VoiceScriptManagerController(
+        recorder: recorder,
+        store: store,
+        audio: gatedAudio,
+        idFactory: () => 'retake_${idCounter++}',
+      );
+      addTearDown(localController.dispose);
+
+      await localController.load();
+      await localController.startRecording();
+      await localController.stopRecording();
+      expect(localController.phase, ManagerPhase.review);
+
+      // Concurrent double-tap on retake() starts only one new recording.
+      final retakeGate = Completer<void>();
+      gatedAudio.stopPreviewGate = retakeGate;
+      final first = localController.retake();
+      final second = localController.retake();
+      await pumpEventQueue();
+
+      retakeGate.complete();
+      await Future.wait([first, second]);
+
+      expect(localController.phase, ManagerPhase.recording);
+      expect(recorder.log.where((e) => e.startsWith('start:')), hasLength(2));
+
+      // Back / cancelRecording while retake is awaiting stopPreview aborts retake.
+      await localController.stopRecording();
+      expect(localController.phase, ManagerPhase.review);
+      final abortGate = Completer<void>();
+      gatedAudio.stopPreviewGate = abortGate;
+      final abortedRetake = localController.retake();
+      await pumpEventQueue();
+      await localController.cancelRecording();
+
+      abortGate.complete();
+      await abortedRetake;
+
+      expect(localController.phase, ManagerPhase.list);
+      expect(recorder.log.where((e) => e.startsWith('start:')), hasLength(2));
+    });
+
+    test('failed previewPending and previewScenario never stick previewingId',
+        () async {
+      final gatedAudio = _GatedAudioService();
+      final scenario =
+          makeScenario(id: 's1', filePath: '${tempDir.path}/s1.m4a');
+      await File(scenario.filePath).writeAsBytes(const [1, 2, 3]);
+      final fakeStorage = FakeRecordingFileStorage(directory: tempDir.path)
+        ..existing.add(scenario.filePath);
+      final localStore = VoiceScenarioStore(
+        backend: InMemoryMetadataBackend(),
+        storage: fakeStorage,
+      );
+      await localStore.upsert(scenario);
+
+      final localController = VoiceScriptManagerController(
+        recorder: recorder,
+        store: localStore,
+        audio: gatedAudio,
+      );
+      addTearDown(localController.dispose);
+
+      await localController.load();
+      await localController.startRecording();
+      await localController.stopRecording();
+
+      // Silent failure (isPreviewPlaying remains false):
+      gatedAudio.silentlyFailPreview = true;
+      await localController.previewPending();
+      expect(localController.previewingId, isNull);
+      expect(await localController.previewScenario(scenario), isFalse);
+      expect(localController.previewingId, isNull);
+
+      // Throwing failure:
+      gatedAudio.silentlyFailPreview = false;
+      gatedAudio.failingOps.add('playPreviewFile');
+      await localController.previewPending();
+      expect(localController.previewingId, isNull);
+      expect(await localController.previewScenario(scenario), isFalse);
+      expect(localController.previewingId, isNull);
     });
   });
 

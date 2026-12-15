@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_client/models/call_state.dart';
@@ -317,6 +318,43 @@ void main() {
           CallAudioRoute.earpiece,
         ]),
       );
+    });
+
+    test(
+        'setSpeakerEnabled falls back to _applyVoiceAudioContext on iOS while Android uses CallAudioRouteController only',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      await service.playPeerAudio('assets/audio/peer_mom.mp3');
+      expect(voice.audioContextHistory, hasLength(1));
+      expect(routeController.routes, equals([CallAudioRoute.earpiece]));
+
+      await service.setSpeakerEnabled(true);
+      expect(voice.audioContextHistory, hasLength(1));
+      expect(
+        routeController.routes,
+        equals([CallAudioRoute.earpiece, CallAudioRoute.speaker]),
+      );
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      final routesBeforeIos = routeController.routes.length;
+
+      await service.setSpeakerEnabled(true);
+      expect(voice.audioContextHistory, hasLength(2));
+      expect(
+        voice.lastAudioContext!.iOS.options,
+        contains(AVAudioSessionOptions.defaultToSpeaker),
+      );
+      expect(routeController.routes, hasLength(routesBeforeIos));
+
+      await service.setSpeakerEnabled(false);
+      expect(voice.audioContextHistory, hasLength(3));
+      expect(
+        voice.lastAudioContext!.iOS.options,
+        isNot(contains(AVAudioSessionOptions.defaultToSpeaker)),
+      );
+      expect(routeController.routes, hasLength(routesBeforeIos));
     });
 
     test('stopAll and dispose reset CallAudioRoute to normal cleanly',

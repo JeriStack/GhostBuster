@@ -388,6 +388,13 @@ class AudioService implements AudioServiceBase {
   Future<void> setSpeakerEnabled(bool enabled) async {
     if (_isDisposed) return;
     _isSpeakerEnabled = enabled;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      // Android's CallAudioRouteController channel does not switch iOS audio
+      // routes; re-apply the voice AudioContext so
+      // AVAudioSessionOptions.defaultToSpeaker toggles mid-call.
+      await _applyVoiceAudioContext();
+      return;
+    }
     // Route via AudioManager without re-applying _voicePlayer.setAudioContext
     // mid-playback (which stops and restarts Android WrappedPlayer from 00:00).
     await _setCallRoute(

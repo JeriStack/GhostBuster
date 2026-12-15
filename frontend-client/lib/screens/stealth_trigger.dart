@@ -344,20 +344,18 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
       _listeningProvider?.addListener(_handleProviderChanged);
     }
     if (_hasInitializedScript) return;
-    final providerScript = provider?.voiceScriptText;
-    final hasCustomScript =
-        providerScript != null && !CallSession.isDefaultScript(providerScript);
-    if (hasCustomScript) {
-      _scriptController.text = providerScript;
-    } else if (provider != null && provider.languageCode != 'en') {
-      _scriptController.text =
-          CallSession.defaultScriptForLanguage(provider.languageCode);
+    if (provider != null) {
+      final providerScript = provider.voiceScriptText;
+      _scriptController.text = CallSession.isDefaultScript(providerScript)
+          ? CallSession.defaultScriptForLanguage(provider.languageCode)
+          : providerScript;
+      _lastProviderScript = providerScript;
     } else {
       _scriptController.text =
           AppLocalizations.of(context)?.setupScriptExample ??
               CallSession.defaultScriptForLanguage('en');
+      _lastProviderScript = null;
     }
-    _lastProviderScript = providerScript;
     _hasInitializedScript = true;
   }
 
@@ -2048,18 +2046,21 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     final isSelected = _selectedMode == mode;
     return InkWell(
       onTap: () {
+        String? generated;
         setState(() {
           _selectedMode = mode;
           if (mode == 'ai') {
-            final generated = StealthTriggerScreen.generateOfflineScript(
+            generated = StealthTriggerScreen.generateOfflineScript(
               languageCode: _selectedLanguage,
               situation: _situationController.text,
               variantIndex: _offlineTemplateVariant++,
             );
-            _scriptController.text = generated;
-            _readProvider()?.setVoiceScriptText(generated);
+            _scriptController.text = generated!;
           }
         });
+        if (generated != null) {
+          _readProvider()?.setVoiceScriptText(generated!);
+        }
       },
       borderRadius: BorderRadius.circular(10),
       child: Container(
