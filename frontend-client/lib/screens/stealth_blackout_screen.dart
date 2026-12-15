@@ -54,7 +54,7 @@ class StealthBlackoutScreen extends StatefulWidget {
   final VoidCallback onExit;
 
   /// Whether to toggle [SystemUiMode.immersiveSticky] on mount and restore
-  /// [SystemUiMode.edgeToEdge] on dispose.
+  /// [SystemUiMode.manual] with [SystemUiOverlay.values] on dispose.
   final bool enableSystemUiChanges;
 
   /// Delay before the ultra-low-contrast hint fades to full blackout (`0.0`).
@@ -97,11 +97,14 @@ class _StealthBlackoutScreenState extends State<StealthBlackoutScreen> {
   void didUpdateWidget(covariant StealthBlackoutScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.enableSystemUiChanges != oldWidget.enableSystemUiChanges) {
-      _setSystemUiMode(
-        widget.enableSystemUiChanges
-            ? SystemUiMode.immersiveSticky
-            : SystemUiMode.edgeToEdge,
-      );
+      if (widget.enableSystemUiChanges) {
+        _setSystemUiMode(SystemUiMode.immersiveSticky);
+      } else {
+        _setSystemUiMode(
+          SystemUiMode.manual,
+          overlays: SystemUiOverlay.values,
+        );
+      }
     }
     if (widget.isCountingDown != oldWidget.isCountingDown) {
       _showHint = true;
@@ -117,15 +120,22 @@ class _StealthBlackoutScreenState extends State<StealthBlackoutScreen> {
     _hintFadeTimer?.cancel();
     _hintFadeTimer = null;
     if (widget.enableSystemUiChanges) {
-      _setSystemUiMode(SystemUiMode.edgeToEdge);
+      _setSystemUiMode(
+        SystemUiMode.manual,
+        overlays: SystemUiOverlay.values,
+      );
     }
     super.dispose();
   }
 
-  void _setSystemUiMode(SystemUiMode mode) {
+  void _setSystemUiMode(
+    SystemUiMode mode, {
+    List<SystemUiOverlay>? overlays,
+  }) {
     unawaited(
-      Future<void>.sync(() => SystemChrome.setEnabledSystemUIMode(mode))
-          .catchError((Object _) {}),
+      Future<void>.sync(
+        () => SystemChrome.setEnabledSystemUIMode(mode, overlays: overlays),
+      ).catchError((Object _) {}),
     );
   }
 

@@ -192,9 +192,9 @@ void main() {
       expect(find.text(_incomingTitle), findsNothing);
       expect(audio.log, [
         'playRingtone',
-        'stopAll',
         'playPeerAudio:assets/audio/peer_mom.mp3',
       ]);
+      expect(audio.isRingtonePlaying, isFalse);
     });
 
     testWidgets('incomplete slide does not answer and the thumb resets',
@@ -229,7 +229,8 @@ void main() {
 
       expect(provider.state, CallLifecycleState.active);
       expect(audio.count('playPeerAudio'), 1);
-      expect(audio.count('stopAll'), 1);
+      expect(audio.count('stopAll'), 0);
+      expect(audio.isRingtonePlaying, isFalse);
     });
 
     testWidgets('screen-reader tap on the slider answers once', (tester) async {

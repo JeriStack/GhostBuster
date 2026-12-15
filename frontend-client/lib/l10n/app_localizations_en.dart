@@ -569,4 +569,38 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get semanticsProximityScreenDimmed =>
       'Screen dimmed while phone is near your ear';
+
+  @override
+  String get countdownBannerBrand => 'PHANTOM EXIT';
+
+  @override
+  String get countdownBannerStealth => 'STEALTH ACTIVE';
+
+  @override
+  String get customCallerSaveFailed =>
+      'Could not save caller. Please try again.';
+
+  @override
+  String get unitSecondsShort => 'sec';
+
+  @override
+  String get unitMinutesShort => 'min';
+
+  @override
+  String get voiceOpenSettings => 'Open Settings';
+
+  @override
+  String get voiceNameRequired => 'Please enter a name for this recording.';
+
+  @override
+  String get setupClearRecordedVoice => 'Clear';
+
+  @override
+  String get easterEggRelMarites => 'Neighborhood Intel';
+
+  @override
+  String get easterEggRelLechon => 'Cebu Priority';
+
+  @override
+  String get easterEggRelTraffic => 'Banilad Gridlock';
 }

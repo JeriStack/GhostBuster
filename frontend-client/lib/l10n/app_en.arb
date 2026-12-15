@@ -459,5 +459,49 @@
   "semanticsProximityScreenDimmed": "Screen dimmed while phone is near your ear",
   "@semanticsProximityScreenDimmed": {
     "description": "Accessibility announcement and label when proximity shield dims the active call screen"
+  },
+  "countdownBannerBrand": "PHANTOM EXIT",
+  "@countdownBannerBrand": {
+    "description": "Brand label shown in the countdown header banner"
+  },
+  "countdownBannerStealth": "STEALTH ACTIVE",
+  "@countdownBannerStealth": {
+    "description": "Active status label shown in the countdown header banner"
+  },
+  "customCallerSaveFailed": "Could not save caller. Please try again.",
+  "@customCallerSaveFailed": {
+    "description": "Error message shown when saving a custom caller fails"
+  },
+  "unitSecondsShort": "sec",
+  "@unitSecondsShort": {
+    "description": "Short unit suffix for seconds in delay labels"
+  },
+  "unitMinutesShort": "min",
+  "@unitMinutesShort": {
+    "description": "Short unit suffix for minutes in delay labels"
+  },
+  "voiceOpenSettings": "Open Settings",
+  "@voiceOpenSettings": {
+    "description": "Button label to open system app settings when microphone permission is permanently denied"
+  },
+  "voiceNameRequired": "Please enter a name for this recording.",
+  "@voiceNameRequired": {
+    "description": "Validation error shown when saving or renaming a voice script with an empty name"
+  },
+  "setupClearRecordedVoice": "Clear",
+  "@setupClearRecordedVoice": {
+    "description": "Button label on the setup screen to clear the selected recorded voice script"
+  },
+  "easterEggRelMarites": "Neighborhood Intel",
+  "@easterEggRelMarites": {
+    "description": "Localized relationship subtitle for the Tita Marites easter egg caller"
+  },
+  "easterEggRelLechon": "Cebu Priority",
+  "@easterEggRelLechon": {
+    "description": "Localized relationship subtitle for the Lechon Delivery easter egg caller"
+  },
+  "easterEggRelTraffic": "Banilad Gridlock",
+  "@easterEggRelTraffic": {
+    "description": "Localized relationship subtitle for the Cebu Traffic Rescue easter egg caller"
   }
 }

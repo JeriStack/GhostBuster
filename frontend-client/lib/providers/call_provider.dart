@@ -1,10 +1,15 @@
 import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import '../models/call_state.dart';
 import '../services/audio_service.dart';
 import '../services/caller_persona_store.dart';
 import '../services/device_services.dart';
 import '../services/setup_preferences_store.dart';
+
+/// Probes whether a recorded voice file still exists on disk.
+typedef FileExistsProbe = Future<bool> Function(String filePath);
 
 /// Centralized state provider for the GhostBuster simulated call lifecycle.
 ///
@@ -14,6 +19,7 @@ class CallProvider extends ChangeNotifier {
   final AudioServiceBase _audioService;
   final ScreenWakeController _screenWake;
   final AssetProbe _assetProbe;
+  final FileExistsProbe _fileExistsProbe;
   final SetupPreferencesStore? _preferencesStore;
   final CallerPersonaStore? _personaStore;
   final RingVibrationController _vibrationController;
@@ -51,10 +57,19 @@ class CallProvider extends ChangeNotifier {
   static const int minCountdownDelay = 10;
   static const int maxCountdownDelay = 180;
 
+  static Future<bool> _defaultFileExistsProbe(String filePath) async {
+    try {
+      return await File(filePath).exists();
+    } catch (_) {
+      return false;
+    }
+  }
+
   CallProvider({
     AudioServiceBase? audioService,
     ScreenWakeController? screenWake,
     AssetProbe? assetProbe,
+    FileExistsProbe? fileExistsProbe,
     SetupPreferencesStore? preferencesStore,
     CallerPersonaStore? personaStore,
     RingVibrationController? vibrationController,
@@ -62,10 +77,11 @@ class CallProvider extends ChangeNotifier {
   })  : _audioService = audioService ?? AudioService(),
         _screenWake = screenWake ?? const PlatformScreenWakeController(),
         _assetProbe = assetProbe ?? bundleAssetExists,
+        _fileExistsProbe = fileExistsProbe ?? _defaultFileExistsProbe,
         _preferencesStore = preferencesStore,
         _personaStore = personaStore,
         _vibrationController =
-            vibrationController ?? HapticRingVibrationController(),
+            vibrationController ?? PlatformRingVibrationController(),
         _proximitySensor =
             proximitySensor ?? PlatformProximitySensorController() {
     try {
@@ -290,8 +306,16 @@ class CallProvider extends ChangeNotifier {
       return;
     }
 
-    final presetScript =
-        personaChanged ? persona.presetScriptFor(scriptLanguage) : null;
+    final presetScript = persona.presetScriptFor(scriptLanguage);
+    String? nextScript;
+    if (personaChanged && presetScript != null && presetScript.isNotEmpty) {
+      nextScript = presetScript;
+    } else if (scriptChanged &&
+        CallSession.isDefaultScript(_session.voiceScriptText)) {
+      nextScript = (presetScript != null && presetScript.isNotEmpty)
+          ? presetScript
+          : CallSession.defaultScriptForLanguage(scriptLanguage);
+    }
 
     _customPersonas = nextCustomPersonas;
     _easterEggUnlocked = easterEggUnlocked;
@@ -302,9 +326,7 @@ class CallProvider extends ChangeNotifier {
       countdownSeconds: delay,
       remainingCountdown: delay,
       languageCode: scriptLanguage,
-      voiceScriptText: (presetScript != null && presetScript.isNotEmpty)
-          ? presetScript
-          : null,
+      voiceScriptText: nextScript,
       ringingTimeoutSeconds: ringingTimeout,
       autoEndOnVoiceComplete: autoEndOnVoiceComplete,
       callSkinId: callSkin,
@@ -374,29 +396,59 @@ class CallProvider extends ChangeNotifier {
     unawaited(refreshAudioReadiness());
   }
 
-  /// Checks whether the selected ringtone and persona voice are bundled.
+  /// Checks whether the selected ringtone and voice (recorded file or persona
+  /// asset) are available.
   ///
   /// Missing audio never blocks a call; the setup screen warns instead.
-  /// Later checks supersede earlier ones that are still in flight.
+  /// Missing recorded files are auto-cleared so readiness falls back to the
+  /// persona's bundled asset. Later checks supersede earlier ones in flight.
   Future<void> refreshAudioReadiness() async {
     final check = ++_readinessCheck;
     final ringtonePath = ringtoneAsset;
-    final voicePath = _session.persona.audioTrackAsset;
+    final selectedPath = _session.selectedVoiceFilePath;
+    final hasRecordedVoice = selectedPath != null && selectedPath.isNotEmpty;
 
     bool ringtoneOk;
     bool voiceOk;
+    var clearedStaleRecording = false;
     try {
       ringtoneOk = await _assetProbe(ringtonePath);
-      voiceOk = voicePath != null &&
-          voicePath.isNotEmpty &&
-          await _assetProbe(voicePath);
+      if (_isDisposed || check != _readinessCheck) return;
+
+      if (hasRecordedVoice) {
+        final recordedExists = await _fileExistsProbe(selectedPath);
+        if (_isDisposed || check != _readinessCheck) return;
+        if (recordedExists) {
+          voiceOk = true;
+        } else {
+          if (_canEditConfiguration &&
+              _session.selectedVoiceFilePath == selectedPath) {
+            _preferencesRevision++;
+            _session = _session.copyWith(clearSelectedVoice: true);
+            clearedStaleRecording = true;
+          }
+          final voicePath = _session.persona.audioTrackAsset;
+          voiceOk = voicePath != null &&
+              voicePath.isNotEmpty &&
+              await _assetProbe(voicePath);
+        }
+      } else {
+        final voicePath = _session.persona.audioTrackAsset;
+        voiceOk = voicePath != null &&
+            voicePath.isNotEmpty &&
+            await _assetProbe(voicePath);
+      }
     } catch (error) {
       debugPrint('[CallProvider] Audio readiness check failed: $error');
       return;
     }
 
     if (_isDisposed || check != _readinessCheck) return;
-    if (_ringtoneAvailable == ringtoneOk && _voiceAvailable == voiceOk) return;
+    if (!clearedStaleRecording &&
+        _ringtoneAvailable == ringtoneOk &&
+        _voiceAvailable == voiceOk) {
+      return;
+    }
     _ringtoneAvailable = ringtoneOk;
     _voiceAvailable = voiceOk;
     notifyListeners();
@@ -405,22 +457,31 @@ class CallProvider extends ChangeNotifier {
   /// Select the language used for the simulated voice script.
   void setScriptLanguage(String languageCode) {
     const supportedLanguageCodes = {'en', 'tl', 'ceb'};
-    if (!supportedLanguageCodes.contains(languageCode) ||
+    if (!_canEditConfiguration ||
+        !supportedLanguageCodes.contains(languageCode) ||
         _session.languageCode == languageCode) {
       return;
     }
 
     final currentPreset =
         _session.persona.presetScriptFor(_session.languageCode);
-    final nextPreset = _session.persona.presetScriptFor(languageCode);
-    final shouldUpdatePresetScript = currentPreset != null &&
-        nextPreset != null &&
-        nextPreset.isNotEmpty &&
+    final matchesPreset = currentPreset != null &&
+        currentPreset.isNotEmpty &&
         _session.voiceScriptText == currentPreset;
+    final matchesDefault =
+        CallSession.isDefaultScript(_session.voiceScriptText);
+
+    String? nextScript;
+    if (matchesPreset || matchesDefault) {
+      final nextPreset = _session.persona.presetScriptFor(languageCode);
+      nextScript = (nextPreset != null && nextPreset.isNotEmpty)
+          ? nextPreset
+          : CallSession.defaultScriptForLanguage(languageCode);
+    }
 
     _session = _session.copyWith(
       languageCode: languageCode,
-      voiceScriptText: shouldUpdatePresetScript ? nextPreset : null,
+      voiceScriptText: nextScript,
     );
     notifyListeners();
     _persistPreferences();
@@ -430,6 +491,9 @@ class CallProvider extends ChangeNotifier {
   ///
   /// When [persona] defines a localized preset script (such as Hacktoberfest
   /// Cebu Easter Egg comedy personas), updates `voiceScriptText` to that script.
+  /// When switching away from a preset caller while `voiceScriptText` still
+  /// matches that preset, resets `voiceScriptText` to the active language's
+  /// default script.
   void setPersona(CallerPersona persona) {
     if (!_canEditConfiguration) {
       return;
@@ -440,11 +504,16 @@ class CallProvider extends ChangeNotifier {
     }
     if (_session.persona == persona) return;
     final presetScript = persona.presetScriptFor(_session.languageCode);
+    String? nextScript;
+    if (presetScript != null && presetScript.isNotEmpty) {
+      nextScript = presetScript;
+    } else if (_matchesPresetScript(
+        _session.persona, _session.voiceScriptText)) {
+      nextScript = CallSession.defaultScriptForLanguage(_session.languageCode);
+    }
     _session = _session.copyWith(
       persona: persona,
-      voiceScriptText: (presetScript != null && presetScript.isNotEmpty)
-          ? presetScript
-          : null,
+      voiceScriptText: nextScript,
     );
     _voiceAvailable = null;
     notifyListeners();
@@ -562,11 +631,18 @@ class CallProvider extends ChangeNotifier {
         if (shouldAutoSelectNew || isStillSelected) {
           final presetScript =
               savedPersona.presetScriptFor(_session.languageCode);
+          String? nextScript;
+          if (presetScript != null && presetScript.isNotEmpty) {
+            nextScript = presetScript;
+          } else if (shouldAutoSelectNew &&
+              _matchesPresetScript(
+                  _session.persona, _session.voiceScriptText)) {
+            nextScript =
+                CallSession.defaultScriptForLanguage(_session.languageCode);
+          }
           _session = _session.copyWith(
             persona: savedPersona,
-            voiceScriptText: (presetScript != null && presetScript.isNotEmpty)
-                ? presetScript
-                : null,
+            voiceScriptText: nextScript,
           );
           _voiceAvailable = null;
           _persistPreferences();
@@ -629,7 +705,14 @@ class CallProvider extends ChangeNotifier {
       }
 
       if (_canEditConfiguration && _session.persona.id == trimmedId) {
-        _session = _session.copyWith(persona: CallerPersona.defaultPersona);
+        final shouldResetScript =
+            _matchesPresetScript(_session.persona, _session.voiceScriptText);
+        _session = _session.copyWith(
+          persona: CallerPersona.defaultPersona,
+          voiceScriptText: shouldResetScript
+              ? CallSession.defaultScriptForLanguage(_session.languageCode)
+              : null,
+        );
         _voiceAvailable = null;
         _persistPreferences();
         unawaited(refreshAudioReadiness());
@@ -689,8 +772,9 @@ class CallProvider extends ChangeNotifier {
           _matchesPresetScript(_session.persona, _session.voiceScriptText);
       _session = _session.copyWith(
         persona: CallerPersona.defaultPersona,
-        voiceScriptText:
-            shouldResetScript ? const CallSession().voiceScriptText : null,
+        voiceScriptText: shouldResetScript
+            ? CallSession.defaultScriptForLanguage(_session.languageCode)
+            : null,
       );
       _voiceAvailable = null;
       unawaited(refreshAudioReadiness());
@@ -759,7 +843,9 @@ class CallProvider extends ChangeNotifier {
       selectedVoiceScenarioId: scenarioId,
       selectedVoiceFilePath: filePath,
     );
+    _voiceAvailable = null;
     notifyListeners();
+    unawaited(refreshAudioReadiness());
   }
 
   /// Clears any selected recording, reverting to the persona's bundled asset.
@@ -771,7 +857,9 @@ class CallProvider extends ChangeNotifier {
     }
     _preferencesRevision++;
     _session = _session.copyWith(clearSelectedVoice: true);
+    _voiceAvailable = null;
     notifyListeners();
+    unawaited(refreshAudioReadiness());
   }
 
   /// Runs one fire-and-forget audio operation and contains its failure.
@@ -793,7 +881,7 @@ class CallProvider extends ChangeNotifier {
 
   /// Select countdown delay in seconds.
   void setDelaySeconds(int seconds) {
-    if (!_canEditConfiguration || seconds <= 0) return;
+    if (!_canEditConfiguration || !validateDelay(seconds)) return;
     _session = _session.copyWith(
       state: CallLifecycleState.configuration,
       countdownSeconds: seconds,
@@ -1019,7 +1107,9 @@ class CallProvider extends ChangeNotifier {
 
   /// Answer incoming call, transition to active state, and start elapsed timer.
   ///
-  /// Halts ringtone prior to starting peer dialogue playback.
+  /// When a voice source is present, invokes [playVoiceFile] or [playPeerAudio]
+  /// directly (which stops the ringtone sequentially before starting voice);
+  /// otherwise calls [stopAll] to silence the ringtone.
   void answerCall() {
     if (_session.state != CallLifecycleState.ringing) return;
     final generation = ++_operationGeneration;
@@ -1027,9 +1117,20 @@ class CallProvider extends ChangeNotifier {
     _vibrationController.stop();
     _isStealthBlackout = false;
 
-    // Sequence: Reset voice controls if needed, stop ringtone before dialogue.
-    _resetVoiceAudioControls();
-    _runAudio('stopAll', _audioService.stopAll);
+    final recordedPath = _session.selectedVoiceFilePath;
+    final hasRecordedVoice = recordedPath != null && recordedPath.isNotEmpty;
+    final audioTrack = _session.persona.audioTrackAsset;
+    final hasAssetVoice =
+        !hasRecordedVoice && audioTrack != null && audioTrack.isNotEmpty;
+    final hasVoiceSource = hasRecordedVoice || hasAssetVoice;
+
+    if (_session.isSpeakerOn || _session.isMuted) {
+      _resetVoiceAudioControls();
+    }
+    if (!hasVoiceSource) {
+      _runAudio('stopAll', _audioService.stopAll);
+    }
+
     _session = _session.copyWith(
       state: CallLifecycleState.active,
       activeDurationSeconds: 0,
@@ -1050,17 +1151,12 @@ class CallProvider extends ChangeNotifier {
       notifyListeners();
     });
 
-    final recordedPath = _session.selectedVoiceFilePath;
-    if (recordedPath != null && recordedPath.isNotEmpty) {
+    if (hasRecordedVoice) {
       // A user recording takes precedence over the persona's bundled asset.
       _runAudio(
           'playVoiceFile', () => _audioService.playVoiceFile(recordedPath));
-    } else {
-      final audioTrack = _session.persona.audioTrackAsset;
-      if (audioTrack != null && audioTrack.isNotEmpty) {
-        _runAudio(
-            'playPeerAudio', () => _audioService.playPeerAudio(audioTrack));
-      }
+    } else if (hasAssetVoice) {
+      _runAudio('playPeerAudio', () => _audioService.playPeerAudio(audioTrack));
     }
   }
 

@@ -346,8 +346,9 @@ void main() {
         isNot(contains(AVAudioSessionOptions.defaultToSpeaker)),
       );
 
-      // Toggling speaker live-updates DTMF AudioContext to stay synced.
+      // Toggling speaker updates DTMF AudioContext lazily on the next tone.
       await service.setSpeakerEnabled(true);
+      await service.playDtmfTone('6');
       final speakerCtx = dtmf.lastAudioContext;
       expect(speakerCtx, isNotNull);
       expect(speakerCtx!.android.audioFocus, AndroidAudioFocus.none);
@@ -364,6 +365,7 @@ void main() {
       );
 
       await service.setSpeakerEnabled(false);
+      await service.playDtmfTone('7');
       expect(dtmf.lastAudioContext!.android.isSpeakerphoneOn, isFalse);
       expect(
         dtmf.lastAudioContext!.iOS.options,

@@ -40,39 +40,42 @@ class IncomingCallScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final style = CallSkinStyle.of(callSkinId);
 
-    return Scaffold(
-      key: ValueKey<String>('incoming_call_skin_${style.id}'),
-      backgroundColor: style.backgroundColor,
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          color:
-              style.backgroundGradient == null ? style.backgroundColor : null,
-          gradient: style.backgroundGradient,
-        ),
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              return switch (style.id) {
-                CallScreenSkin.android => _buildAndroidSkin(
-                    context: context,
-                    constraints: constraints,
-                    l10n: l10n,
-                    style: style,
-                  ),
-                CallScreenSkin.ios => _buildIosSkin(
-                    context: context,
-                    constraints: constraints,
-                    l10n: l10n,
-                    style: style,
-                  ),
-                _ => _buildGhostBusterSkin(
-                    context: context,
-                    constraints: constraints,
-                    l10n: l10n,
-                    style: style,
-                  ),
-              };
-            },
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        key: ValueKey<String>('incoming_call_skin_${style.id}'),
+        backgroundColor: style.backgroundColor,
+        body: DecoratedBox(
+          decoration: BoxDecoration(
+            color:
+                style.backgroundGradient == null ? style.backgroundColor : null,
+            gradient: style.backgroundGradient,
+          ),
+          child: SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return switch (style.id) {
+                  CallScreenSkin.android => _buildAndroidSkin(
+                      context: context,
+                      constraints: constraints,
+                      l10n: l10n,
+                      style: style,
+                    ),
+                  CallScreenSkin.ios => _buildIosSkin(
+                      context: context,
+                      constraints: constraints,
+                      l10n: l10n,
+                      style: style,
+                    ),
+                  _ => _buildGhostBusterSkin(
+                      context: context,
+                      constraints: constraints,
+                      l10n: l10n,
+                      style: style,
+                    ),
+                };
+              },
+            ),
           ),
         ),
       ),

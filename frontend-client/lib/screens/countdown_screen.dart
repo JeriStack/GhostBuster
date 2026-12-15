@@ -43,140 +43,154 @@ class CountdownScreen extends StatelessWidget {
     final progress = delaySeconds > 0
         ? (effectiveRemaining / delaySeconds).clamp(0.0, 1.0)
         : 0.5;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-      child: Scaffold(
-        backgroundColor: c.background,
-        body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 18, 24, 24),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const _CountdownHeader(),
-                    const SizedBox(height: 42),
-                    Text(
-                      l10n?.countdownStandingBy ?? 'Standing by...',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: c.textPrimary,
-                        fontSize: 30,
-                        fontWeight: FontWeight.w700,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (didPop) return;
+        onCancel();
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+          statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+          systemNavigationBarColor: c.background,
+          systemNavigationBarIconBrightness:
+              isDark ? Brightness.light : Brightness.dark,
+        ),
+        child: Scaffold(
+          backgroundColor: c.background,
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 18, 24, 24),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const _CountdownHeader(),
+                      const SizedBox(height: 42),
+                      Text(
+                        l10n?.countdownStandingBy ?? 'Standing by...',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: c.textPrimary,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 26),
-                    Center(
-                      child: SizedBox.square(
-                        dimension: 260,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            SizedBox.expand(
-                              child: CircularProgressIndicator(
-                                value: progress,
-                                strokeWidth: 4,
-                                backgroundColor: c.border,
-                                color: c.accent,
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      formattedTime,
-                                      style: TextStyle(
-                                        color: c.textPrimary,
-                                        fontSize: 58,
-                                        fontWeight: FontWeight.w300,
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures()
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      l10n?.countdownSilent ??
-                                          'SILENT COUNTDOWN',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: c.textPrimary,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        letterSpacing: 2,
-                                      ),
-                                    ),
-                                  ],
+                      const SizedBox(height: 26),
+                      Center(
+                        child: SizedBox.square(
+                          dimension: 260,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              SizedBox.expand(
+                                child: CircularProgressIndicator(
+                                  value: progress,
+                                  strokeWidth: 4,
+                                  backgroundColor: c.border,
+                                  color: c.accent,
                                 ),
                               ),
+                              Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        formattedTime,
+                                        style: TextStyle(
+                                          color: c.textPrimary,
+                                          fontSize: 58,
+                                          fontWeight: FontWeight.w300,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures()
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        l10n?.countdownSilent ??
+                                            'SILENT COUNTDOWN',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: c.textPrimary,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          letterSpacing: 2,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 26),
+                      Text(
+                        l10n?.countdownKeepOpen ??
+                            'Keep GhostBuster open. Leaving the app cancels the call.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: c.muted, fontSize: 15),
+                      ),
+                      const SizedBox(height: 24),
+                      _CallerPreviewCard(callerName: callerName),
+                      const SizedBox(height: 20),
+                      Semantics(
+                        label: l10n?.cancelCountdown(effectiveRemaining) ??
+                            'Cancel countdown',
+                        button: true,
+                        excludeSemantics: true,
+                        onTap: onCancel,
+                        child: OutlinedButton(
+                          onPressed: onCancel,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: c.textPrimary,
+                            minimumSize: const Size.fromHeight(58),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
                             ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 26),
-                    Text(
-                      l10n?.countdownKeepOpen ??
-                          'Keep GhostBuster open. Leaving the app cancels the call.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: c.muted, fontSize: 15),
-                    ),
-                    const SizedBox(height: 24),
-                    _CallerPreviewCard(callerName: callerName),
-                    const SizedBox(height: 20),
-                    Semantics(
-                      label: l10n?.cancelCountdown(effectiveRemaining) ??
-                          'Cancel countdown',
-                      button: true,
-                      excludeSemantics: true,
-                      onTap: onCancel,
-                      child: OutlinedButton(
-                        onPressed: onCancel,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: c.textPrimary,
-                          minimumSize: const Size.fromHeight(58),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 14,
+                            side: BorderSide(color: c.muted),
+                            shape: const StadiumBorder(),
                           ),
-                          side: BorderSide(color: c.muted),
-                          shape: const StadiumBorder(),
-                        ),
-                        child: Text(
-                          l10n?.countdownCancelButton ?? 'CANCEL',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 2,
+                          child: Text(
+                            l10n?.countdownCancelButton ?? 'CANCEL',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 2,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Semantics(
-                      label: l10n?.countdownRingNow ??
-                          'Preview incoming call screen',
-                      button: true,
-                      excludeSemantics: true,
-                      onTap: onPreviewIncoming,
-                      child: TextButton(
-                        onPressed: onPreviewIncoming,
-                        child: Text(
-                          l10n?.countdownRingNow ??
-                              'Preview incoming call screen',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: c.muted),
+                      const SizedBox(height: 8),
+                      Semantics(
+                        label: l10n?.countdownRingNow ??
+                            'Preview incoming call screen',
+                        button: true,
+                        excludeSemantics: true,
+                        onTap: onPreviewIncoming,
+                        child: TextButton(
+                          onPressed: onPreviewIncoming,
+                          child: Text(
+                            l10n?.countdownRingNow ??
+                                'Preview incoming call screen',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: c.muted),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -193,44 +207,29 @@ class _CountdownHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = GhostPalette.of(context);
-    final shadows = _glossyIconShadows(context);
-    return Row(
-      children: [
-        Icon(
-          Icons.menu_rounded,
-          color: c.muted,
-          size: 25,
-          shadows: shadows,
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Text.rich(
+    final l10n = AppLocalizations.of(context);
+    return SizedBox(
+      width: double.infinity,
+      child: Text.rich(
+        TextSpan(
+          children: [
             TextSpan(
-              children: [
-                const TextSpan(text: 'PHANTOM EXIT  ·  '),
-                TextSpan(
-                  text: 'STEALTH ACTIVE',
-                  style: TextStyle(color: c.accent),
-                ),
-              ],
+              text: '${l10n?.countdownBannerBrand ?? 'PHANTOM EXIT'}  ·  ',
             ),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: c.muted,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1.5,
+            TextSpan(
+              text: l10n?.countdownBannerStealth ?? 'STEALTH ACTIVE',
+              style: TextStyle(color: c.accent),
             ),
-          ),
+          ],
         ),
-        const SizedBox(width: 14),
-        Icon(
-          Icons.more_horiz_rounded,
+        textAlign: TextAlign.center,
+        style: TextStyle(
           color: c.muted,
-          size: 25,
-          shadows: shadows,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 1.5,
         ),
-      ],
+      ),
     );
   }
 }

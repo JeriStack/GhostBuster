@@ -1173,6 +1173,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Screen dimmed while phone is near your ear'**
   String get semanticsProximityScreenDimmed;
+
+  /// Brand label shown in the countdown header banner
+  ///
+  /// In en, this message translates to:
+  /// **'PHANTOM EXIT'**
+  String get countdownBannerBrand;
+
+  /// Active status label shown in the countdown header banner
+  ///
+  /// In en, this message translates to:
+  /// **'STEALTH ACTIVE'**
+  String get countdownBannerStealth;
+
+  /// Error message shown when saving a custom caller fails
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save caller. Please try again.'**
+  String get customCallerSaveFailed;
+
+  /// Short unit suffix for seconds in delay labels
+  ///
+  /// In en, this message translates to:
+  /// **'sec'**
+  String get unitSecondsShort;
+
+  /// Short unit suffix for minutes in delay labels
+  ///
+  /// In en, this message translates to:
+  /// **'min'**
+  String get unitMinutesShort;
+
+  /// Button label to open system app settings when microphone permission is permanently denied
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings'**
+  String get voiceOpenSettings;
+
+  /// Validation error shown when saving or renaming a voice script with an empty name
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a name for this recording.'**
+  String get voiceNameRequired;
+
+  /// Button label on the setup screen to clear the selected recorded voice script
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get setupClearRecordedVoice;
+
+  /// Localized relationship subtitle for the Tita Marites easter egg caller
+  ///
+  /// In en, this message translates to:
+  /// **'Neighborhood Intel'**
+  String get easterEggRelMarites;
+
+  /// Localized relationship subtitle for the Lechon Delivery easter egg caller
+  ///
+  /// In en, this message translates to:
+  /// **'Cebu Priority'**
+  String get easterEggRelLechon;
+
+  /// Localized relationship subtitle for the Cebu Traffic Rescue easter egg caller
+  ///
+  /// In en, this message translates to:
+  /// **'Banilad Gridlock'**
+  String get easterEggRelTraffic;
 }
 
 class _AppLocalizationsDelegate

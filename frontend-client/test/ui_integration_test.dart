@@ -57,6 +57,7 @@ class MockAudioService implements AudioServiceBase {
   @override
   Future<void> playPeerAudio(String assetPath) async {
     peerAudioPlayCount++;
+    _isRingtonePlaying = false;
     _isPlaying = true;
     _isVoicePlaying = true;
     _currentAsset = assetPath;
@@ -68,6 +69,7 @@ class MockAudioService implements AudioServiceBase {
   @override
   Future<void> playVoiceFile(String filePath) async {
     peerAudioPlayCount++;
+    _isRingtonePlaying = false;
     _isPlaying = true;
     _isVoicePlaying = true;
     _currentAsset = filePath;
@@ -103,6 +105,9 @@ class MockAudioService implements AudioServiceBase {
 
   @override
   Stream<void> get onVoiceComplete => const Stream<void>.empty();
+
+  @override
+  Stream<void> get onPreviewComplete => const Stream<void>.empty();
 
   @override
   Future<void> setSpeakerEnabled(bool enabled) async {
@@ -190,7 +195,7 @@ void main() {
         // 7. Active call screen active, ringtone stopped, peer audio playing
         expect(callProvider.state, CallLifecycleState.active);
         expect(find.text('Connected'), findsOneWidget);
-        expect(mockAudio.stopAllCount, greaterThanOrEqualTo(1));
+        expect(mockAudio.isRingtonePlaying, isFalse);
         expect(mockAudio.peerAudioPlayCount, 1);
 
         // 8. Hang up via END CALL button

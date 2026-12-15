@@ -3,6 +3,50 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+bool _hasServicesBinding(String logTag) {
+  try {
+    ServicesBinding.instance;
+    return true;
+  } catch (error) {
+    debugPrint('[$logTag] ServicesBinding unavailable: $error');
+    return false;
+  }
+}
+
+/// Desired audio output route for an active simulated call.
+enum CallAudioRoute { normal, earpiece, speaker }
+
+/// Controls native call audio routing between earpiece, speaker, and normal.
+abstract class CallAudioRouteController {
+  Future<void> setRoute(CallAudioRoute route);
+}
+
+/// Platform implementation backed by `ghostbuster/audio` (`setCallAudioRoute`).
+///
+/// Platforms without the native handler (iOS, web, desktop, tests) swallow
+/// [MissingPluginException] and [PlatformException] as best-effort.
+class PlatformCallAudioRouteController implements CallAudioRouteController {
+  const PlatformCallAudioRouteController();
+
+  static const MethodChannel _channel = MethodChannel('ghostbuster/audio');
+
+  @override
+  Future<void> setRoute(CallAudioRoute route) async {
+    if (!_hasServicesBinding('CallAudioRouteController')) return;
+    try {
+      await _channel.invokeMethod<void>('setCallAudioRoute', route.name);
+    } on MissingPluginException catch (error) {
+      debugPrint('[CallAudioRouteController] Channel unavailable: $error');
+    } on PlatformException catch (error) {
+      debugPrint(
+        '[CallAudioRouteController] setCallAudioRoute(${route.name}) failed: $error',
+      );
+    } catch (error) {
+      debugPrint('[CallAudioRouteController] Unexpected error: $error');
+    }
+  }
+}
+
 /// Keeps the display awake while a simulation is in progress.
 ///
 /// GhostBuster's countdown is a foreground Dart timer: if the screen sleeps,
@@ -115,6 +159,103 @@ class HapticRingVibrationController implements RingVibrationController {
   }
 }
 
+/// Native Android ring vibration controller backed by `ghostbuster/audio`,
+/// falling back to [HapticRingVibrationController] when unavailable.
+class PlatformRingVibrationController implements RingVibrationController {
+  PlatformRingVibrationController({RingVibrationController? fallback})
+      : _fallback = fallback ?? HapticRingVibrationController();
+
+  static const MethodChannel _channel = MethodChannel('ghostbuster/audio');
+
+  final RingVibrationController _fallback;
+  bool _isActive = false;
+  bool _usingFallback = false;
+  bool _isDisposed = false;
+  int _generation = 0;
+
+  @override
+  void startRingingVibration() {
+    if (_isDisposed || _isActive) return;
+    _isActive = true;
+    _usingFallback = false;
+    final generation = ++_generation;
+
+    if (!_hasServicesBinding('RingVibrationController')) {
+      _activateFallback(generation);
+      return;
+    }
+
+    unawaited(_startNative(generation));
+  }
+
+  Future<void> _startNative(int generation) async {
+    var started = false;
+    try {
+      final result = await _channel.invokeMethod<bool>('startRingVibration');
+      started = result == true;
+    } on MissingPluginException catch (error) {
+      debugPrint('[RingVibrationController] Channel unavailable: $error');
+      started = false;
+    } on PlatformException catch (error) {
+      debugPrint('[RingVibrationController] startRingVibration failed: $error');
+      started = false;
+    } catch (error) {
+      debugPrint('[RingVibrationController] Unexpected start error: $error');
+      started = false;
+    }
+
+    if (_isDisposed || !_isActive || generation != _generation) {
+      return;
+    }
+
+    if (!started) {
+      _activateFallback(generation);
+    }
+  }
+
+  void _activateFallback(int generation) {
+    if (_isDisposed || !_isActive || generation != _generation) return;
+    _usingFallback = true;
+    _fallback.startRingingVibration();
+  }
+
+  Future<void> _invokeStopNative() async {
+    try {
+      await _channel.invokeMethod<void>('stopRingVibration');
+    } on MissingPluginException catch (error) {
+      debugPrint('[RingVibrationController] Channel unavailable: $error');
+    } on PlatformException catch (error) {
+      debugPrint('[RingVibrationController] stopRingVibration failed: $error');
+    } catch (error) {
+      debugPrint('[RingVibrationController] Unexpected stop error: $error');
+    }
+  }
+
+  @override
+  void stop() {
+    _generation++;
+    final wasActive = _isActive;
+    final wasUsingFallback = _usingFallback;
+    _isActive = false;
+    _usingFallback = false;
+
+    if (wasUsingFallback) {
+      _fallback.stop();
+    }
+    if (wasActive && _hasServicesBinding('RingVibrationController')) {
+      unawaited(_invokeStopNative());
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_isDisposed) return;
+    _isDisposed = true;
+    stop();
+    _fallback.dispose();
+  }
+}
+
 /// Monitors the hardware proximity sensor during active earpiece calls.
 abstract class ProximitySensorController {
   /// Broadcast stream of proximity state (`true` = near ear, `false` = far).
@@ -178,19 +319,12 @@ class PlatformProximitySensorController implements ProximitySensorController {
     }
   }
 
-  bool _hasServicesBinding() {
-    try {
-      ServicesBinding.instance;
-      return true;
-    } catch (error) {
-      debugPrint(
-          '[ProximitySensorController] ServicesBinding unavailable: $error');
-      return false;
-    }
-  }
-
   void _ensureEventSubscription() {
-    if (_eventSub != null || _isDisposed || !_hasServicesBinding()) return;
+    if (_eventSub != null ||
+        _isDisposed ||
+        !_hasServicesBinding('ProximitySensorController')) {
+      return;
+    }
     try {
       _eventSub = _eventChannel.receiveBroadcastStream().listen(
         (dynamic event) {
@@ -228,7 +362,7 @@ class PlatformProximitySensorController implements ProximitySensorController {
   }
 
   Future<bool?> _invokeSetMonitoring(bool enabled) async {
-    if (!_hasServicesBinding()) return false;
+    if (!_hasServicesBinding('ProximitySensorController')) return false;
     try {
       return await _screenChannel.invokeMethod<bool>(
         'setProximityMonitoringEnabled',

@@ -245,6 +245,7 @@ class CallControlButton extends StatelessWidget {
     this.selectedColor = const Color(0xFFE8EAEC),
     this.selectedForegroundColor = Colors.black,
     this.borderColor = callScreenBorder,
+    this.expand = false,
   });
 
   final IconData icon;
@@ -256,11 +257,47 @@ class CallControlButton extends StatelessWidget {
   final Color selectedColor;
   final Color selectedForegroundColor;
   final Color borderColor;
+  final bool expand;
 
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(12) / 12;
     final tileWidth = textScale > 1.35 ? 96.0 : 76.0;
+
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final circleSize = constraints.maxWidth.isFinite
+                ? constraints.maxWidth.clamp(0.0, 66.0)
+                : 66.0;
+            return Container(
+              width: circleSize,
+              height: circleSize,
+              decoration: BoxDecoration(
+                color: isSelected ? selectedColor : surfaceColor,
+                shape: BoxShape.circle,
+                border: Border.all(color: borderColor),
+              ),
+              child: Icon(
+                icon,
+                color: isSelected ? selectedForegroundColor : Colors.white,
+                size: 28,
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 9),
+        Text(
+          label,
+          maxLines: textScale > 1.35 ? 2 : 1,
+          textAlign: TextAlign.center,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Colors.white, fontSize: 12),
+        ),
+      ],
+    );
 
     return Semantics(
       button: true,
@@ -270,36 +307,12 @@ class CallControlButton extends StatelessWidget {
         onTap: onTap,
         customBorder: const CircleBorder(),
         child: ExcludeSemantics(
-          child: SizedBox(
-            width: tileWidth,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 66,
-                  height: 66,
-                  decoration: BoxDecoration(
-                    color: isSelected ? selectedColor : surfaceColor,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: borderColor),
-                  ),
-                  child: Icon(
-                    icon,
-                    color: isSelected ? selectedForegroundColor : Colors.white,
-                    size: 28,
-                  ),
+          child: expand
+              ? content
+              : SizedBox(
+                  width: tileWidth,
+                  child: content,
                 ),
-                const SizedBox(height: 9),
-                Text(
-                  label,
-                  maxLines: textScale > 1.35 ? 2 : 1,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );
