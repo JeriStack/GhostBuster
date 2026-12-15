@@ -56,9 +56,9 @@ Verified implementation: [`MainActivity.kt`](../../frontend-client/android/app/s
 | ID | Scenario & Expected Behavior | A1 | A2 | I1 | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **CUS-01** | **Custom Caller CRUD Across App Restart:** Create, edit, and delete a custom caller persona (name, subtitle/number, avatar color, initials). Force-close and relaunch GhostBuster; saved custom callers and selected setup preferences persist cleanly. | | | | |
-| **CUS-02** | **Call Screen Skins (`ghostbuster` / `android` / `ios`):** Trigger incoming and active call screens with each of the three skins. Verify authentic layout, readable contrast, and smooth transitions. | | | | |
-| **CUS-03** | **DTMF Keypad Clarity Over Voice Playback:** During an active call with voice playing, open **Keypad** and press `0–9`, `*`, `#`. Synthesized ITU-T Q.23 tones play clearly without cutting off or interrupting the active voice track. | | | | |
-| **CUS-04** | **5-Tap Hacktoberfest Cebu 2026 Easter Egg Unlock:** Tap the GhostBuster setup logo 5 times. Easter Egg Pack unlocks, persists across restart, exposes the 3 fictional trilingual comedy callers, and can be toggled off/on. | | | | |
+| **CUS-02** | **Platform-Adaptive Call Screens (Android / iOS):** Trigger incoming and active call screens and verify the unified platform-adaptive realistic dark dialer layout (dual-circle Decline/Answer on incoming; clean caller + live tabular timer, 3-control Mute/Keypad/Speaker row, red End Call button, zero `EmergencyScriptCard`, `#000000` proximity cheek-guard). | | | | |
+| **CUS-03** | **DTMF Keypad Clarity & Dialed-Digits Readout Over Voice Playback:** During an active call with voice playing, open **Keypad** and press `0–9`, `*`, `#` and backspace. Verify the live dialed-digits readout bar updates cleanly and synthesized ITU-T Q.23 tones play clearly without cutting off or interrupting the active voice track. | | | | |
+| **CUS-04** | **5-Tap Hacktoberfest Cebu 2026 Easter Egg Unlock:** Tap the flat `GhostLogo` in the compact Quiet Utility setup header 5 times. Easter Egg Pack unlocks, persists across restart, exposes the 3 fictional trilingual comedy callers, and can be toggled off/on. | | | | |
 
 ### 2.5 Voice Script Manager
 
@@ -67,7 +67,7 @@ Detailed feature specification: [Voice Script Manager](../features/voice-script-
 | ID | Scenario & Expected Behavior | A1 | A2 | I1 | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **VSM-01** | **Mic Permission Flow (Allow / Deny / Permanently Denied):** Test initial grant, single denial, and "Don't ask again" / iOS Settings denial. Permanently denied state offers an actionable prompt to open app Settings without crashing. | | | | |
-| **VSM-02** | **Offline Recording & Playback:** Record, pause/resume, preview, rename, assign to a persona, and trigger an escape call using the custom `.m4a` script. Verify playback works in Airplane Mode. | | | | |
+| **VSM-02** | **Offline Recording, Studio Visualizer & Rename Sync:** Record, pause/resume, preview (with deterministic 11-bar amplitude visualizer), rename (verifying active clip name sync and Clear on Setup's unified Audio group), assign to a persona, and trigger an escape call using the custom `.m4a` script. Verify playback works in Airplane Mode. | | | | |
 | **VSM-03** | **Mid-Call Recording Guard:** Verify recording controls cannot start a microphone capture while an active simulated call is in progress. | | | | |
 
 ### 2.6 Accessibility & Localization
@@ -76,7 +76,7 @@ Detailed feature specification: [Voice Script Manager](../features/voice-script-
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **A11Y-01** | **TalkBack / VoiceOver Traversal:** Navigate Setup, Stealth Blackout Mode, Countdown, Incoming Call, Active Call (including dimmed proximity shield announcement `semanticsProximityScreenDimmed`), and Voice Script Manager with screen reader enabled. All interactive controls announce clear, localized labels. | | | | |
 | **A11Y-02** | **`2.0×` Font Scaling:** Set system Display/Font Size to maximum (`2.0×`). Verify zero clipped labels, zero overlapping buttons, and zero RenderFlex overflows across all primary screens. | | | | |
-| **A11Y-03** | **Trilingual Switching (`en` / `tl` / `ceb`):** Switch UI language between English, Tagalog, and Cebuano/Bisaya (190 ARB keys at 100% parity) and verify labels, dialogs, and offline scripts update accurately. | | | | |
+| **A11Y-03** | **Trilingual Switching (`en` / `tl` / `ceb`):** Switch UI language between English, Tagalog, and Cebuano/Bisaya (192 ARB keys at 100% parity) and verify labels, dialogs, and call-screen `Semantics` update accurately. | | | | |
 
 ### 2.7 Privacy, Branding & Release Artifact Verification
 

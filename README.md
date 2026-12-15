@@ -31,12 +31,12 @@
 
 | Capability | Highlights |
 | :--- | :--- |
-| 🎨 **Custom Callers, Skins & DTMF** | Create, edit, and delete up to 20 local custom callers (`CallerPersonaStore`, WCAG-AA avatar colors & initials); switch between **GhostBuster**, **Android**, and **iOS** call screens (`CallScreenSkin`); dial live pure-Dart ITU-T Q.23 PCM WAV DTMF keypad tones (`DtmfSynthesizer` on isolated `_dtmfPlayer`); and tap the logo 5× to unlock the **Hacktoberfest Cebu 2026 Easter Egg Pack** (persisted toggle + 3 fictional trilingual comedy callers). |
+| 🎨 **Custom Callers, Dialer & Easter Egg** | Create, edit, and delete up to 20 local custom callers (`CallerPersonaStore`, WCAG-AA avatar colors & initials); incoming & active call screens use a unified platform-adaptive realistic dark dialer (dual-circle Decline/Answer on incoming; Mute/Keypad/Speaker row, live dialed-digits readout + backspace on DTMF keypad using pure-Dart ITU-T Q.23 PCM WAV `DtmfSynthesizer` on isolated `_dtmfPlayer`, `#000000` proximity cheek-guard); and tap the flat `GhostLogo` 5× to unlock the **Hacktoberfest Cebu 2026 Easter Egg Pack** (persisted toggle + 3 fictional trilingual comedy callers). |
 | 🕶️ **Stealth Blackout Mode** | Pitch-black `#000000` OLED immersive screen (`SystemUiMode.immersiveSticky` + Android `FLAG_KEEP_SCREEN_ON`), auto-fading hint, covert **double-tap to arm**, **long-press / back to cancel & exit**, haptic feedback, and full TalkBack/VoiceOver & keyboard accessibility. |
-| 🎙️ **In-App Voice Script Manager** | Record, pause/resume, preview, rename, delete, and assign custom AAC (`.m4a`) voice scripts stored strictly in app-private local storage—zero cloud uploads. |
+| 🎙️ **Studio Voice Script Manager** | Record, pause/resume, preview (with deterministic 11-bar amplitude visualizer), rename (with active clip name sync), delete, and assign custom AAC (`.m4a`) voice scripts stored strictly in app-private local storage—zero cloud uploads. |
 | 🔊 **Audio & Call Realism** | 5 bundled Pixabay ringtones with setup preview, **earpiece-by-default** voice routing, live **Speaker** (`setSpeakerEnabled`) and **Mute** (`setVoiceMuted`) controls, synced haptic ring vibration, configurable ringing timeout (`Never`/`20s`/`35s`/`60s`), and optional auto-hang-up when the voice finishes. |
-| 💾 **Persisted Setup & Offline Scripts** | `SetupPreferencesStore` & `CallerPersonaStore` persist caller, custom personas, call skin, ringtone, delay (`10–180s`), ringing timeout, auto-end toggle, Easter Egg state, script language, and UI locale across restarts; includes offline trilingual emergency script templates with zero HTTP calls. |
-| 🌍 **Trilingual & Accessible UX** | Native **English (`en`)**, **Tagalog (`tl`)**, and **Cebuano / Bisaya (`ceb`)** UI (190 keys at 100% parity), localized call-screen `Semantics`, `2.0×` text-scale accessibility, and Light & Dark `GhostPalette` themes. |
+| 💾 **Quiet Utility Setup & Persisted Prefs** | Streamlined "Quiet Utility" setup (compact header with flat 5-tap `GhostLogo`, App Language & Theme pickers, inset Caller hero row, Delay strip, unified Audio group with Ringtone + on-device Voice Recording active clip name & Clear, Call Behavior, and pinned bottom Arm + Stealth Blackout dock); `SetupPreferencesStore` & `CallerPersonaStore` persist caller, custom personas, ringtone, delay (`10–180s`), ringing timeout, auto-end toggle, Easter Egg state, and UI locale across restarts with zero HTTP calls. |
+| 🌍 **Trilingual & Accessible UX** | Native **English (`en`)**, **Tagalog (`tl`)**, and **Cebuano / Bisaya (`ceb`)** UI (192 keys at 100% parity), localized call-screen `Semantics`, `2.0×` text-scale accessibility, and Light (Crisp Paper) & Dark (Matte Obsidian) `GhostPalette` themes. |
 
 ---
 
@@ -108,7 +108,7 @@ GhostBuster/
 │   │   └── fonts/                      # Optional typography guide (system font fallback)
 │   ├── lib/
 │   │   ├── main.dart                   # Entrypoint, persisted setup hydration & Provider root
-│   │   ├── l10n/                       # ARB sources (en, tl, ceb — 190 keys) & generated Dart
+│   │   ├── l10n/                       # ARB sources (en, tl, ceb — 192 keys) & generated Dart
 │   │   ├── models/                     # CallLifecycleState, CallerPersona, CallScreenSkin, RingtoneOption, VoiceScenario
 │   │   ├── providers/                  # CallProvider & VoiceScriptManagerController
 │   │   ├── screens/                    # Setup, StealthBlackout, Countdown, Incoming, Active, Ended, VoiceManager
@@ -139,8 +139,8 @@ GhostBuster/
 
 | Role | Primary Workflow | Key Safeguards |
 | :--- | :--- | :--- |
-| **End User (Escapee)** | Configure or create a custom caller, pick a call skin (GhostBuster/Android/iOS) and ringtone (with live preview), set delay & call-realism options → optionally record a local voice clip → arm or enter **Stealth Blackout Mode** → double-tap to start silent countdown → answer incoming call on earpiece → toggle Speaker/Mute/Script or dial DTMF tones → hang up and return with preferences preserved. | Zero network permissions (`AndroidManifest.xml`), app-private voice storage, `FLAG_KEEP_SCREEN_ON` prevents silent sleep cancellation, localized `Semantics`, `2.0×` text scaling, and keyboard exits. |
-| **Contributor / Asset Maintainer** | Branch off `develop` (`feature/*` or `fix/*`) → prepare any licensed audio offline in `backend-tools/` (`text_to_speech.py` → `audio_validation.py` → human listen → `stage_asset.py`) → keep `en`/`tl`/`ceb` ARB parity → run local format/analyze/test/hygiene checks → open PR. | `stage_asset.py` refuses unreviewed/raw samples; `.gitignore` blocks `.env`, keys, and unapproved media; 190-key ARB parity test. |
+| **End User (Escapee)** | Configure or create a custom caller, pick a ringtone (with live preview), optionally record/assign a local voice clip (shown with active clip name & Clear), and set delay & call-behavior options → arm from the pinned dock or enter **Stealth Blackout Mode** → double-tap to start silent countdown → answer incoming call (dual-circle Decline/Answer) on earpiece → toggle Mute/Speaker or dial DTMF tones (with live dialed-digits readout & backspace) → hang up and return with preferences preserved. | Zero network permissions (`AndroidManifest.xml`), app-private voice storage, `FLAG_KEEP_SCREEN_ON` prevents silent sleep cancellation, `#000000` proximity cheek-guard, localized `Semantics`, `2.0×` text scaling, and keyboard exits. |
+| **Contributor / Asset Maintainer** | Branch off `develop` (`feature/*` or `fix/*`) → prepare any licensed audio offline in `backend-tools/` (`text_to_speech.py` → `audio_validation.py` → human listen → `stage_asset.py`) → keep `en`/`tl`/`ceb` ARB parity → run local format/analyze/test/hygiene checks → open PR. | `stage_asset.py` refuses unreviewed/raw samples; `.gitignore` blocks `.env`, keys, and unapproved media; 192-key ARB parity test. |
 | **CI & Release Maintainer** | Automated 4-job GitHub Actions CI gates every PR into `develop` and `main` → Dependabot keeps Actions updated on `develop` → merge `develop → main` via merge commit for releases. | Least-privilege `contents: read`, branch rulesets, Secret Scanning + Push Protection, Gradle caching with 3× retry backoff. |
 
 ---
