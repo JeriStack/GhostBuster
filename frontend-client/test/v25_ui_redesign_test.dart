@@ -1240,6 +1240,19 @@ void main() {
             await tester.ensureVisible(keypadIcon);
             await tester.tap(keypadIcon);
             await tester.pumpAndSettle();
+
+            final digit5 = find.text('5');
+            await tester.ensureVisible(digit5);
+            await tester.tap(digit5);
+            await tester.pump();
+            expect(
+              find.byKey(const Key('active_call_dialed_digits')),
+              findsOneWidget,
+            );
+            expect(
+              find.byKey(const Key('active_call_keypad_backspace')),
+              findsOneWidget,
+            );
             expect(
               tester.takeException(),
               isNull,

@@ -479,7 +479,10 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
             FilledButton(
               key: const Key('confirm_delete_caller_button'),
               style: FilledButton.styleFrom(
-                backgroundColor: dialogPalette.danger,
+                backgroundColor:
+                    Theme.of(dialogContext).brightness == Brightness.dark
+                        ? const Color(0xFFC5221F)
+                        : dialogPalette.danger,
                 foregroundColor: Colors.white,
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -956,7 +959,10 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
             MediaQuery.sizeOf(context).width < 350;
 
     if (isCallActive && _isPreviewingRingtone) {
-      _stopRingtonePreview(updateState: false);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_isPreviewingRingtone) return;
+        _stopRingtonePreview();
+      });
     }
 
     final armLabel = isArmed
@@ -1620,11 +1626,17 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    Tooltip(
-                      message: blackoutLabel,
-                      child: Semantics(
-                        label: blackoutLabel,
-                        button: true,
+                    Semantics(
+                      label: blackoutLabel,
+                      button: true,
+                      enabled: callProvider != null,
+                      excludeSemantics: true,
+                      onTap: callProvider == null
+                          ? null
+                          : () => _enterStealthBlackout(callProvider!),
+                      child: Tooltip(
+                        message: blackoutLabel,
+                        excludeFromSemantics: true,
                         child: OutlinedButton(
                           key: const Key('stealth_blackout_button'),
                           onPressed: callProvider == null

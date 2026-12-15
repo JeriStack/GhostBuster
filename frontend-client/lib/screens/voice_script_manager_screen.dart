@@ -164,26 +164,22 @@ class _VoiceScriptManagerScreenState extends State<VoiceScriptManagerScreen> {
     final l10n = _l10n;
     final blocked = widget.recordingBlocked;
     final label = l10n?.voiceCreateRecording ?? 'Create Recording';
-    return Semantics(
-      button: true,
-      label: label,
-      child: FloatingActionButton.extended(
-        elevation: 0,
-        highlightElevation: 0,
-        backgroundColor: blocked ? c.surfaceRaised : c.accent,
-        foregroundColor: blocked ? c.muted : c.onAccent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        onPressed: blocked
-            ? () => _toast(l10n?.voiceRecordBlocked ??
-                'Finish the current call before recording.')
-            : _c.startRecording,
-        icon: const Icon(Icons.mic_rounded),
-        label: Text(
-          label,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
+    return FloatingActionButton.extended(
+      elevation: 0,
+      highlightElevation: 0,
+      backgroundColor: blocked ? c.surfaceRaised : c.accent,
+      foregroundColor: blocked ? c.muted : c.onAccent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      onPressed: blocked
+          ? () => _toast(l10n?.voiceRecordBlocked ??
+              'Finish the current call before recording.')
+          : _c.startRecording,
+      icon: const Icon(Icons.mic_rounded),
+      label: Text(
+        label,
+        style: const TextStyle(fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -665,28 +661,22 @@ class _ScenarioTile extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Semantics(
-                button: true,
-                label: previewLabel,
-                child: IconButton(
-                  tooltip: previewLabel,
-                  onPressed: onPreviewToggle,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 48,
-                    height: 48,
-                  ),
-                  style: IconButton.styleFrom(
-                    backgroundColor:
-                        isPreviewing ? c.selectedFill : c.surfaceRaised,
-                    foregroundColor: isPreviewing ? c.accent : c.textPrimary,
-                    shape: const CircleBorder(),
-                  ),
-                  icon: Icon(
-                    isPreviewing
-                        ? Icons.stop_rounded
-                        : Icons.play_arrow_rounded,
-                    size: 24,
-                  ),
+              IconButton(
+                tooltip: previewLabel,
+                onPressed: onPreviewToggle,
+                constraints: const BoxConstraints.tightFor(
+                  width: 48,
+                  height: 48,
+                ),
+                style: IconButton.styleFrom(
+                  backgroundColor:
+                      isPreviewing ? c.selectedFill : c.surfaceRaised,
+                  foregroundColor: isPreviewing ? c.accent : c.textPrimary,
+                  shape: const CircleBorder(),
+                ),
+                icon: Icon(
+                  isPreviewing ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                  size: 24,
                 ),
               ),
               const SizedBox(width: 12),
@@ -773,7 +763,7 @@ class _ScenarioTile extends StatelessWidget {
                     onPressed: onUse,
                     style: TextButton.styleFrom(
                       backgroundColor: c.selectedFill,
-                      foregroundColor: c.accent,
+                      foregroundColor: c.textPrimary,
                       minimumSize: const Size(48, 48),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -953,7 +943,10 @@ class _RecordingView extends StatelessWidget {
                       FilledButton.icon(
                         onPressed: controller.stopRecording,
                         style: FilledButton.styleFrom(
-                          backgroundColor: c.danger,
+                          backgroundColor:
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? const Color(0xFFC5221F)
+                                  : c.danger,
                           foregroundColor: Colors.white,
                           minimumSize: const Size(48, 52),
                           padding: const EdgeInsets.symmetric(
@@ -1168,8 +1161,7 @@ class _ReviewView extends StatelessWidget {
                               backgroundColor: isPreviewing
                                   ? c.selectedFill
                                   : c.surfaceRaised,
-                              foregroundColor:
-                                  isPreviewing ? c.accent : c.textPrimary,
+                              foregroundColor: c.textPrimary,
                               minimumSize: const Size.fromHeight(48),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
