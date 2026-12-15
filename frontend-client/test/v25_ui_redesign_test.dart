@@ -1691,4 +1691,30 @@ void main() {
       expect(callProvider.selectedVoiceScenarioName, isNull);
     });
   });
+
+  group('Web console & missing-asset 404 guards', () {
+    test('web/index.html includes non-deprecated mobile-web-app-capable meta',
+        () {
+      final html = File('web/index.html').readAsStringSync();
+      expect(
+        html,
+        contains('<meta name="mobile-web-app-capable" content="yes">'),
+      );
+    });
+
+    test(
+        'bundleAssetExists resolves bundled ringtones true and unbundled peer tracks false via AssetManifest',
+        () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      resetBundleAssetCache();
+      expect(
+        await bundleAssetExists('assets/audio/ringtone_telephone.mp3'),
+        isTrue,
+      );
+      expect(
+        await bundleAssetExists('assets/audio/peer_mom.mp3'),
+        isFalse,
+      );
+    });
+  });
 }

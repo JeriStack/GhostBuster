@@ -586,6 +586,20 @@ class AudioService implements AudioServiceBase {
           !_isVoicePlaying) {
         return;
       }
+      if (kIsWeb && source is AssetSource) {
+        final exists = await bundleAssetExists(assetOrPath);
+        if (!exists) {
+          if (generation == _operationGeneration) {
+            _isVoicePlaying = false;
+          }
+          return;
+        }
+        if (_isDisposed ||
+            generation != _operationGeneration ||
+            !_isVoicePlaying) {
+          return;
+        }
+      }
       _activeVoiceGeneration = generation;
       await _voicePlayer?.play(source);
     } catch (e) {
