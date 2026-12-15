@@ -453,6 +453,7 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         child: Text(
           label,
+          textAlign: TextAlign.center,
           style: TextStyle(
             color: color,
             fontSize: 10,
@@ -1492,29 +1493,32 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                                   ),
                               ],
                             )
-                          : Row(
-                              children: [
-                                Expanded(
-                                  child: languageOption(
-                                    'en',
-                                    l10n?.english ?? 'English',
+                          : IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(
+                                    child: languageOption(
+                                      'en',
+                                      l10n?.english ?? 'English',
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 7),
-                                Expanded(
-                                  child: languageOption(
-                                    'tl',
-                                    l10n?.tagalog ?? 'Tagalog',
+                                  const SizedBox(width: 7),
+                                  Expanded(
+                                    child: languageOption(
+                                      'tl',
+                                      l10n?.tagalog ?? 'Tagalog',
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 7),
-                                Expanded(
-                                  child: languageOption(
-                                    'ceb',
-                                    l10n?.cebuano ?? 'Bisaya',
+                                  const SizedBox(width: 7),
+                                  Expanded(
+                                    child: languageOption(
+                                      'ceb',
+                                      l10n?.cebuano ?? 'Bisaya',
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                     ),
                     const SizedBox(height: 14),
@@ -2342,18 +2346,18 @@ class _AudioWarning extends StatelessWidget {
                       key: const Key('audio_warning_record_voice_cta'),
                       onPressed: onAction,
                       style: TextButton.styleFrom(
-                        foregroundColor: c.warning,
+                        foregroundColor: c.warningText,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
+                          horizontal: 12,
+                          vertical: 10,
                         ),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        backgroundColor: c.warning.withValues(alpha: 0.12),
+                        minimumSize: const Size(48, 48),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                        backgroundColor: c.warning.withValues(alpha: 0.14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
                           side: BorderSide(
-                            color: c.warning.withValues(alpha: 0.4),
+                            color: c.warning.withValues(alpha: 0.45),
                           ),
                         ),
                       ),
@@ -2461,6 +2465,7 @@ class _SelectionChip extends StatelessWidget {
         ),
         child: Text(
           label,
+          textAlign: TextAlign.center,
           style: TextStyle(
             color: isSelected ? c.textPrimary : c.muted,
             fontSize: 12,

@@ -9,7 +9,7 @@ The frontend client for **GhostBuster** is an offline-first Flutter application 
 ```text
 lib/
 ├── main.dart                                   # Entry point, theme, localization & Provider root
-├── l10n/                                       # ARB translation sources (en, tl, ceb — 179 keys) & generated Dart
+├── l10n/                                       # ARB translation sources (en, tl, ceb — 190 keys) & generated Dart
 ├── models/
 │   ├── call_state.dart                         # CallLifecycleState, CallerPersona, CallScreenSkin, RingtoneOption, CallSession
 │   ├── voice_scenario.dart                     # User-recorded voice scenario metadata model
@@ -55,7 +55,7 @@ Supported locales:
 2. **Tagalog (`tl`)**
 3. **Cebuano / Bisaya (`ceb`)**
 
-Translations (179 keys at 100% parity across `en`, `tl`, and `ceb`) are generated from `lib/l10n/app_<locale>.arb` via `flutter gen-l10n` (also run automatically on build via `generate: true` in `pubspec.yaml`).
+Translations (190 keys at 100% parity across `en`, `tl`, and `ceb`) are generated from `lib/l10n/app_<locale>.arb` via `flutter gen-l10n` (also run automatically on build via `generate: true` in `pubspec.yaml`).
 
 ### Adding a New Language
 1. Create `lib/l10n/app_<locale>.arb` matching all keys in `lib/l10n/app_en.arb`.
@@ -71,10 +71,10 @@ From `frontend-client/`:
 ```bash
 flutter pub get
 flutter gen-l10n
-dart format --output=none --set-exit-if-changed lib test
-flutter analyze
-flutter test
-flutter build apk --debug
+dart format --output=none --set-exit-if-changed lib test tool
+flutter analyze --no-pub
+dart tool/fast_test.dart --shards=4 --reporter=compact
+flutter build apk --debug --no-pub
 ```
 
 Run locally:

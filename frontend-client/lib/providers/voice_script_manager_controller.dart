@@ -93,9 +93,11 @@ class VoiceScriptManagerController extends ChangeNotifier {
   String? _pendingFilePath;
   int _pendingDurationMs = 0;
   String? _previewingId;
+  String? _pendingPreviewId;
   bool _isDisposed = false;
   bool _isStartingRecording = false;
   bool _isRetaking = false;
+  bool _isSaving = false;
   int _generation = 0;
   int _previewGeneration = 0;
 
@@ -432,41 +434,49 @@ class VoiceScriptManagerController extends ChangeNotifier {
     if (_isDisposed) return false;
     final recordingGen = _generation;
     final previewGen = ++_previewGeneration;
-    final exists = await _store.audioExists(scenario);
-    if (_isDisposed ||
-        recordingGen != _generation ||
-        previewGen != _previewGeneration) {
-      return false;
-    }
-    if (!exists) {
-      _error = RecordingError.emptyRecording;
-      _safeNotify();
-      return false;
-    }
+    _pendingPreviewId = scenario.id;
     try {
-      await _audio.playPreviewFile(scenario.filePath);
-    } catch (error) {
-      debugPrint('[VoiceScriptManagerController] Preview failed: $error');
-    }
-    if (_isDisposed ||
-        recordingGen != _generation ||
-        previewGen != _previewGeneration) {
-      return false;
-    }
-    if (!_audio.isPreviewPlaying) {
-      if (_previewingId != null) {
-        _previewingId = null;
-        _safeNotify();
+      final exists = await _store.audioExists(scenario);
+      if (_isDisposed ||
+          recordingGen != _generation ||
+          previewGen != _previewGeneration) {
+        return false;
       }
-      return false;
+      if (!exists) {
+        _error = RecordingError.emptyRecording;
+        _safeNotify();
+        return false;
+      }
+      try {
+        await _audio.playPreviewFile(scenario.filePath);
+      } catch (error) {
+        debugPrint('[VoiceScriptManagerController] Preview failed: $error');
+      }
+      if (_isDisposed ||
+          recordingGen != _generation ||
+          previewGen != _previewGeneration) {
+        return false;
+      }
+      if (!_audio.isPreviewPlaying) {
+        if (_previewingId != null) {
+          _previewingId = null;
+          _safeNotify();
+        }
+        return false;
+      }
+      _previewingId = scenario.id;
+      _safeNotify();
+      return true;
+    } finally {
+      if (previewGen == _previewGeneration) {
+        _pendingPreviewId = null;
+      }
     }
-    _previewingId = scenario.id;
-    _safeNotify();
-    return true;
   }
 
   Future<void> stopPreview() async {
     _previewGeneration++;
+    _pendingPreviewId = null;
     await _audio.stopPreview();
     if (_isDisposed) return;
     _previewingId = null;
@@ -478,6 +488,9 @@ class VoiceScriptManagerController extends ChangeNotifier {
     required String name,
     String description = '',
   }) async {
+    if (_isDisposed || _isSaving) {
+      return null;
+    }
     final trimmedName = name.trim();
     if (trimmedName.isEmpty) {
       return null;
@@ -488,27 +501,53 @@ class VoiceScriptManagerController extends ChangeNotifier {
       _safeNotify();
       return null;
     }
-    final scenario = VoiceScenario(
-      id: _idFactory(),
-      name: trimmedName,
-      description: description.trim(),
-      filePath: path,
-      durationMs: _pendingDurationMs,
-      createdAt: _clock().toUtc(),
-    );
+
+    _isSaving = true;
+    final generation = _generation;
+    final durationMs = _pendingDurationMs;
     try {
-      _scenarios = await _store.upsert(scenario);
-    } catch (error) {
-      _error = RecordingError.saveFailed;
+      await stopPreview();
+      if (_isDisposed ||
+          generation != _generation ||
+          _pendingFilePath != path) {
+        return null;
+      }
+
+      final scenario = VoiceScenario(
+        id: _idFactory(),
+        name: trimmedName,
+        description: description.trim(),
+        filePath: path,
+        durationMs: durationMs,
+        createdAt: _clock().toUtc(),
+      );
+
+      // Clear pending ownership before persisting so concurrent dispose() or
+      // cancelRecording() cannot delete the file once upsert begins.
+      _pendingFilePath = null;
+      try {
+        final updated = await _store.upsert(scenario);
+        if (_isDisposed || generation != _generation) {
+          return scenario;
+        }
+        _scenarios = updated;
+      } catch (error) {
+        if (!_isDisposed && generation == _generation) {
+          _pendingFilePath = path;
+          _error = RecordingError.saveFailed;
+          _safeNotify();
+        }
+        return null;
+      }
+
+      _pendingDurationMs = 0;
+      _elapsed = Duration.zero;
+      _phase = ManagerPhase.list;
       _safeNotify();
-      return null;
+      return scenario;
+    } finally {
+      _isSaving = false;
     }
-    _pendingFilePath = null;
-    _pendingDurationMs = 0;
-    _elapsed = Duration.zero;
-    _phase = ManagerPhase.list;
-    _safeNotify();
-    return scenario;
   }
 
   /// Renames / re-describes an existing scenario.
@@ -524,11 +563,12 @@ class VoiceScriptManagerController extends ChangeNotifier {
     _safeNotify();
   }
 
-  /// Deletes a scenario and stops its preview if it is playing.
+  /// Deletes a scenario and stops its preview if it is playing or starting.
   Future<void> delete(String id) async {
-    if (_previewingId == id) {
+    if (_previewingId == id || _pendingPreviewId == id) {
       await stopPreview();
     }
+    if (_isDisposed) return;
     _scenarios = await _store.delete(id);
     _safeNotify();
   }

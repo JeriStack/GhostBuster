@@ -46,9 +46,9 @@ selected voice plays (recorded file **or** bundled persona asset) -> `hang up`
 
 ## 4. Permissions, Dependencies & Privacy
 
-- **Android permission:** `RECORD_AUDIO` in `frontend-client/android/app/src/main/AndroidManifest.xml`.
-  Denied and permanently-denied states surface localized messages; permanently
-  denied directs the user to system settings.
+- **Android permissions:** `RECORD_AUDIO` (on-demand for recording), `MODIFY_AUDIO_SETTINGS` (in-call speaker/earpiece routing), and `VIBRATE` (ringing vibration) in `frontend-client/android/app/src/main/AndroidManifest.xml`, with `android:allowBackup="false"` and zero `INTERNET` permission in release builds.
+  Denied and permanently-denied microphone states surface localized messages;
+  permanently denied directs the user to system settings via an **Open Settings** CTA.
 - **Dependencies:** `record`, `path_provider`, `shared_preferences`, `permission_handler`.
 - **Privacy:** Recordings never leave the device and are stored in app-private
   storage (not the bundled asset directory, not a public/shared directory).
@@ -66,3 +66,4 @@ selected voice plays (recorded file **or** bundled persona asset) -> `hang up`
   - `voice_script_manager_controller_test.dart` — permissions, record/stop/save, retake/cancel, preview, delete, missing/empty file, persistence.
   - `call_provider_recorded_voice_test.dart` — selecting a recording plays the file (not the asset), fallback, mid-call guards.
   - `voice_script_manager_widget_test.dart` — empty state, record->save rendering, delete-with-confirm.
+  - `v24_voice_manager_hardening_test.dart` — `permission_handler` Open Settings flow, temp `.m4a` cleanup, `Stopwatch` duration, preview completion, serialized store mutations, save/delete races, and setup readiness/Clear CTA.

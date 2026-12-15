@@ -510,6 +510,81 @@ void main() {
       expect(await localController.previewScenario(scenario), isFalse);
       expect(localController.previewingId, isNull);
     });
+
+    test(
+        'save stops active review preview and guards concurrent double-tap saves',
+        () async {
+      final gatedAudio = _GatedAudioService();
+      var idCounter = 0;
+      final localController = VoiceScriptManagerController(
+        recorder: recorder,
+        store: VoiceScenarioStore(
+          backend: _DelayedMetadataBackend(),
+          storage: FakeRecordingFileStorage(directory: tempDir.path),
+        ),
+        audio: gatedAudio,
+        idFactory: () => 'saved_${idCounter++}',
+      );
+      addTearDown(localController.dispose);
+
+      await localController.load();
+      await localController.startRecording();
+      await localController.stopRecording();
+      await localController.previewPending();
+      expect(localController.previewingId, '__pending__');
+      expect(gatedAudio.isPreviewPlaying, isTrue);
+
+      final stopGate = Completer<void>();
+      gatedAudio.stopPreviewGate = stopGate;
+      final firstSave = localController.save(name: 'Excuse clip');
+      final secondSave = localController.save(name: 'Excuse clip');
+      await pumpEventQueue();
+      stopGate.complete();
+
+      final results = await Future.wait([firstSave, secondSave]);
+      expect(results[0], isNotNull);
+      expect(results[1], isNull);
+      expect(gatedAudio.isPreviewPlaying, isFalse);
+      expect(localController.previewingId, isNull);
+      expect(localController.phase, ManagerPhase.list);
+      expect(localController.scenarios, hasLength(1));
+    });
+
+    test(
+        'delete stops an in-flight previewScenario before it finishes starting',
+        () async {
+      final playGate = Completer<void>();
+      final slowAudio = _GatedAudioService();
+      final fakeStorage = FakeRecordingFileStorage(directory: tempDir.path);
+      final scenario =
+          makeScenario(id: 's_del', filePath: '${tempDir.path}/s_del.m4a');
+      fakeStorage.existing.add(scenario.filePath);
+      final localStore = VoiceScenarioStore(
+        backend: _DelayedMetadataBackend(),
+        storage: fakeStorage,
+      );
+      await localStore.upsert(scenario);
+
+      final localController = VoiceScriptManagerController(
+        recorder: recorder,
+        store: localStore,
+        audio: slowAudio,
+      );
+      addTearDown(localController.dispose);
+
+      await localController.load();
+      final previewFuture = localController.previewScenario(scenario);
+      // Delete immediately while audioExists/playPreviewFile is still in flight.
+      await localController.delete('s_del');
+      if (!playGate.isCompleted) playGate.complete();
+      final started = await previewFuture;
+
+      expect(started, isFalse);
+      expect(localController.previewingId, isNull);
+      expect(slowAudio.isPreviewPlaying, isFalse);
+      expect(slowAudio.log, contains('stopPreview'));
+      expect(localController.scenarios, isEmpty);
+    });
   });
 
   group('VoiceScenarioStore mutation serialization', () {

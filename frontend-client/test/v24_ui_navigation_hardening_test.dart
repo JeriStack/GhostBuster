@@ -703,5 +703,92 @@ void main() {
         ),
       );
     });
+
+    testWidgets(
+        'ScreenPreviewHost localizes built-in landlord and work_boss names across countdown, incoming, active, and ended screens',
+        (tester) async {
+      final provider = CallProvider(
+        audioService: RecordingAudioService(),
+        screenWake: _NoOpScreenWake(),
+        assetProbe: _allAssetsPresent,
+        vibrationController: _NoOpVibration(),
+      );
+      addTearDown(provider.dispose);
+
+      final landlord =
+          CallerPersona.defaultPersonas.firstWhere((p) => p.id == 'landlord');
+      provider.setPersona(landlord);
+
+      await tester.pumpWidget(
+        _wrapScreen(
+          provider: provider,
+          locale: const Locale('tl'),
+          child: const ScreenPreviewHost(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final expectedLandlordTl =
+          AppLocalizations.of(tester.element(find.byType(ScreenPreviewHost)))!
+              .personaLandlord;
+      expect(expectedLandlordTl, isNot('Landlord (Maintenance)'));
+
+      provider.startCountdown();
+      await tester.pump();
+      expect(find.textContaining(expectedLandlordTl), findsWidgets);
+
+      provider.triggerRinging();
+      await tester.pump();
+      expect(find.text(expectedLandlordTl), findsOneWidget);
+
+      provider.answerCall();
+      await tester.pump();
+      expect(find.text(expectedLandlordTl), findsOneWidget);
+
+      provider.endCall();
+      await tester.pump();
+      expect(find.textContaining(expectedLandlordTl), findsOneWidget);
+    });
+
+    testWidgets(
+        'audio_warning_record_voice_cta meets 48dp touch target with warningText contrast and 360dp language chips center cleanly',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final provider = CallProvider(
+        audioService: RecordingAudioService(),
+        screenWake: _NoOpScreenWake(),
+        // Simulate missing peer voice asset so warning banner + CTA render.
+        assetProbe: (path) async => path.contains('ringtone'),
+        vibrationController: _NoOpVibration(),
+      );
+      addTearDown(provider.dispose);
+
+      await tester.pumpWidget(
+        _wrapScreen(
+          provider: provider,
+          theme: GhostTheme.light(),
+          child: const StealthTriggerScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final ctaFinder = find.byKey(const Key('audio_warning_record_voice_cta'));
+      await tester.ensureVisible(ctaFinder);
+      final ctaSize = tester.getSize(ctaFinder);
+      expect(ctaSize.height, greaterThanOrEqualTo(48));
+
+      final ctaButton = tester.widget<TextButton>(ctaFinder);
+      expect(
+        ctaButton.style?.foregroundColor?.resolve(<WidgetState>{}),
+        GhostPalette.light.warningText,
+      );
+
+      final cebuanoText = tester.widget<Text>(find.text('Cebuano / Bisaya'));
+      expect(cebuanoText.textAlign, TextAlign.center);
+    });
   });
 }

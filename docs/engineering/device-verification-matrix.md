@@ -76,14 +76,14 @@ Detailed feature specification: [Voice Script Manager](../features/voice-script-
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **A11Y-01** | **TalkBack / VoiceOver Traversal:** Navigate Setup, Stealth Blackout Mode, Countdown, Incoming Call, Active Call (including dimmed proximity shield announcement `semanticsProximityScreenDimmed`), and Voice Script Manager with screen reader enabled. All interactive controls announce clear, localized labels. | | | | |
 | **A11Y-02** | **`2.0×` Font Scaling:** Set system Display/Font Size to maximum (`2.0×`). Verify zero clipped labels, zero overlapping buttons, and zero RenderFlex overflows across all primary screens. | | | | |
-| **A11Y-03** | **Trilingual Switching (`en` / `tl` / `ceb`):** Switch UI language between English, Tagalog, and Cebuano/Bisaya (179 ARB keys at 100% parity) and verify labels, dialogs, and offline scripts update accurately. | | | | |
+| **A11Y-03** | **Trilingual Switching (`en` / `tl` / `ceb`):** Switch UI language between English, Tagalog, and Cebuano/Bisaya (190 ARB keys at 100% parity) and verify labels, dialogs, and offline scripts update accurately. | | | | |
 
 ### 2.7 Privacy, Branding & Release Artifact Verification
 
 | ID | Scenario & Expected Behavior | A1 | A2 | I1 | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **REL-01** | **Airplane Mode End-to-End Test:** Enable Airplane Mode (Wi-Fi & Cellular OFF). Run Setup → Ringtone Preview → Stealth Blackout → Countdown → Incoming → Answer → DTMF → Hang Up → Voice Recording. Entire flow succeeds with zero network errors. | | | | |
-| **REL-02** | **`aapt2 dump permissions` Zero-`INTERNET` Check:** Inspect the signed release APK/AAB (see commands in [Release & Signing Runbook](release-and-signing.md)). Confirm `android.permission.RECORD_AUDIO` is present and `android.permission.INTERNET` is **absent**. | | | | |
+| **REL-02** | **`aapt2 dump permissions` Zero-`INTERNET` Check:** Inspect the signed release APK/AAB (see commands in [Release & Signing Runbook](release-and-signing.md)). Confirm only `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, and `VIBRATE` are declared (with `allowBackup="false"`) and `android.permission.INTERNET` / `ACCESS_NETWORK_STATE` are **absent**. | | | | |
 | **REL-03** | **Mascot Adaptive Icon & Dark Launch Splash:** Install the signed release APK (`app-release.apk` or ABI split). Verify the GhostBuster mascot launcher icon (`#0B0D12` adaptive background across circle/squircle/rounded-square OEM masks) and cold-start dark launch splash (`launch_mascot.png` on `#0B0D12`) show zero white flash. | | | | |
 
 ---

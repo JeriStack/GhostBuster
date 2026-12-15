@@ -44,7 +44,7 @@ class PersonaBase(BaseModel):
     number: str = Field(..., min_length=3, max_length=50)
     relationship: str = Field(default="Emergency contact", max_length=100)
     voice_style: str = Field(default="PANICKED", max_length=50)
-    ringtone: str = Field(default="containment", max_length=50)
+    ringtone: str = Field(default="telephone", max_length=50)
     audio_asset: Optional[str] = None
 
 

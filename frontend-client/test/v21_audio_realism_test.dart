@@ -77,8 +77,9 @@ void main() {
       final ctx = ringtone.lastAudioContext;
       expect(ctx, isNotNull);
       expect(ctx!.android.isSpeakerphoneOn, isTrue);
-      expect(ctx.android.usageType, AndroidUsageType.notificationRingtone);
-      expect(ctx.android.contentType, AndroidContentType.sonification);
+      expect(ctx.android.audioMode, AndroidAudioMode.normal);
+      expect(ctx.android.usageType, AndroidUsageType.media);
+      expect(ctx.android.contentType, AndroidContentType.music);
       expect(ctx.android.audioFocus, AndroidAudioFocus.gainTransient);
       expect(ctx.iOS.category, AVAudioSessionCategory.playback);
       expect(ringtone.lastReleaseMode, ReleaseMode.loop);

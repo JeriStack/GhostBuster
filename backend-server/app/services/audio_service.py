@@ -22,11 +22,18 @@ class ConsentRequiredError(ValueError):
 class AudioBackendService:
     """Service interfacing with backend-tools voice synthesis scripts."""
 
-    ROOT_DIR = Path(__file__).resolve().parent.parent.parent.parent
+    BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
+    ROOT_DIR = BACKEND_DIR.parent
     TTS_SCRIPT = ROOT_DIR / "backend-tools" / "scripts" / "text_to_speech.py"
-    OUTPUT_DIR = ROOT_DIR / "output_assets"
     _VALID_BASENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
     _ALLOWED_EXTENSIONS = {"", ".wav", ".mp3"}
+
+    @classmethod
+    def _resolve_output_dir(cls) -> Path:
+        configured = Path(settings.audio_output_dir)
+        if configured.is_absolute():
+            return configured
+        return (cls.BACKEND_DIR / configured).resolve()
 
     @classmethod
     def _normalize_output_filename(cls, raw_filename: Optional[str], text: str) -> str:
@@ -64,8 +71,7 @@ class AudioBackendService:
             )
 
         filename = cls._normalize_output_filename(request.output_filename, request.text)
-        cls.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        output_file = cls.OUTPUT_DIR / filename
+        output_file = cls._resolve_output_dir() / filename
 
         # Invoke the backend-tools TTS script
         cmd = [
