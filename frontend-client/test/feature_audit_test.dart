@@ -361,7 +361,10 @@ void main() {
       expect(find.text('01:00'), findsOneWidget);
 
       await tapText(tester, 'Preview incoming call screen');
-      await tapText(tester, 'TAP TO ANSWER');
+      final answerCall = find.byIcon(Icons.call_rounded);
+      await tester.ensureVisible(answerCall);
+      await tester.tap(answerCall);
+      await tester.pumpAndSettle();
       final endCall = find.byIcon(Icons.call_end_rounded);
       await tester.ensureVisible(endCall);
       await tester.tap(endCall);
@@ -429,25 +432,24 @@ void main() {
       await tapText(tester, 'CANCEL');
     });
 
-    testWidgets('Script button hides and shows the script card',
+    testWidgets(
+        'Active call screen omits legacy script card and shows live muted status',
         (tester) async {
       await pumpApp(tester);
       provider.triggerRinging();
       provider.answerCall();
       await tester.pump();
-      expect(find.text('EMERGENCY SCRIPT'), findsOneWidget);
-
-      final scriptButton = find.text('Script');
-      await tester.ensureVisible(scriptButton);
-      await tester.tap(scriptButton);
-      await tester.pump();
       expect(find.text('EMERGENCY SCRIPT'), findsNothing);
-      expect(find.text('Connected'), findsOneWidget);
+      expect(find.text('Script'), findsNothing);
+      expect(find.text('00:00'), findsOneWidget);
 
-      await tester.ensureVisible(scriptButton);
-      await tester.tap(scriptButton);
+      final muteButton = find.text('Mute');
+      await tester.ensureVisible(muteButton);
+      await tester.tap(muteButton);
       await tester.pump();
-      expect(find.text('EMERGENCY SCRIPT'), findsOneWidget);
+      expect(find.text('Muted'), findsOneWidget);
+      expect(find.text('Unmute'), findsOneWidget);
+
       provider.endCall();
       await tester.pump();
     });

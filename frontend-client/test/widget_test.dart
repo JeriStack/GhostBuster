@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_client/main.dart';
-import 'package:frontend_client/widgets/slide_button.dart';
 
 void main() {
   testWidgets('setup previews a static countdown with the selected delay', (
@@ -47,15 +46,10 @@ void main() {
     expect(find.text('Incoming call...'), findsOneWidget);
     expect(find.text('Riley Morgan'), findsOneWidget);
 
-    final slideButton = find.byType(SlideButton);
-    await tester.ensureVisible(slideButton);
-    final sliderRect = tester.getRect(slideButton);
-    await tester.dragFrom(
-      Offset(sliderRect.left + 35, sliderRect.center.dy),
-      Offset(sliderRect.width, 0),
-    );
+    final answerButton = find.byIcon(Icons.call_rounded);
+    await tester.ensureVisible(answerButton);
+    await tester.tap(answerButton);
     await tester.pumpAndSettle();
-    expect(find.text('Connected'), findsOneWidget);
     // Phase 9: the live flow shows the provider's real simulated duration,
     // which starts at 00:00 (previously a hard-coded 00:18 placeholder).
     expect(find.text('00:00'), findsOneWidget);
@@ -70,7 +64,7 @@ void main() {
     await tester.pump();
     expect(find.text('1'), findsOneWidget);
 
-    final hideKeypad = find.text('HIDE KEYPAD');
+    final hideKeypad = find.text('Hide Keypad');
     await tester.ensureVisible(hideKeypad);
     await tester.tap(hideKeypad);
     await tester.pump();

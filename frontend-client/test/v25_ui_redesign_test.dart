@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,12 +11,17 @@ import 'package:frontend_client/main.dart';
 import 'package:frontend_client/models/call_state.dart';
 import 'package:frontend_client/providers/call_provider.dart';
 import 'package:frontend_client/providers/voice_script_manager_controller.dart';
+import 'package:frontend_client/screens/active_call_ui.dart';
+import 'package:frontend_client/screens/incoming_call_ui.dart';
 import 'package:frontend_client/screens/stealth_trigger.dart';
 import 'package:frontend_client/services/audio_service.dart';
 import 'package:frontend_client/services/device_services.dart';
 import 'package:frontend_client/services/voice_scenario_store.dart';
 import 'package:frontend_client/theme/app_theme.dart';
+import 'package:frontend_client/widgets/call_screen_components.dart';
+import 'package:frontend_client/widgets/dial_pad_button.dart';
 import 'package:frontend_client/widgets/ghost_logo.dart';
+import 'package:frontend_client/widgets/slide_button.dart';
 import 'package:provider/provider.dart';
 
 import 'helpers/audio_fakes.dart';
@@ -749,5 +755,498 @@ void main() {
         greaterThanOrEqualTo(48.0),
       );
     });
+  });
+
+  group('Task 3 — Hyper-Realistic Incoming & Active Call Screens', () {
+    setUpAll(() async {
+      expect(await loadSdkRoboto(), isTrue);
+    });
+
+    Widget wrapCallScreen(
+      Widget child, {
+      Locale locale = const Locale('en'),
+    }) {
+      return MaterialApp(
+        locale: locale,
+        theme: GhostTheme.dark(),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          FallbackMaterialLocalizationsDelegate(),
+          FallbackCupertinoLocalizationsDelegate(),
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: child,
+      );
+    }
+
+    test('CallSkinStyle uses refined matte realistic call palettes', () {
+      final androidGrad =
+          CallSkinStyle.android.backgroundGradient as LinearGradient?;
+      expect(
+        androidGrad?.colors,
+        const [Color(0xFF12161C), Color(0xFF0A0D11), Color(0xFF060709)],
+      );
+      final iosGrad = CallSkinStyle.ios.backgroundGradient as LinearGradient?;
+      expect(
+        iosGrad?.colors,
+        const [Color(0xFF1B1E24), Color(0xFF101216), Color(0xFF08090B)],
+      );
+
+      for (final style in const [
+        CallSkinStyle.ghostbuster,
+        CallSkinStyle.android,
+        CallSkinStyle.ios,
+      ]) {
+        expect(style.controlFill, const Color(0x1FFFFFFF));
+        expect(style.controlSelectedFill, const Color(0xFFF4F6F8));
+        expect(style.controlSelectedForeground, const Color(0xFF0B0D0F));
+        expect(style.controlBorder, const Color(0x1FFFFFFF));
+        expect(style.accentRed, const Color(0xFFEA4335));
+        expect(style.answerButtonFill, const Color(0xFF1E8E3E));
+        expect(style.answerButtonForeground, Colors.white);
+      }
+    });
+
+    testWidgets(
+        'IncomingCallScreen renders identity, non-glowing avatar, and side-by-side Decline/Answer without slider clutter',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final semantics = tester.ensureSemantics();
+      try {
+        var answered = 0;
+        var declined = 0;
+
+        await tester.pumpWidget(
+          wrapCallScreen(
+            IncomingCallScreen(
+              callerName: 'Riley Morgan',
+              callerNumber: '+1 (555) 234-5678',
+              avatarBadge: 'RM',
+              onAnswer: () => answered++,
+              onDecline: () => declined++,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Incoming call...'), findsOneWidget);
+        expect(find.text('Riley Morgan'), findsOneWidget);
+        expect(find.text('+1 (555) 234-5678'), findsOneWidget);
+        expect(find.text('Decline'), findsOneWidget);
+        expect(find.text('Answer'), findsOneWidget);
+
+        // Zero SlideButton or TAP TO ANSWER / SLIDE TO ANSWER clutter.
+        expect(find.byType(SlideButton), findsNothing);
+        expect(find.text('SLIDE TO ANSWER'), findsNothing);
+        expect(find.text('TAP TO ANSWER'), findsNothing);
+
+        // Non-glowing CallAvatar (no BoxShadow even when showHalo is passed).
+        final avatarContainer = tester.widget<Container>(
+          find.descendant(
+            of: find.byType(CallAvatar),
+            matching: find.byType(Container),
+          ),
+        );
+        final avatarBox = avatarContainer.decoration! as BoxDecoration;
+        expect(avatarBox.boxShadow, isNull);
+
+        // Side-by-side circular Decline & Answer share exact same dy center and >= 48dp targets.
+        final declineIcon = find.byIcon(Icons.call_end_rounded);
+        final answerIcon = find.byIcon(Icons.call_rounded);
+        expect(declineIcon, findsOneWidget);
+        expect(answerIcon, findsOneWidget);
+
+        final declineCenter = tester.getCenter(declineIcon);
+        final answerCenter = tester.getCenter(answerIcon);
+        expect((declineCenter.dy - answerCenter.dy).abs(), lessThan(0.01));
+        expect(declineCenter.dx, lessThan(answerCenter.dx));
+
+        final declineSemantic = find.bySemanticsLabel('Decline call');
+        final answerSemantic = find.bySemanticsLabel('Answer call');
+        expect(declineSemantic, findsOneWidget);
+        expect(answerSemantic, findsOneWidget);
+        expect(tester.getSize(declineSemantic).width, greaterThanOrEqualTo(48));
+        expect(
+          tester.getSize(declineSemantic).height,
+          greaterThanOrEqualTo(48),
+        );
+        expect(tester.getSize(answerSemantic).width, greaterThanOrEqualTo(48));
+        expect(tester.getSize(answerSemantic).height, greaterThanOrEqualTo(48));
+
+        await tester.tap(answerIcon);
+        await tester.pump();
+        expect(answered, 1);
+
+        await tester.tap(declineIcon);
+        await tester.pump();
+        expect(declined, 1);
+      } finally {
+        semantics.dispose();
+      }
+    });
+
+    testWidgets(
+        'CallAvatar suppresses boxShadow halo even when showHalo is true',
+        (tester) async {
+      await tester.pumpWidget(
+        wrapCallScreen(
+          const Scaffold(
+            body: Center(
+              child: CallAvatar(
+                diameter: 96,
+                badge: 'RM',
+                showHalo: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final container = tester.widget<Container>(
+        find.descendant(
+          of: find.byType(CallAvatar),
+          matching: find.byType(Container),
+        ),
+      );
+      final decoration = container.decoration! as BoxDecoration;
+      expect(decoration.boxShadow, isNull);
+    });
+
+    testWidgets(
+        'ActiveCallScreen renders 3 aligned controls, tabular duration, muted status, and zero script card',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.0;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await tester.pumpWidget(
+        wrapCallScreen(
+          ActiveCallScreen(
+            callerName: 'Riley Morgan',
+            script: 'Legacy script must not render on active call screen.',
+            durationText: '01:05',
+            isMuted: true,
+            onEndCall: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Riley Morgan'), findsOneWidget);
+      expect(find.text('01:05'), findsOneWidget);
+      expect(find.text('Muted'), findsOneWidget);
+
+      // No EmergencyScriptCard, no Script button, no bright green Connected header.
+      expect(find.byType(EmergencyScriptCard), findsNothing);
+      expect(find.text('EMERGENCY SCRIPT'), findsNothing);
+      expect(find.text('Script'), findsNothing);
+      expect(find.text('Connected'), findsNothing);
+
+      // Tabular duration text style.
+      final durationWidget = tester.widget<Text>(find.text('01:05'));
+      expect(
+        durationWidget.style?.fontFeatures,
+        contains(const FontFeature.tabularFigures()),
+      );
+
+      // Exactly 3 CallControlButton widgets sharing the exact same dy center.
+      final controls = find.byType(CallControlButton);
+      expect(controls, findsNWidgets(3));
+      final centers = [
+        for (var i = 0; i < 3; i++) tester.getCenter(controls.at(i)).dy,
+      ];
+      expect(
+        centers.every((dy) => (dy - centers.first).abs() < 0.01),
+        isTrue,
+        reason: 'Expected all 3 CallControlButtons on 1 row, got $centers',
+      );
+    });
+
+    testWidgets(
+        'ActiveCallScreen keypad hides avatar, dials 25+ digits without overflow, and backspace removes only last digit',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final dialed = <String>[];
+
+      await tester.pumpWidget(
+        wrapCallScreen(
+          ActiveCallScreen(
+            callerName: 'Riley Morgan',
+            script: '',
+            durationText: '00:12',
+            onEndCall: () {},
+            onDialDigit: dialed.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Avatar visible before keypad opens.
+      expect(find.byType(CallAvatar), findsOneWidget);
+
+      // Open keypad.
+      await tester.tap(find.byIcon(Icons.dialpad_rounded));
+      await tester.pumpAndSettle();
+
+      // Avatar hidden, 12 dial buttons shown, backspace hidden while empty.
+      expect(find.byType(CallAvatar), findsNothing);
+      expect(find.byType(DialPadButton), findsNWidgets(12));
+      expect(
+          find.byKey(const Key('active_call_dialed_digits')), findsOneWidget);
+      expect(
+        find.byKey(const Key('active_call_keypad_backspace')),
+        findsNothing,
+      );
+
+      // Dial 26 digits across all rows.
+      const sequence = [
+        '1',
+        '2',
+        '3',
+        '4',
+        '5',
+        '6',
+        '7',
+        '8',
+        '9',
+        '*',
+        '0',
+        '#',
+        '1',
+        '2',
+        '3',
+        '4',
+        '5',
+        '6',
+        '7',
+        '8',
+        '9',
+        '0',
+        '1',
+        '2',
+        '3',
+        '4',
+      ];
+      for (final d in sequence) {
+        final btn = find.widgetWithText(DialPadButton, d);
+        await tester.ensureVisible(btn);
+        await tester.tap(btn);
+        await tester.pump();
+      }
+
+      expect(tester.takeException(), isNull);
+      expect(dialed, equals(sequence));
+
+      final digitsText = tester.widget<Text>(
+        find.byKey(const Key('active_call_dialed_digits')),
+      );
+      expect(digitsText.data, equals(sequence.join()));
+
+      // Backspace button meets >= 48dp and removes only the last digit.
+      final backspace = find.byKey(const Key('active_call_keypad_backspace'));
+      expect(backspace, findsOneWidget);
+      expect(tester.getSize(backspace).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(backspace).height, greaterThanOrEqualTo(48));
+
+      await tester.tap(backspace);
+      await tester.pump();
+
+      final afterBackspace = tester.widget<Text>(
+        find.byKey(const Key('active_call_dialed_digits')),
+      );
+      expect(
+        afterBackspace.data,
+        equals(sequence.sublist(0, sequence.length - 1).join()),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'ActiveCallScreen proximity cheek-guard covers open keypad in opaque black and blocks keypad taps',
+        (tester) async {
+      final dialed = <String>[];
+      var isNear = false;
+      late StateSetter setHostState;
+
+      await tester.pumpWidget(
+        wrapCallScreen(
+          StatefulBuilder(
+            builder: (context, setState) {
+              setHostState = setState;
+              return ActiveCallScreen(
+                callerName: 'Riley Morgan',
+                script: '',
+                durationText: '00:25',
+                isProximityNear: isNear,
+                onEndCall: () {},
+                onDialDigit: dialed.add,
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open keypad first.
+      await tester.tap(find.byIcon(Icons.dialpad_rounded));
+      await tester.pumpAndSettle();
+      expect(find.byType(DialPadButton), findsNWidgets(12));
+
+      // Trigger proximity near while keypad is open.
+      setHostState(() => isNear = true);
+      await tester.pump();
+
+      final shield =
+          find.byKey(const ValueKey<String>('active_call_proximity_shield'));
+      expect(shield, findsOneWidget);
+      final shieldBox = tester.widget<ColoredBox>(
+        find.descendant(of: shield, matching: find.byType(ColoredBox)),
+      );
+      expect(shieldBox.color, Colors.black);
+
+      // Tapping keypad digit '5' while near must be absorbed.
+      await tester.tap(
+        find.widgetWithText(DialPadButton, '5'),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+      expect(dialed, isEmpty);
+    });
+
+    testWidgets(
+        'ActiveCallScreen adapts End Call shape: 84x64 pill on Android vs 70x70 circle on iOS',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      try {
+        await tester.pumpWidget(
+          wrapCallScreen(
+            ActiveCallScreen(
+              callerName: 'Riley Morgan',
+              onEndCall: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final androidEndSize = tester.getSize(
+          find
+              .ancestor(
+                of: find.byIcon(Icons.call_end_rounded),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(androidEndSize, const Size(84, 64));
+
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        await tester.pumpWidget(
+          wrapCallScreen(
+            ActiveCallScreen(
+              callerName: 'Riley Morgan',
+              onEndCall: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final iosEndSize = tester.getSize(
+          find
+              .ancestor(
+                of: find.byIcon(Icons.call_end_rounded),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(iosEndSize, const Size(70, 70));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    for (final platform in const [TargetPlatform.android, TargetPlatform.iOS]) {
+      for (final code in const ['en', 'tl', 'ceb']) {
+        testWidgets(
+            'IncomingCallScreen & ActiveCallScreen fit 320x568 @ 2.0x in $code on ${platform.name}',
+            (tester) async {
+          debugDefaultTargetPlatformOverride = platform;
+          tester.view.physicalSize = const Size(320, 568);
+          tester.view.devicePixelRatio = 1.0;
+          tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+          addTearDown(tester.view.reset);
+          addTearDown(
+            tester.platformDispatcher.clearTextScaleFactorTestValue,
+          );
+
+          try {
+            await tester.pumpWidget(
+              wrapCallScreen(
+                IncomingCallScreen(
+                  callerName: 'Landlord (Maintenance)',
+                  callerNumber: '+63 917 555 0199',
+                  avatarBadge: 'LM',
+                  onAnswer: () {},
+                  onDecline: () {},
+                ),
+                locale: Locale(code),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(
+              tester.takeException(),
+              isNull,
+              reason: 'IncomingCallScreen $code ${platform.name}',
+            );
+
+            await tester.pumpWidget(
+              wrapCallScreen(
+                ActiveCallScreen(
+                  callerName: 'Landlord (Maintenance)',
+                  script: '',
+                  durationText: '01:23',
+                  isMuted: true,
+                  avatarBadge: 'LM',
+                  onEndCall: () {},
+                  onDialDigit: (_) {},
+                ),
+                locale: Locale(code),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(
+              tester.takeException(),
+              isNull,
+              reason: 'ActiveCallScreen $code ${platform.name}',
+            );
+
+            // Also verify open keypad at 320x568 @ 2.0x with dialed digits.
+            final keypadIcon = find.byIcon(Icons.dialpad_rounded);
+            await tester.ensureVisible(keypadIcon);
+            await tester.tap(keypadIcon);
+            await tester.pumpAndSettle();
+            expect(
+              tester.takeException(),
+              isNull,
+              reason: 'ActiveCallScreen keypad $code ${platform.name}',
+            );
+          } finally {
+            debugDefaultTargetPlatformOverride = null;
+          }
+        });
+      }
+    }
   });
 }

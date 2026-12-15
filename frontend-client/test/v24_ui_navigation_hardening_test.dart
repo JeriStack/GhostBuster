@@ -204,7 +204,7 @@ void main() {
 
   group('ActiveCallScreen 360dp single-row controls & 320x568 @ 2.0x wrap', () {
     testWidgets(
-        'at 360x800 @ 1.0x all 4 control buttons share the exact same dy center',
+        'at 360x800 @ 1.0x all 3 control buttons share the exact same dy center',
         (tester) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1.0;
@@ -224,15 +224,15 @@ void main() {
 
       expect(tester.takeException(), isNull);
       final buttons = find.byType(CallControlButton);
-      expect(buttons, findsNWidgets(4));
+      expect(buttons, findsNWidgets(3));
 
       final centers = [
-        for (var i = 0; i < 4; i++) tester.getCenter(buttons.at(i)).dy,
+        for (var i = 0; i < 3; i++) tester.getCenter(buttons.at(i)).dy,
       ];
       expect(
         centers.every((dy) => (dy - centers.first).abs() < 0.01),
         isTrue,
-        reason: 'Expected all 4 buttons on 1 row, got dy centers: $centers',
+        reason: 'Expected all 3 buttons on 1 row, got dy centers: $centers',
       );
     });
 
@@ -257,7 +257,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.byType(CallControlButton), findsNWidgets(4));
+      expect(find.byType(CallControlButton), findsNWidgets(3));
       expect(find.byType(Wrap), findsWidgets);
     });
   });

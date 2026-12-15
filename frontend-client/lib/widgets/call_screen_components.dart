@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../models/call_state.dart';
 
-const callScreenBackground = Color(0xFF0A0D0C);
-const callScreenSurface = Color(0xFF191D20);
-const callScreenBorder = Color(0xFF353B40);
-const callScreenMuted = Color(0xFFA7AFB7);
-const callScreenGreen = Color(0xFF36CF5A);
-const callScreenAnswerGreen = Color(0xFF1E8449);
-const callScreenRed = Color(0xFFE8393B);
+const callScreenBackground = Color(0xFF0A0D11);
+const callScreenSurface = Color(0x1FFFFFFF);
+const callScreenBorder = Color(0x1FFFFFFF);
+const callScreenMuted = Color(0xFFB4BCC7);
+const callScreenGreen = Color(0xFF1E8E3E);
+const callScreenAnswerGreen = Color(0xFF1E8E3E);
+const callScreenRed = Color(0xFFEA4335);
 
 /// Visual tokens for each supported simulated call screen skin.
 @immutable
@@ -61,89 +61,98 @@ class CallSkinStyle {
 
   static const ghostbuster = CallSkinStyle(
     id: CallScreenSkin.ghostbuster,
-    backgroundColor: callScreenBackground,
-    surfaceColor: callScreenSurface,
-    borderColor: callScreenBorder,
-    mutedColor: callScreenMuted,
-    accentGreen: callScreenGreen,
-    answerButtonFill: callScreenAnswerGreen,
+    backgroundColor: Color(0xFF0A0D11),
+    backgroundGradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        Color(0xFF12161C),
+        Color(0xFF0A0D11),
+        Color(0xFF060709),
+      ],
+    ),
+    surfaceColor: Color(0x1FFFFFFF),
+    borderColor: Color(0x1FFFFFFF),
+    mutedColor: Color(0xFFB4BCC7),
+    accentGreen: Color(0xFF1E8E3E),
+    answerButtonFill: Color(0xFF1E8E3E),
     answerButtonForeground: Colors.white,
-    accentRed: callScreenRed,
-    controlFill: callScreenSurface,
-    controlSelectedFill: Color(0xFFE8EAEC),
-    controlSelectedForeground: Colors.black,
-    controlBorder: callScreenBorder,
-    keypadSurface: callScreenSurface,
-    keypadBorder: callScreenBorder,
-    keypadKeyFill: Color(0x33FFFFFF),
-    keypadRadius: 16,
-    scriptCardRadius: 13,
-    avatarDefaultFill: Color(0xFF30353B),
-    avatarDefaultBorder: Color(0x14FFFFFF),
+    accentRed: Color(0xFFEA4335),
+    controlFill: Color(0x1FFFFFFF),
+    controlSelectedFill: Color(0xFFF4F6F8),
+    controlSelectedForeground: Color(0xFF0B0D0F),
+    controlBorder: Color(0x1FFFFFFF),
+    keypadSurface: Colors.transparent,
+    keypadBorder: Colors.transparent,
+    keypadKeyFill: Color(0x1AFFFFFF),
+    keypadRadius: 24,
+    scriptCardRadius: 16,
+    avatarDefaultFill: Color(0xFF232830),
+    avatarDefaultBorder: Color(0x1AFFFFFF),
   );
 
   static const android = CallSkinStyle(
     id: CallScreenSkin.android,
-    backgroundColor: Color(0xFF101521),
+    backgroundColor: Color(0xFF0A0D11),
     backgroundGradient: LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: [
-        Color(0xFF1A2336),
-        Color(0xFF101521),
-        Color(0xFF0B0F18),
+        Color(0xFF12161C),
+        Color(0xFF0A0D11),
+        Color(0xFF060709),
       ],
     ),
-    surfaceColor: Color(0xFF1E2738),
-    borderColor: Color(0xFF314059),
-    mutedColor: Color(0xFFB3C2DC),
-    accentGreen: Color(0xFF4AD979),
-    answerButtonFill: Color(0xFF4AD979),
-    answerButtonForeground: Color(0xFF04210F),
-    accentRed: Color(0xFFD9383A),
-    controlFill: Color(0xFF232E42),
-    controlSelectedFill: Color(0xFFD3E3FD),
-    controlSelectedForeground: Color(0xFF041E49),
-    controlBorder: Color(0xFF384A69),
-    keypadSurface: Color(0xFF1B2434),
-    keypadBorder: Color(0xFF314059),
-    keypadKeyFill: Color(0xFF253247),
+    surfaceColor: Color(0x1FFFFFFF),
+    borderColor: Color(0x1FFFFFFF),
+    mutedColor: Color(0xFFB4BCC7),
+    accentGreen: Color(0xFF1E8E3E),
+    answerButtonFill: Color(0xFF1E8E3E),
+    answerButtonForeground: Colors.white,
+    accentRed: Color(0xFFEA4335),
+    controlFill: Color(0x1FFFFFFF),
+    controlSelectedFill: Color(0xFFF4F6F8),
+    controlSelectedForeground: Color(0xFF0B0D0F),
+    controlBorder: Color(0x1FFFFFFF),
+    keypadSurface: Colors.transparent,
+    keypadBorder: Colors.transparent,
+    keypadKeyFill: Color(0x1AFFFFFF),
     keypadRadius: 24,
-    scriptCardRadius: 20,
-    avatarDefaultFill: Color(0xFF2B3B57),
-    avatarDefaultBorder: Color(0xFF536E99),
+    scriptCardRadius: 16,
+    avatarDefaultFill: Color(0xFF232830),
+    avatarDefaultBorder: Color(0x1AFFFFFF),
   );
 
   static const ios = CallSkinStyle(
     id: CallScreenSkin.ios,
-    backgroundColor: Color(0xFF14161A),
+    backgroundColor: Color(0xFF101216),
     backgroundGradient: LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: [
-        Color(0xFF272B35),
-        Color(0xFF181B21),
-        Color(0xFF0F1115),
+        Color(0xFF1B1E24),
+        Color(0xFF101216),
+        Color(0xFF08090B),
       ],
     ),
-    surfaceColor: Color(0x2BFFFFFF),
-    borderColor: Color(0x26FFFFFF),
-    mutedColor: Color(0xBFFFFFFF),
-    accentGreen: Color(0xFF34C759),
-    answerButtonFill: callScreenAnswerGreen,
+    surfaceColor: Color(0x1FFFFFFF),
+    borderColor: Color(0x1FFFFFFF),
+    mutedColor: Color(0xFFB4BCC7),
+    accentGreen: Color(0xFF1E8E3E),
+    answerButtonFill: Color(0xFF1E8E3E),
     answerButtonForeground: Colors.white,
-    accentRed: Color(0xFFFF3B30),
-    controlFill: Color(0x2BFFFFFF),
-    controlSelectedFill: Colors.white,
-    controlSelectedForeground: Color(0xFF111317),
+    accentRed: Color(0xFFEA4335),
+    controlFill: Color(0x1FFFFFFF),
+    controlSelectedFill: Color(0xFFF4F6F8),
+    controlSelectedForeground: Color(0xFF0B0D0F),
     controlBorder: Color(0x1FFFFFFF),
-    keypadSurface: Color(0x22FFFFFF),
-    keypadBorder: Color(0x24FFFFFF),
-    keypadKeyFill: Color(0x2BFFFFFF),
+    keypadSurface: Colors.transparent,
+    keypadBorder: Colors.transparent,
+    keypadKeyFill: Color(0x1AFFFFFF),
     keypadRadius: 24,
-    scriptCardRadius: 18,
-    avatarDefaultFill: Color(0x33FFFFFF),
-    avatarDefaultBorder: Color(0x2EFFFFFF),
+    scriptCardRadius: 16,
+    avatarDefaultFill: Color(0xFF2A2E37),
+    avatarDefaultBorder: Color(0x1AFFFFFF),
   );
 
   /// Resolves [skinId] to its [CallSkinStyle], safely falling back to
@@ -163,7 +172,7 @@ class CallAvatar extends StatelessWidget {
     this.diameter = 180,
     this.colorValue,
     this.badge,
-    this.defaultFillColor = const Color(0xFF30353B),
+    this.defaultFillColor = const Color(0xFF232830),
     this.borderColor,
     this.showHalo = false,
   });
@@ -173,13 +182,16 @@ class CallAvatar extends StatelessWidget {
   final String? badge;
   final Color defaultFillColor;
   final Color? borderColor;
+
+  /// Retained for backward API compatibility; decorative neon halos are
+  /// suppressed to keep call avatars realistic and matte.
   final bool showHalo;
 
   @override
   Widget build(BuildContext context) {
     final fillColor =
         colorValue != null ? Color(colorValue!) : defaultFillColor;
-    final effectiveBorder = borderColor ?? Colors.white.withValues(alpha: 0.08);
+    final effectiveBorder = borderColor ?? const Color(0x1AFFFFFF);
     final trimmedBadge = badge?.trim();
     final hasBadge = trimmedBadge != null && trimmedBadge.isNotEmpty;
 
@@ -191,19 +203,9 @@ class CallAvatar extends StatelessWidget {
           color: fillColor,
           shape: BoxShape.circle,
           border: Border.all(
-            color:
-                showHalo ? fillColor.withValues(alpha: 0.65) : effectiveBorder,
-            width: showHalo ? 2.5 : 1,
+            color: effectiveBorder,
+            width: 1,
           ),
-          boxShadow: showHalo
-              ? [
-                  BoxShadow(
-                    color: fillColor.withValues(alpha: 0.34),
-                    blurRadius: 28,
-                    spreadRadius: 4,
-                  ),
-                ]
-              : null,
         ),
         child: hasBadge
             ? Padding(
@@ -241,10 +243,10 @@ class CallControlButton extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
     this.semanticsLabel,
-    this.surfaceColor = callScreenSurface,
-    this.selectedColor = const Color(0xFFE8EAEC),
-    this.selectedForegroundColor = Colors.black,
-    this.borderColor = callScreenBorder,
+    this.surfaceColor = const Color(0x1FFFFFFF),
+    this.selectedColor = const Color(0xFFF4F6F8),
+    this.selectedForegroundColor = const Color(0xFF0B0D0F),
+    this.borderColor = const Color(0x1FFFFFFF),
     this.expand = false,
   });
 
@@ -262,7 +264,7 @@ class CallControlButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(12) / 12;
-    final tileWidth = textScale > 1.35 ? 96.0 : 76.0;
+    final tileWidth = textScale > 1.35 ? 104.0 : 76.0;
 
     final content = Column(
       mainAxisSize: MainAxisSize.min,
@@ -270,8 +272,8 @@ class CallControlButton extends StatelessWidget {
         LayoutBuilder(
           builder: (context, constraints) {
             final circleSize = constraints.maxWidth.isFinite
-                ? constraints.maxWidth.clamp(0.0, 66.0)
-                : 66.0;
+                ? constraints.maxWidth.clamp(0.0, 64.0)
+                : 64.0;
             return Container(
               width: circleSize,
               height: circleSize,
@@ -283,18 +285,22 @@ class CallControlButton extends StatelessWidget {
               child: Icon(
                 icon,
                 color: isSelected ? selectedForegroundColor : Colors.white,
-                size: 28,
+                size: 26,
               ),
             );
           },
         ),
-        const SizedBox(height: 9),
+        const SizedBox(height: 8),
         Text(
           label,
           maxLines: textScale > 1.35 ? 2 : 1,
           textAlign: TextAlign.center,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white, fontSize: 12),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w400,
+          ),
         ),
       ],
     );
@@ -303,16 +309,19 @@ class CallControlButton extends StatelessWidget {
       button: true,
       toggled: isSelected,
       label: semanticsLabel ?? label,
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: ExcludeSemantics(
-          child: expand
-              ? content
-              : SizedBox(
-                  width: tileWidth,
-                  child: content,
-                ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: ExcludeSemantics(
+            child: expand
+                ? content
+                : SizedBox(
+                    width: tileWidth,
+                    child: content,
+                  ),
+          ),
         ),
       ),
     );
