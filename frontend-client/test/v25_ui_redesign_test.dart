@@ -9,11 +9,18 @@ import 'package:frontend_client/l10n/app_localizations.dart';
 import 'package:frontend_client/main.dart';
 import 'package:frontend_client/models/call_state.dart';
 import 'package:frontend_client/providers/call_provider.dart';
+import 'package:frontend_client/providers/voice_script_manager_controller.dart';
+import 'package:frontend_client/screens/stealth_trigger.dart';
+import 'package:frontend_client/services/audio_service.dart';
 import 'package:frontend_client/services/device_services.dart';
+import 'package:frontend_client/services/voice_scenario_store.dart';
 import 'package:frontend_client/theme/app_theme.dart';
 import 'package:frontend_client/widgets/ghost_logo.dart';
+import 'package:provider/provider.dart';
 
 import 'helpers/audio_fakes.dart';
+import 'helpers/real_fonts.dart';
+import 'helpers/voice_fakes.dart';
 
 class _NoOpScreenWake implements ScreenWakeController {
   @override
@@ -367,6 +374,348 @@ void main() {
           isNot(contains('on-screen script')),
         );
       }
+    });
+  });
+
+  group('Task 2 — Quiet Utility Setup Screen (StealthTriggerScreen)', () {
+    setUpAll(() async {
+      expect(await loadSdkRoboto(), isTrue);
+    });
+
+    CallProvider makeProvider({
+      AudioServiceBase? audio,
+      AssetProbe? assetProbe,
+    }) {
+      return CallProvider(
+        audioService: audio ?? RecordingAudioService(),
+        screenWake: _NoOpScreenWake(),
+        assetProbe: assetProbe ?? _allAssetsPresent,
+        fileExistsProbe: _allFilesPresent,
+        vibrationController: _NoOpVibration(),
+      );
+    }
+
+    Future<void> pumpSetup(
+      WidgetTester tester, {
+      required CallProvider provider,
+      ThemeController? themeController,
+      Locale? locale,
+      AudioServiceBase? audioService,
+      VoiceScriptManagerController Function()? voiceManagerControllerFactory,
+    }) async {
+      final controller =
+          themeController ?? ThemeController(initialMode: ThemeMode.dark);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<CallProvider>.value(value: provider),
+            ChangeNotifierProvider<ThemeController>.value(value: controller),
+          ],
+          child: Consumer2<CallProvider, ThemeController>(
+            builder: (context, call, theme, _) => MaterialApp(
+              locale: locale ?? call.localeOverride ?? const Locale('en'),
+              theme: GhostTheme.light(),
+              darkTheme: GhostTheme.dark(),
+              themeMode: theme.mode,
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                FallbackMaterialLocalizationsDelegate(),
+                FallbackCupertinoLocalizationsDelegate(),
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              home: StealthTriggerScreen(
+                audioService: audioService,
+                voiceManagerControllerFactory: voiceManagerControllerFactory,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'removes Situation, Voice Script, Script Language, Call Skin, and Bell MT',
+        (tester) async {
+      final provider = makeProvider();
+      addTearDown(provider.dispose);
+
+      await pumpSetup(tester, provider: provider);
+
+      expect(find.text('SITUATION / EVENT'), findsNothing);
+      expect(find.text('VOICE SCRIPT'), findsNothing);
+      expect(find.text('Generate with AI'), findsNothing);
+      expect(find.text('Write my own'), findsNothing);
+      expect(find.text('SCRIPT LANGUAGE'), findsNothing);
+      expect(find.text('Call screen style'), findsNothing);
+      expect(find.byKey(const Key('call_skin_chip_android')), findsNothing);
+      expect(find.byKey(const Key('call_skin_chip_ios')), findsNothing);
+      expect(find.byKey(const Key('call_skin_chip_ghostbuster')), findsNothing);
+      expect(find.text('PREVIEW'), findsNothing);
+
+      // Zero Bell MT fontFamily anywhere in the widget tree or source file.
+      final setupContext = tester.element(find.byType(StealthTriggerScreen));
+      final theme = Theme.of(setupContext);
+      expect(theme.textTheme.bodyMedium?.fontFamily, isNot('Bell MT'));
+      final source =
+          File('lib/screens/stealth_trigger.dart').readAsStringSync();
+      expect(source, isNot(contains('Bell MT')));
+
+      // Compact header displays GhostBuster wordmark and 26px logo.
+      expect(find.text('GhostBuster'), findsOneWidget);
+      final logo = tester.widget<GhostLogo>(find.byType(GhostLogo));
+      expect(logo.width, 26);
+    });
+
+    testWidgets(
+        'pinned bottom dock keeps Arm and Stealth Blackout visible at 360x800 without scrolling',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final provider = makeProvider();
+      addTearDown(provider.dispose);
+
+      await pumpSetup(tester, provider: provider);
+
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      expect(scaffold.bottomNavigationBar, isNotNull);
+
+      final armFinder = find.text('ARM STEALTH MODE');
+      final blackoutFinder = find.byKey(const Key('stealth_blackout_button'));
+      expect(armFinder, findsOneWidget);
+      expect(blackoutFinder, findsOneWidget);
+
+      // Both dock controls are strictly within the initial 800px viewport.
+      final armRect = tester.getRect(armFinder);
+      final blackoutRect = tester.getRect(blackoutFinder);
+      expect(armRect.top, greaterThanOrEqualTo(0));
+      expect(armRect.bottom, lessThanOrEqualTo(800));
+      expect(blackoutRect.top, greaterThanOrEqualTo(0));
+      expect(blackoutRect.bottom, lessThanOrEqualTo(800));
+      expect(blackoutRect.width, greaterThanOrEqualTo(48));
+      expect(blackoutRect.height, greaterThanOrEqualTo(48));
+
+      final armButton = find.ancestor(
+        of: armFinder,
+        matching: find.byType(FilledButton),
+      );
+      expect(tester.getSize(armButton).height, greaterThanOrEqualTo(52));
+    });
+
+    for (final code in ['en', 'tl', 'ceb']) {
+      testWidgets(
+          'renders pinned dock and all Setup sections with zero overflow at 320x568 @ 2.0x in $code',
+          (tester) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1.0;
+        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        final provider = makeProvider(assetProbe: (_) async => false);
+        provider.unlockEasterEgg();
+        provider.selectRecordedVoice(
+          scenarioId: 'rec_1',
+          filePath: '/tmp/mom.m4a',
+          scenarioName: 'Mom Call',
+        );
+        addTearDown(provider.dispose);
+
+        await pumpSetup(tester, provider: provider, locale: Locale(code));
+        expect(tester.takeException(), isNull, reason: 'initial render $code');
+
+        final blackoutFinder = find.byKey(const Key('stealth_blackout_button'));
+        expect(blackoutFinder, findsOneWidget);
+        expect(tester.getRect(blackoutFinder).bottom, lessThanOrEqualTo(568));
+
+        for (final key in const [
+          Key('ringtone_preview_button'),
+          Key('clear_recorded_voice_button'),
+          Key('easter_egg_pack_switch'),
+          Key('ringing_timeout_chip_0'),
+          Key('auto_end_voice_switch'),
+        ]) {
+          final finder = find.byKey(key);
+          expect(finder, findsOneWidget, reason: '$key in $code');
+          await tester.ensureVisible(finder);
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: '$key scroll $code');
+        }
+      });
+    }
+
+    testWidgets(
+        'header Language & 3-option Theme pickers meet >=48dp touch targets and keep readable dock contrast',
+        (tester) async {
+      final provider = makeProvider();
+      final themeController = ThemeController(initialMode: ThemeMode.system);
+      addTearDown(provider.dispose);
+      addTearDown(themeController.dispose);
+
+      await pumpSetup(
+        tester,
+        provider: provider,
+        themeController: themeController,
+      );
+
+      final langBtn = find.byTooltip('Language');
+      final themeBtn = find.byTooltip('Theme');
+      expect(langBtn, findsOneWidget);
+      expect(themeBtn, findsOneWidget);
+      expect(tester.getSize(langBtn).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(langBtn).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(themeBtn).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(themeBtn).height, greaterThanOrEqualTo(48));
+
+      // System mode uses outlined brightness_auto icon.
+      expect(find.byIcon(Icons.brightness_auto_outlined), findsOneWidget);
+
+      // Switch to Light via 3-option picker.
+      await tester.tap(themeBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('Device setting'), findsOneWidget);
+      expect(find.text('Light'), findsOneWidget);
+      expect(find.text('Dark'), findsOneWidget);
+      await tester.tap(find.text('Light'));
+      await tester.pumpAndSettle();
+      expect(themeController.mode, ThemeMode.light);
+      expect(find.byIcon(Icons.light_mode_outlined), findsOneWidget);
+
+      // Verify Light dock button uses GhostPalette.light.accent / onAccent.
+      final lightArmBtn = tester.widget<FilledButton>(
+        find.ancestor(
+          of: find.text('ARM STEALTH MODE'),
+          matching: find.byType(FilledButton),
+        ),
+      );
+      expect(
+        lightArmBtn.style?.backgroundColor?.resolve(<WidgetState>{}),
+        GhostPalette.light.accent,
+      );
+      expect(
+        lightArmBtn.style?.foregroundColor?.resolve(<WidgetState>{}),
+        GhostPalette.light.onAccent,
+      );
+
+      // Switch to Dark via 3-option picker.
+      await tester.tap(themeBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Dark'));
+      await tester.pumpAndSettle();
+      expect(themeController.mode, ThemeMode.dark);
+      expect(find.byIcon(Icons.dark_mode_outlined), findsOneWidget);
+
+      final darkArmBtn = tester.widget<FilledButton>(
+        find.ancestor(
+          of: find.text('ARM STEALTH MODE'),
+          matching: find.byType(FilledButton),
+        ),
+      );
+      expect(
+        darkArmBtn.style?.backgroundColor?.resolve(<WidgetState>{}),
+        GhostPalette.dark.accent,
+      );
+      expect(
+        darkArmBtn.style?.foregroundColor?.resolve(<WidgetState>{}),
+        GhostPalette.dark.onAccent,
+      );
+
+      // Language picker switches locale cleanly.
+      await tester.tap(langBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('Device language'), findsOneWidget);
+      expect(find.text('English'), findsOneWidget);
+      expect(find.text('Tagalog'), findsOneWidget);
+      expect(find.text('Cebuano / Bisaya'), findsOneWidget);
+      await tester.tap(find.text('Cebuano / Bisaya'));
+      await tester.pumpAndSettle();
+      expect(provider.localeOverride, const Locale('ceb'));
+      expect(find.text('ANDAMA ANG TAGO NGA MODE'), findsOneWidget);
+    });
+
+    testWidgets(
+        'displays selectedVoiceScenarioName in Audio group and Clear removes it',
+        (tester) async {
+      final provider = makeProvider();
+      addTearDown(provider.dispose);
+
+      await pumpSetup(tester, provider: provider);
+
+      expect(find.text('Mom Call'), findsNothing);
+      expect(
+        find.byKey(const Key('clear_recorded_voice_button')),
+        findsNothing,
+      );
+
+      provider.selectRecordedVoice(
+        scenarioId: 'mom_1',
+        filePath: '/tmp/mom_call.m4a',
+        scenarioName: 'Mom Call',
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mom Call'), findsOneWidget);
+      final clearBtn = find.byKey(const Key('clear_recorded_voice_button'));
+      expect(clearBtn, findsOneWidget);
+      expect(tester.getSize(clearBtn).height, greaterThanOrEqualTo(48));
+
+      await tester.ensureVisible(clearBtn);
+      await tester.tap(clearBtn);
+      await tester.pumpAndSettle();
+
+      expect(provider.usesRecordedVoice, isFalse);
+      expect(provider.selectedVoiceScenarioName, isNull);
+      expect(find.text('Mom Call'), findsNothing);
+      expect(clearBtn, findsNothing);
+    });
+
+    testWidgets(
+        'picking a recording from VoiceScriptManagerScreen passes scenarioName back to Setup',
+        (tester) async {
+      final audio = RecordingAudioService();
+      final provider = makeProvider(audio: audio);
+      addTearDown(provider.dispose);
+
+      final backend = InMemoryMetadataBackend();
+      final storage = FakeRecordingFileStorage()
+        ..existing.add('/tmp/voice/boss.m4a');
+      final store = VoiceScenarioStore(backend: backend, storage: storage);
+      await store.upsert(
+        makeScenario(
+          id: 'boss_1',
+          name: 'Boss Urgent',
+          filePath: '/tmp/voice/boss.m4a',
+        ),
+      );
+
+      await pumpSetup(
+        tester,
+        provider: provider,
+        audioService: audio,
+        voiceManagerControllerFactory: () => VoiceScriptManagerController(
+          recorder: FakeVoiceRecorder(),
+          store: store,
+          audio: audio,
+        ),
+      );
+
+      final voiceRow = find.text('Voice scripts');
+      await tester.ensureVisible(voiceRow);
+      await tester.tap(voiceRow);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Boss Urgent'), findsOneWidget);
+      await tester.tap(find.text('Use for call'));
+      await tester.pumpAndSettle();
+
+      expect(provider.selectedVoiceScenarioId, 'boss_1');
+      expect(provider.selectedVoiceScenarioName, 'Boss Urgent');
+      expect(find.text('Boss Urgent'), findsOneWidget);
     });
   });
 }

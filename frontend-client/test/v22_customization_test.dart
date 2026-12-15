@@ -916,37 +916,6 @@ void main() {
       }
     });
 
-    testWidgets('call screen style chips update CallProvider.callSkinId',
-        (tester) async {
-      final provider = CallProvider(
-        audioService: RecordingAudioService(),
-        screenWake: _NoOpScreenWake(),
-        assetProbe: _allAssetsPresent,
-        vibrationController: _NoOpVibration(),
-      );
-      addTearDown(provider.dispose);
-
-      await tester.pumpWidget(
-        _wrapScreen(
-          provider: provider,
-          child: const StealthTriggerScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final androidChip = find.byKey(const Key('call_skin_chip_android'));
-      await tester.ensureVisible(androidChip);
-      await tester.tap(androidChip);
-      await tester.pump();
-      expect(provider.callSkinId, CallScreenSkin.android);
-
-      final iosChip = find.byKey(const Key('call_skin_chip_ios'));
-      await tester.ensureVisible(iosChip);
-      await tester.tap(iosChip);
-      await tester.pump();
-      expect(provider.callSkinId, CallScreenSkin.ios);
-    });
-
     testWidgets(
         'caller picker create, validate, edit, and delete custom caller',
         (tester) async {
@@ -1081,9 +1050,6 @@ void main() {
               reason: 'StealthTriggerScreen initial render $code @ 2.0x');
 
           for (final key in const [
-            Key('call_skin_chip_ghostbuster'),
-            Key('call_skin_chip_android'),
-            Key('call_skin_chip_ios'),
             Key('easter_egg_pack_switch'),
             Key('ringing_timeout_chip_0'),
             Key('auto_end_voice_switch'),

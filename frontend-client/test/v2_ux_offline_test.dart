@@ -493,7 +493,7 @@ void main() {
     });
 
     testWidgets(
-        'Generate with AI button uses pure offline templates with zero HTTP calls',
+        'StealthTriggerScreen configuration and arming make zero HTTP calls',
         (tester) async {
       var httpClientCreations = 0;
 
@@ -513,24 +513,22 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          await tester.enterText(
-            find.byType(TextField).first,
-            'Stuck in a long work meeting',
-          );
-          final tagalogChip = find.text('Tagalog');
-          await tester.ensureVisible(tagalogChip);
-          await tester.tap(tagalogChip);
+          await tester.tap(find.text('30 sec'));
           await tester.pumpAndSettle();
 
-          final generateButton = find.text('Generate with AI');
-          await tester.ensureVisible(generateButton);
-          await tester.tap(generateButton);
+          await tester.tap(find.text('Telephone'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Classic Phone').last);
           await tester.pumpAndSettle();
 
-          final scriptField =
-              tester.widget<TextField>(find.byType(TextField).last);
-          expect(scriptField.controller!.text, contains('opisina'));
+          await tester.tap(find.text('ARM STEALTH MODE'));
+          await tester.pumpAndSettle();
+
+          expect(provider.delaySeconds, 30);
+          expect(provider.ringtoneId, 'classic');
+          expect(provider.state, CallLifecycleState.countdown);
           expect(httpClientCreations, 0);
+          provider.cancelCountdown();
         },
         createHttpClient: (_) {
           httpClientCreations++;

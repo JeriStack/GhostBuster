@@ -88,33 +88,29 @@ void main() {
     expect(find.text('ARM STEALTH MODE'), findsOneWidget);
   });
 
-  testWidgets('AI button inserts a local sample that remains editable', (
+  testWidgets('setup delay chips update countdown and omit legacy script UI', (
     tester,
   ) async {
     await tester.pumpWidget(const GhostBusterApp());
     await tester.pumpAndSettle();
 
-    final bisayaOption = find.text('Cebuano / Bisaya');
-    await tester.ensureVisible(bisayaOption);
-    await tester.tap(bisayaOption);
+    expect(find.text('Generate with AI'), findsNothing);
+    expect(find.text('VOICE SCRIPT'), findsNothing);
+    expect(find.text('SITUATION / EVENT'), findsNothing);
+
+    final thirtySec = find.text('30 sec');
+    await tester.ensureVisible(thirtySec);
+    await tester.tap(thirtySec);
     await tester.pump();
 
-    final generateOption = find.text('Generate with AI');
-    await tester.ensureVisible(generateOption);
-    await tester.tap(generateOption);
-    await tester.pump();
+    await tester.tap(find.text('ARM STEALTH MODE'));
+    await tester.pumpAndSettle();
+    expect(find.text('00:30'), findsOneWidget);
 
-    final scriptField = find.byType(TextField).last;
-    await tester.ensureVisible(scriptField);
-    expect(
-      (tester.widget<TextField>(scriptField).controller!).text,
-      'Uy, matawagan ko nimo? Kinahanglan kog rason para makagawas.',
-    );
-
-    await tester.enterText(scriptField, 'My custom script');
-    expect(
-      (tester.widget<TextField>(scriptField).controller!).text,
-      'My custom script',
-    );
+    final cancelButton = find.text('CANCEL');
+    await tester.ensureVisible(cancelButton);
+    await tester.tap(cancelButton);
+    await tester.pumpAndSettle();
+    expect(find.text('ARM STEALTH MODE'), findsOneWidget);
   });
 }

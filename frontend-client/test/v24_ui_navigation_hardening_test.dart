@@ -404,7 +404,7 @@ void main() {
     });
 
     testWidgets(
-        'switching from Easter Egg persona back to Riley Morgan in tl/ceb resets voiceScriptText and controller to localized default',
+        'switching from Easter Egg persona back to Riley Morgan in tl/ceb resets voiceScriptText to localized default',
         (tester) async {
       for (final lang in ['tl', 'ceb']) {
         final provider = CallProvider(
@@ -441,13 +441,6 @@ void main() {
           final titaPreset =
               CallerPersona.easterEggPersonas.first.presetScriptFor(lang)!;
           expect(provider.voiceScriptText, titaPreset);
-          expect(
-            tester
-                .widget<TextField>(find.byType(TextField).last)
-                .controller!
-                .text,
-            titaPreset,
-          );
 
           // Switch back to Riley Morgan
           await tester.ensureVisible(callerCard);
@@ -462,22 +455,15 @@ void main() {
           final expectedDefault = CallSession.defaultScriptForLanguage(lang);
           expect(provider.persona, CallerPersona.defaultPersona);
           expect(provider.voiceScriptText, expectedDefault);
-          expect(
-            tester
-                .widget<TextField>(find.byType(TextField).last)
-                .controller!
-                .text,
-            expectedDefault,
-          );
         } finally {
           semantics.dispose();
         }
       }
     });
 
-    testWidgets(
+    test(
         'switching script language does not overwrite user-edited custom script',
-        (tester) async {
+        () {
       final provider = CallProvider(
         audioService: RecordingAudioService(),
         screenWake: _NoOpScreenWake(),
@@ -486,34 +472,15 @@ void main() {
       );
       addTearDown(provider.dispose);
 
-      await tester.pumpWidget(
-        _wrapScreen(
-          provider: provider,
-          child: const StealthTriggerScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final scriptField = find.byType(TextField).last;
-      await tester.ensureVisible(scriptField);
-      await tester.enterText(scriptField, 'User custom emergency note');
-      await tester.pump();
-
-      final tagalogChip = find.text('Tagalog');
-      await tester.ensureVisible(tagalogChip);
-      await tester.tap(tagalogChip);
-      await tester.pump();
+      provider.setVoiceScriptText('User custom emergency note');
+      provider.setScriptLanguage('tl');
 
       expect(provider.languageCode, 'tl');
       expect(provider.voiceScriptText, 'User custom emergency note');
-      expect(
-        tester.widget<TextField>(scriptField).controller!.text,
-        'User custom emergency note',
-      );
     });
 
     testWidgets(
-        'when app UI locale is tl or ceb and provider.languageCode is en, script initializes to English default',
+        'when app UI locale is tl or ceb and provider.languageCode is en, Setup preserves English default script',
         (tester) async {
       for (final uiLocale in [const Locale('tl'), const Locale('ceb')]) {
         final provider = CallProvider(
@@ -535,10 +502,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final scriptField =
-            tester.widget<TextField>(find.byType(TextField).last);
         expect(
-          scriptField.controller!.text,
+          provider.voiceScriptText,
           CallSession.defaultScriptForLanguage('en'),
         );
       }
@@ -587,7 +552,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      for (final label in ['10 sec', 'Custom', 'English', 'Tagalog']) {
+      for (final label in ['10 sec', '30 sec', '1 min', '3 min', 'Custom']) {
         final finder = find.text(label);
         await tester.ensureVisible(finder);
         final inkWell = find.ancestor(
@@ -751,7 +716,7 @@ void main() {
     });
 
     testWidgets(
-        'audio_warning_record_voice_cta meets 48dp touch target with warningText contrast and 360dp language chips center cleanly',
+        'audio_warning_record_voice_cta meets 48dp touch target with warningText contrast and 360dp delay chips center cleanly',
         (tester) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1.0;
@@ -787,8 +752,8 @@ void main() {
         GhostPalette.light.warningText,
       );
 
-      final cebuanoText = tester.widget<Text>(find.text('Cebuano / Bisaya'));
-      expect(cebuanoText.textAlign, TextAlign.center);
+      final customDelayText = tester.widget<Text>(find.text('Custom'));
+      expect(customDelayText.textAlign, TextAlign.center);
     });
   });
 }

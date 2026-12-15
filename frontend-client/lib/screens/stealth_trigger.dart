@@ -160,27 +160,17 @@ class StealthTriggerScreen extends StatefulWidget {
 class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
   GhostPalette get c => GhostPalette.of(context);
 
-  final _situationController = TextEditingController();
-  final _scriptController = TextEditingController();
-
   /// Delay presets offered as quick-pick chips (seconds).
   static const List<int> _delayPresets = [10, 30, 60, 180];
 
   int _selectedDelay = 10;
-  String _selectedLanguage = 'en';
-  String _selectedMode = 'own';
   String _selectedRingtone = RingtoneOption.defaultId;
-  String _selectedCallSkin = CallScreenSkin.defaultId;
   int _selectedRingingTimeout = CallSession.defaultRingingTimeoutSeconds;
   bool _autoEndOnVoiceComplete = false;
-  bool _hasInitializedScript = false;
   bool _isPreviewingRingtone = false;
   int _previewSeq = 0;
-  int _offlineTemplateVariant = 0;
   AudioServiceBase? _activePreviewAudio;
   StreamSubscription<void>? _previewCompleteSub;
-  CallProvider? _listeningProvider;
-  String? _lastProviderScript;
   final List<DateTime> _logoTapTimes = <DateTime>[];
 
   /// The provider is optional so the screen still works in preview harnesses.
@@ -192,23 +182,28 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     }
   }
 
+  int _activeDelay(CallProvider? provider) {
+    if (provider != null && provider.validateDelay(provider.delaySeconds)) {
+      return provider.delaySeconds;
+    }
+    return _selectedDelay;
+  }
+
+  String _activeRingtone(CallProvider? provider) =>
+      provider?.ringtoneId ?? _selectedRingtone;
+
   @override
   void initState() {
     super.initState();
     _bindPreviewComplete();
-    // Restore the previous setup so a finished call doesn't reset everything.
     final provider = _readProvider();
     if (provider != null) {
       _selectedDelay = provider.validateDelay(provider.delaySeconds)
           ? provider.delaySeconds
           : 10;
-      _selectedLanguage = provider.languageCode;
       _selectedRingtone = provider.ringtoneId;
-      _selectedCallSkin = provider.callSkinId;
       _selectedRingingTimeout = provider.ringingTimeoutSeconds;
       _autoEndOnVoiceComplete = provider.autoEndOnVoiceComplete;
-      _situationController.text = provider.situationText;
-      _lastProviderScript = provider.voiceScriptText;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _readProvider()?.refreshAudioReadiness();
       });
@@ -225,16 +220,12 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
 
   @override
   void dispose() {
-    _listeningProvider?.removeListener(_handleProviderChanged);
-    _listeningProvider = null;
     final previewSub = _previewCompleteSub;
     _previewCompleteSub = null;
     if (previewSub != null) {
       unawaited(previewSub.cancel());
     }
     _stopRingtonePreview(updateState: false);
-    _situationController.dispose();
-    _scriptController.dispose();
     super.dispose();
   }
 
@@ -257,28 +248,8 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     } catch (_) {}
   }
 
-  void _handleProviderChanged() {
-    final provider = _listeningProvider;
-    if (!mounted || provider == null) return;
-    if (_selectedLanguage != provider.languageCode) {
-      _selectedLanguage = provider.languageCode;
-    }
-    final currentScript = provider.voiceScriptText;
-    if (currentScript == _lastProviderScript) return;
-    final previousSynced = _lastProviderScript;
-    _lastProviderScript = currentScript;
-    if (_scriptController.text == currentScript) return;
-    final canOverwriteController = _scriptController.text == previousSynced ||
-        CallSession.isDefaultScript(_scriptController.text) ||
-        provider.persona.presetScriptFor(provider.languageCode) ==
-            currentScript;
-    if (canOverwriteController) {
-      _scriptController.text = currentScript;
-    }
-  }
-
-  void _toggleRingtonePreview() {
-    if (_readProvider()?.isCallAudioActive ?? false) {
+  void _toggleRingtonePreview(CallProvider? provider) {
+    if (provider?.isCallAudioActive ?? false) {
       _stopRingtonePreview();
       return;
     }
@@ -293,7 +264,7 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     unawaited(
       _playRingtonePreview(
         audio,
-        RingtoneOption.assetFor(_selectedRingtone),
+        RingtoneOption.assetFor(_activeRingtone(provider)),
         seq,
       ),
     );
@@ -334,31 +305,6 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     }
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final provider = _readProvider();
-    if (!identical(provider, _listeningProvider)) {
-      _listeningProvider?.removeListener(_handleProviderChanged);
-      _listeningProvider = provider;
-      _listeningProvider?.addListener(_handleProviderChanged);
-    }
-    if (_hasInitializedScript) return;
-    if (provider != null) {
-      final providerScript = provider.voiceScriptText;
-      _scriptController.text = CallSession.isDefaultScript(providerScript)
-          ? CallSession.defaultScriptForLanguage(provider.languageCode)
-          : providerScript;
-      _lastProviderScript = providerScript;
-    } else {
-      _scriptController.text =
-          AppLocalizations.of(context)?.setupScriptExample ??
-              CallSession.defaultScriptForLanguage('en');
-      _lastProviderScript = null;
-    }
-    _hasInitializedScript = true;
-  }
-
   String _personaDisplayName(AppLocalizations? l10n, CallerPersona persona) =>
       switch (persona.id) {
         'landlord' => l10n?.personaLandlord ?? persona.name,
@@ -390,27 +336,16 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     return l10n?.setupEmergencyContact ?? 'Emergency contact';
   }
 
-  String _personaVoiceBadge(AppLocalizations? l10n, CallerPersona persona) {
-    if (persona.audioTrackAsset == null || persona.audioTrackAsset!.isEmpty) {
-      return l10n?.personaVoiceNone ?? 'SCRIPT ONLY';
-    }
-    return switch (persona.id) {
-      'landlord' => l10n?.personaVoiceUrgent ?? 'VOICE: URGENT',
-      _ => l10n?.setupVoicePanicked ?? 'VOICE: PANICKED',
-    };
+  String _personaSubtitle(AppLocalizations? l10n, CallerPersona persona) {
+    final relationship = _personaRelationship(l10n, persona);
+    final number = persona.number.trim();
+    return number.isEmpty ? relationship : '$relationship · $number';
   }
-
-  String _callSkinLabel(AppLocalizations? l10n, String skinId) =>
-      switch (skinId) {
-        CallScreenSkin.android => l10n?.callSkinAndroid ?? 'Android',
-        CallScreenSkin.ios => l10n?.callSkinIos ?? 'iOS',
-        _ => l10n?.callSkinGhostBuster ?? 'GhostBuster',
-      };
 
   Widget _buildPersonaAvatar(
     CallerPersona persona, {
-    double radius = 20,
-    double fontSize = 15,
+    double radius = 23,
+    double fontSize = 16,
     GhostPalette? palette,
   }) {
     final effectivePalette = palette ?? c;
@@ -440,25 +375,25 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     );
   }
 
-  Widget _buildTagBadge(String label, {required Color color}) {
+  Widget _buildTagPill(String label, {required Color color}) {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         border: Border.fromBorderSide(
-          BorderSide(color: color.withValues(alpha: 0.7)),
+          BorderSide(color: color.withValues(alpha: 0.55)),
         ),
-        borderRadius: const BorderRadius.all(Radius.circular(7)),
+        borderRadius: const BorderRadius.all(Radius.circular(999)),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
         child: Text(
           label,
           textAlign: TextAlign.center,
           style: TextStyle(
             color: color,
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.6,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.3,
           ),
         ),
       ),
@@ -584,7 +519,7 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                     child: Text(
                       sheetL10n?.setupChooseCaller ?? 'Choose caller',
                       style: TextStyle(
@@ -596,145 +531,43 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                   ),
                   Flexible(
                     child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final persona in personas)
-                            Material(
-                              color: persona.id == provider.persona.id
-                                  ? sheetPalette.selectedFill
-                                      .withValues(alpha: 0.35)
-                                  : Colors.transparent,
-                              child: InkWell(
-                                onTap: () =>
-                                    Navigator.of(sheetContext).pop(persona),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 10,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: sheetPalette.field,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: sheetPalette.border),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(13),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (var i = 0; i < personas.length; i++) ...[
+                                if (i > 0)
+                                  Divider(
+                                    height: 1,
+                                    thickness: 1,
+                                    indent: 68,
+                                    color: sheetPalette.border,
                                   ),
-                                  child: Row(
-                                    children: [
-                                      _buildPersonaAvatar(
-                                        persona,
-                                        radius: 21,
-                                        fontSize: 15,
-                                        palette: sheetPalette,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              _personaDisplayName(
-                                                  sheetL10n, persona),
-                                              style: TextStyle(
-                                                color: sheetPalette.textPrimary,
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              '${_personaRelationship(sheetL10n, persona)} · '
-                                              '${_personaVoiceBadge(sheetL10n, persona)}',
-                                              style: TextStyle(
-                                                color: sheetPalette.muted,
-                                                fontSize: 12.5,
-                                              ),
-                                            ),
-                                            if (persona.isCustom ||
-                                                persona.isEasterEgg) ...[
-                                              const SizedBox(height: 5),
-                                              Wrap(
-                                                spacing: 6,
-                                                runSpacing: 4,
-                                                children: [
-                                                  if (persona.isCustom)
-                                                    _buildTagBadge(
-                                                      sheetL10n
-                                                              ?.callerCustomBadge ??
-                                                          'Custom',
-                                                      color:
-                                                          sheetPalette.accent,
-                                                    ),
-                                                  if (persona.isEasterEgg)
-                                                    _buildTagBadge(
-                                                      sheetL10n
-                                                              ?.callerComedyBadge ??
-                                                          'Cebu Easter Egg',
-                                                      color:
-                                                          sheetPalette.warning,
-                                                    ),
-                                                ],
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                      ),
-                                      if (persona.isCustom) ...[
-                                        IconButton(
-                                          key: Key('edit_caller_${persona.id}'),
-                                          tooltip: sheetL10n?.callerEditTitle ??
-                                              'Edit caller',
-                                          constraints: const BoxConstraints(
-                                            minWidth: 48,
-                                            minHeight: 48,
-                                          ),
-                                          icon: Icon(
-                                            Icons.edit_outlined,
-                                            color: sheetPalette.muted,
-                                            size: 20,
-                                          ),
-                                          onPressed: () =>
-                                              _openCustomCallerForm(
-                                            provider,
-                                            editing: persona,
-                                            parentContext: sheetContext,
-                                          ),
-                                        ),
-                                        IconButton(
-                                          key: Key(
-                                              'delete_caller_${persona.id}'),
-                                          tooltip:
-                                              sheetL10n?.callerDeleteAction ??
-                                                  'Delete',
-                                          constraints: const BoxConstraints(
-                                            minWidth: 48,
-                                            minHeight: 48,
-                                          ),
-                                          icon: Icon(
-                                            Icons.delete_outline_rounded,
-                                            color: sheetPalette.danger,
-                                            size: 20,
-                                          ),
-                                          onPressed: () =>
-                                              _confirmDeleteCustomCaller(
-                                            provider,
-                                            persona,
-                                            parentContext: sheetContext,
-                                          ),
-                                        ),
-                                      ],
-                                      if (persona.id == provider.persona.id)
-                                        Icon(
-                                          Icons.check_rounded,
-                                          color: sheetPalette.accent,
-                                        ),
-                                    ],
-                                  ),
+                                _buildPersonaSheetRow(
+                                  sheetContext: sheetContext,
+                                  provider: provider,
+                                  persona: personas[i],
+                                  palette: sheetPalette,
+                                  l10n: sheetL10n,
                                 ),
-                              ),
-                            ),
-                        ],
+                              ],
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                     child: OutlinedButton.icon(
                       key: const Key('add_custom_caller_button'),
                       onPressed: canAddMore
@@ -770,6 +603,123 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     }
   }
 
+  Widget _buildPersonaSheetRow({
+    required BuildContext sheetContext,
+    required CallProvider provider,
+    required CallerPersona persona,
+    required GhostPalette palette,
+    required AppLocalizations? l10n,
+  }) {
+    final isSelected = persona.id == provider.persona.id;
+    return Material(
+      color: isSelected
+          ? palette.selectedFill.withValues(alpha: 0.65)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: () => Navigator.of(sheetContext).pop(persona),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              _buildPersonaAvatar(
+                persona,
+                radius: 21,
+                fontSize: 15,
+                palette: palette,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _personaDisplayName(l10n, persona),
+                      style: TextStyle(
+                        color: palette.textPrimary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _personaSubtitle(l10n, persona),
+                      style: TextStyle(
+                        color: palette.muted,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                    if (persona.isCustom || persona.isEasterEgg) ...[
+                      const SizedBox(height: 5),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          if (persona.isCustom)
+                            _buildTagPill(
+                              l10n?.callerCustomBadge ?? 'Custom',
+                              color: palette.accent,
+                            ),
+                          if (persona.isEasterEgg)
+                            _buildTagPill(
+                              l10n?.callerComedyBadge ?? 'Cebu Easter Egg',
+                              color: palette.warning,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (persona.isCustom) ...[
+                IconButton(
+                  key: Key('edit_caller_${persona.id}'),
+                  tooltip: l10n?.callerEditTitle ?? 'Edit caller',
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  icon: Icon(
+                    Icons.edit_outlined,
+                    color: palette.muted,
+                    size: 20,
+                  ),
+                  onPressed: () => _openCustomCallerForm(
+                    provider,
+                    editing: persona,
+                    parentContext: sheetContext,
+                  ),
+                ),
+                IconButton(
+                  key: Key('delete_caller_${persona.id}'),
+                  tooltip: l10n?.callerDeleteAction ?? 'Delete',
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    color: palette.danger,
+                    size: 20,
+                  ),
+                  onPressed: () => _confirmDeleteCustomCaller(
+                    provider,
+                    persona,
+                    parentContext: sheetContext,
+                  ),
+                ),
+              ],
+              if (isSelected)
+                Icon(
+                  Icons.check_rounded,
+                  color: palette.accent,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Opens the Voice Script Manager. A returned scenario is selected as the
   /// voice for the next call; recording is blocked while a call is active.
   Future<void> _openVoiceManager(CallProvider? provider) async {
@@ -794,6 +744,7 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
       provider?.selectRecordedVoice(
         scenarioId: chosen.id,
         filePath: chosen.filePath,
+        scenarioName: chosen.name,
       );
     }
   }
@@ -809,34 +760,37 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     ];
     final picked = await showDialog<(String?,)>(
       context: context,
-      builder: (dialogContext) => SimpleDialog(
-        backgroundColor: c.surface,
-        title: Text(
-          l10n?.selectLanguage ?? 'Select Language',
-          style: TextStyle(color: c.textPrimary),
-        ),
-        children: [
-          for (final (code, label) in options)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(dialogContext).pop((code,)),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: TextStyle(color: c.textPrimary),
+      builder: (dialogContext) {
+        final dialogPalette = GhostPalette.of(dialogContext);
+        return SimpleDialog(
+          backgroundColor: dialogPalette.surface,
+          title: Text(
+            l10n?.selectLanguage ?? 'Select Language',
+            style: TextStyle(color: dialogPalette.textPrimary),
+          ),
+          children: [
+            for (final (code, label) in options)
+              SimpleDialogOption(
+                onPressed: () => Navigator.of(dialogContext).pop((code,)),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          label,
+                          style: TextStyle(color: dialogPalette.textPrimary),
+                        ),
                       ),
-                    ),
-                    if (code == current)
-                      Icon(Icons.check_rounded, color: c.accent),
-                  ],
+                      if (code == current)
+                        Icon(Icons.check_rounded, color: dialogPalette.accent),
+                    ],
+                  ),
                 ),
               ),
-            ),
-        ],
-      ),
+          ],
+        );
+      },
     );
     if (picked == null || !mounted) return;
     final code = picked.$1;
@@ -848,9 +802,9 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
   }
 
   IconData _themeIcon(ThemeMode mode) => switch (mode) {
-        ThemeMode.light => Icons.light_mode_rounded,
-        ThemeMode.dark => Icons.dark_mode_rounded,
-        ThemeMode.system => Icons.brightness_auto_rounded,
+        ThemeMode.light => Icons.light_mode_outlined,
+        ThemeMode.dark => Icons.dark_mode_outlined,
+        ThemeMode.system => Icons.brightness_auto_outlined,
       };
 
   Future<void> _chooseTheme(ThemeController controller) async {
@@ -862,38 +816,114 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     ];
     final picked = await showDialog<ThemeMode>(
       context: context,
-      builder: (dialogContext) => SimpleDialog(
-        backgroundColor: c.surface,
-        title: Text(
-          l10n?.theme ?? 'Theme',
-          style: TextStyle(color: c.textPrimary),
-        ),
-        children: [
-          for (final (mode, label) in options)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(dialogContext).pop(mode),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  children: [
-                    Icon(_themeIcon(mode), color: c.muted, size: 20),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: TextStyle(color: c.textPrimary),
+      builder: (dialogContext) {
+        final dialogPalette = GhostPalette.of(dialogContext);
+        return SimpleDialog(
+          backgroundColor: dialogPalette.surface,
+          title: Text(
+            l10n?.theme ?? 'Theme',
+            style: TextStyle(color: dialogPalette.textPrimary),
+          ),
+          children: [
+            for (final (mode, label) in options)
+              SimpleDialogOption(
+                onPressed: () => Navigator.of(dialogContext).pop(mode),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _themeIcon(mode),
+                        color: dialogPalette.muted,
+                        size: 20,
                       ),
-                    ),
-                    if (mode == controller.mode)
-                      Icon(Icons.check_rounded, color: c.accent),
-                  ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          label,
+                          style: TextStyle(color: dialogPalette.textPrimary),
+                        ),
+                      ),
+                      if (mode == controller.mode)
+                        Icon(Icons.check_rounded, color: dialogPalette.accent),
+                    ],
+                  ),
                 ),
               ),
-            ),
-        ],
-      ),
+          ],
+        );
+      },
     );
     if (picked != null && mounted) await controller.setMode(picked);
+  }
+
+  void _armStealthMode(BuildContext armContext) {
+    final l10n = AppLocalizations.of(armContext);
+    CallProvider? callProvider;
+    try {
+      callProvider = armContext.read<CallProvider>();
+    } catch (_) {
+      callProvider = null;
+    }
+
+    final delay = _activeDelay(callProvider);
+    if (callProvider != null) {
+      if (!callProvider.validateDelay(delay)) {
+        ScaffoldMessenger.of(armContext).showSnackBar(
+          SnackBar(
+            content: Text(
+              l10n?.errorInvalidDelay ??
+                  'Invalid delay. Delay must be between 10 and 180 seconds.',
+            ),
+          ),
+        );
+        return;
+      }
+      if (!callProvider.canEditConfiguration) {
+        ScaffoldMessenger.of(armContext).showSnackBar(
+          SnackBar(
+            content: Text(
+              l10n?.errorSimulationActive ??
+                  'A simulation is already active. Please wait or cancel the current call.',
+            ),
+          ),
+        );
+        return;
+      }
+      _stopRingtonePreview();
+      callProvider.setDelaySeconds(delay);
+      callProvider.startCountdown(delaySeconds: delay);
+    } else {
+      _stopRingtonePreview();
+    }
+
+    widget.onPreviewCountdown?.call(
+      delay,
+      callProvider?.voiceScriptText ??
+          l10n?.setupScriptExample ??
+          CallSession.defaultScriptForLanguage('en'),
+    );
+  }
+
+  void _enterStealthBlackout(CallProvider provider) {
+    final l10n = AppLocalizations.of(context);
+    if (!provider.canEditConfiguration) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            l10n?.errorSimulationActive ??
+                'A simulation is already active. Please wait or cancel the current call.',
+          ),
+        ),
+      );
+      return;
+    }
+    _stopRingtonePreview();
+    final delay = _activeDelay(provider);
+    if (provider.validateDelay(delay)) {
+      provider.setDelaySeconds(delay);
+    }
+    provider.enterStealthBlackout();
   }
 
   @override
@@ -911,717 +941,536 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     } catch (_) {
       themeController = null;
     }
+
     final persona = callProvider?.persona ?? CallerPersona.defaultPersona;
     final isCallActive = callProvider?.isCallAudioActive ?? false;
-    final selectedCallSkin = callProvider?.callSkinId ?? _selectedCallSkin;
+    final isArmed = callProvider?.isCountdownActive ?? false;
+    final selectedDelay = _activeDelay(callProvider);
+    final selectedRingtone = _activeRingtone(callProvider);
     final selectedRingingTimeout =
         callProvider?.ringingTimeoutSeconds ?? _selectedRingingTimeout;
     final autoEndOnVoiceComplete =
         callProvider?.autoEndOnVoiceComplete ?? _autoEndOnVoiceComplete;
     final useStackedCompactLayout =
-        MediaQuery.textScalerOf(context).scale(1) > 1.35;
+        MediaQuery.textScalerOf(context).scale(1) > 1.35 ||
+            MediaQuery.sizeOf(context).width < 350;
+
     if (isCallActive && _isPreviewingRingtone) {
       _stopRingtonePreview(updateState: false);
     }
 
-    return Theme(
-      data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(fontFamily: 'Bell MT'),
-        primaryTextTheme:
-            Theme.of(context).primaryTextTheme.apply(fontFamily: 'Bell MT'),
-      ),
-      child: Scaffold(
-        backgroundColor: c.background,
-        appBar: AppBar(
-          backgroundColor: c.background,
-          foregroundColor: c.textPrimary,
-          centerTitle: true,
-          // Scales the brand title down on very narrow screens with large text
-          // instead of cutting it off.
-          title: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text.rich(
-                  TextSpan(
+    final armLabel = isArmed
+        ? (l10n?.setupArmedStatus ?? 'STEALTH MODE ARMED')
+        : (l10n?.setupArmButton ?? 'ARM STEALTH MODE');
+    final blackoutLabel = l10n?.setupStealthBlackout ?? 'Stealth Blackout';
+    final isCustomDelay = !_delayPresets.contains(selectedDelay);
+
+    return Scaffold(
+      backgroundColor: c.background,
+      body: SafeArea(
+        bottom: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 1. Compact Header Row
+                  Row(
                     children: [
-                      const TextSpan(text: 'PHANTOM '),
-                      TextSpan(
-                        text: 'EXIT',
-                        style: TextStyle(color: c.accent),
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  l10n?.setupTagline ?? 'DISCREET EXITS. BRIGHTER DAYS.',
-                  style: TextStyle(
-                    color: c.muted,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.1,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          titleTextStyle: TextStyle(
-            color: c.textPrimary,
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.1,
-          ),
-          actions: [
-            if (callProvider != null)
-              IconButton(
-                tooltip: l10n?.language ?? 'Language',
-                icon: Icon(Icons.translate_rounded, color: c.muted),
-                onPressed: () => _chooseAppLanguage(callProvider!),
-              ),
-            if (themeController != null)
-              IconButton(
-                tooltip: l10n?.theme ?? 'Theme',
-                icon: Icon(_themeIcon(themeController.mode), color: c.muted),
-                onPressed: () => _chooseTheme(themeController!),
-              ),
-          ],
-        ),
-        body: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 8),
-                    Center(
-                      child: GestureDetector(
-                        key: const Key('ghost_logo_easter_egg_trigger'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _handleLogoTap(callProvider, l10n),
-                        child: const GhostLogo(),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Center(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text.rich(
-                          TextSpan(
-                            children: [
-                              const TextSpan(text: 'GHOST'),
-                              TextSpan(
-                                text: 'BUSTER',
-                                style: TextStyle(color: c.textPrimary),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: GestureDetector(
+                            key: const Key('ghost_logo_easter_egg_trigger'),
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => _handleLogoTap(callProvider, l10n),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
                               ),
-                            ],
-                          ),
-                          style: TextStyle(
-                            color: c.accent,
-                            fontSize: 34,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.4,
-                            shadows: [
-                              Shadow(color: c.logoGlow, blurRadius: 14),
-                              Shadow(color: c.danger, blurRadius: 2),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    _SectionCard(
-                      title: l10n?.setupRingDelay ?? 'RING DELAY',
-                      icon: Icons.schedule_rounded,
-                      trailing: Text(
-                        l10n?.setupRingDelayHelp ??
-                            'Set how long until the call comes in.',
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
-                        style: TextStyle(color: c.muted, fontSize: 11),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (useStackedCompactLayout)
-                            Wrap(
-                              spacing: 7,
-                              runSpacing: 7,
-                              children: [
-                                for (final seconds in _delayPresets)
-                                  _TimeoutChip(
-                                    label: _presetLabel(l10n, seconds),
-                                    isSelected: _selectedDelay == seconds,
-                                    onTap: () {
-                                      setState(() => _selectedDelay = seconds);
-                                      _readProvider()?.setDelaySeconds(seconds);
-                                    },
-                                  ),
-                              ],
-                            )
-                          else
-                            Row(
-                              children: [
-                                for (var i = 0;
-                                    i < _delayPresets.length;
-                                    i++) ...[
-                                  if (i > 0) const SizedBox(width: 7),
-                                  Expanded(
-                                    child: delayOption(
-                                      _delayPresets[i],
-                                      _presetLabel(l10n, _delayPresets[i]),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const GhostLogo(width: 26),
+                                  const SizedBox(width: 9),
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        'GhostBuster',
+                                        maxLines: 1,
+                                        style: TextStyle(
+                                          color: c.textPrimary,
+                                          fontSize: 19,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: -0.3,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ],
-                              ],
-                            ),
-                          const SizedBox(height: 7),
-                          customDelayOption(l10n),
-                        ],
-                      ),
-                    ),
-                    _SectionCard(
-                      title: l10n?.setupIncomingCall ?? 'INCOMING CALL',
-                      icon: Icons.call_rounded,
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.circle, color: c.warning, size: 9),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              l10n?.setupPreview ?? 'PREVIEW',
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: c.warning,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.8,
                               ),
                             ),
                           ),
-                        ],
+                        ),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Semantics(
-                            button: callProvider != null,
-                            label: l10n?.setupChooseCaller ?? 'Choose caller',
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(12),
-                                onTap: callProvider == null
-                                    ? null
-                                    : () => _choosePersona(callProvider!),
-                                child: Ink(
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: c.field,
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: c.border),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      _buildPersonaAvatar(
-                                        persona,
-                                        radius: 28,
-                                        fontSize: 18,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              _personaDisplayName(
-                                                  l10n, persona),
-                                              style: TextStyle(
-                                                color: c.textPrimary,
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 3),
-                                            Text(
-                                              _personaRelationship(
-                                                  l10n, persona),
-                                              style: TextStyle(
-                                                color: c.muted,
-                                                fontSize: 13,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 7),
-                                            Wrap(
-                                              spacing: 6,
-                                              runSpacing: 6,
-                                              children: [
-                                                DecoratedBox(
-                                                  decoration: BoxDecoration(
-                                                    border:
-                                                        Border.fromBorderSide(
-                                                      BorderSide(
-                                                          color: c.warning),
-                                                    ),
-                                                    borderRadius:
-                                                        const BorderRadius.all(
-                                                      Radius.circular(7),
-                                                    ),
-                                                  ),
-                                                  child: Padding(
-                                                    padding: const EdgeInsets
-                                                        .symmetric(
-                                                      horizontal: 8,
-                                                      vertical: 4,
-                                                    ),
-                                                    child: Text(
-                                                      _personaVoiceBadge(
-                                                          l10n, persona),
-                                                      style: TextStyle(
-                                                        color: c.warning,
-                                                        fontSize: 10,
-                                                        fontWeight:
-                                                            FontWeight.w700,
-                                                        letterSpacing: 0.8,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                                if (persona.isCustom)
-                                                  _buildTagBadge(
-                                                    l10n?.callerCustomBadge ??
-                                                        'Custom',
-                                                    color: c.accent,
-                                                  ),
-                                                if (persona.isEasterEgg)
-                                                  _buildTagBadge(
-                                                    l10n?.callerComedyBadge ??
-                                                        'Cebu Easter Egg',
-                                                    color: c.warning,
-                                                  ),
-                                              ],
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      Icon(
-                                        Icons.chevron_right_rounded,
-                                        color: c.muted,
-                                        size: 25,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
+                      if (callProvider != null)
+                        IconButton(
+                          tooltip: l10n?.language ?? 'Language',
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
                           ),
-                          const SizedBox(height: 12),
-                          Container(
+                          icon: Icon(
+                            Icons.translate_rounded,
+                            color: c.muted,
+                            size: 22,
+                          ),
+                          onPressed: () => _chooseAppLanguage(callProvider!),
+                        ),
+                      if (themeController != null)
+                        IconButton(
+                          tooltip: l10n?.theme ?? 'Theme',
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          icon: Icon(
+                            _themeIcon(themeController.mode),
+                            color: c.muted,
+                            size: 22,
+                          ),
+                          onPressed: () => _chooseTheme(themeController!),
+                        ),
+                    ],
+                  ),
+
+                  // 2. CALLER Group
+                  _SectionHeader(
+                    title: l10n?.setupIncomingCall ?? 'INCOMING CALL',
+                    topPadding: 12,
+                  ),
+                  _GroupedCard(
+                    child: Semantics(
+                      button: callProvider != null,
+                      label: l10n?.setupChooseCaller ?? 'Choose caller',
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: callProvider == null
+                              ? null
+                              : () => _choosePersona(callProvider!),
+                          child: Padding(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: c.field,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: c.border),
+                              horizontal: 14,
+                              vertical: 14,
                             ),
                             child: Row(
                               children: [
-                                Icon(
-                                  Icons.notifications_none_rounded,
-                                  color: c.muted,
-                                  size: 21,
+                                _buildPersonaAvatar(
+                                  persona,
+                                  radius: 23,
+                                  fontSize: 16,
                                 ),
-                                const SizedBox(width: 10),
+                                const SizedBox(width: 12),
                                 Expanded(
-                                  flex: 3,
-                                  child: Text(
-                                    l10n?.setupRingtone ?? 'Ringtone',
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: c.textPrimary,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  flex: 4,
-                                  child: PopupMenuButton<String>(
-                                    initialValue: _selectedRingtone,
-                                    onSelected: (value) {
-                                      _stopRingtonePreview();
-                                      setState(() => _selectedRingtone = value);
-                                      callProvider?.setRingtone(value);
-                                    },
-                                    color: c.surfaceRaised,
-                                    itemBuilder: (context) => [
-                                      for (final id in RingtoneOption.ids)
-                                        PopupMenuItem(
-                                          value: id,
-                                          child: Text(ringtoneLabel(l10n, id)),
-                                        ),
-                                    ],
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.end,
-                                      children: [
-                                        Flexible(
-                                          child: Text(
-                                            ringtoneLabel(
-                                                l10n, _selectedRingtone),
-                                            overflow: TextOverflow.ellipsis,
-                                            textAlign: TextAlign.end,
-                                            style: TextStyle(
-                                              color: c.muted,
-                                              fontSize: 13,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 2),
-                                        Icon(
-                                          Icons.chevron_right_rounded,
-                                          color: c.muted,
-                                          size: 20,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                IconButton(
-                                  key: const Key('ringtone_preview_button'),
-                                  tooltip: _isPreviewingRingtone
-                                      ? (l10n?.setupStopRingtonePreview ??
-                                          'Stop ringtone preview')
-                                      : (l10n?.setupPreviewRingtone ??
-                                          'Preview ringtone'),
-                                  onPressed: isCallActive
-                                      ? null
-                                      : _toggleRingtonePreview,
-                                  visualDensity: VisualDensity.compact,
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(
-                                    minWidth: 36,
-                                    minHeight: 36,
-                                  ),
-                                  icon: Icon(
-                                    _isPreviewingRingtone
-                                        ? Icons.stop_circle_outlined
-                                        : Icons.play_circle_outline_rounded,
-                                    color: isCallActive
-                                        ? c.muted.withValues(alpha: 0.4)
-                                        : (_isPreviewingRingtone
-                                            ? c.accent
-                                            : c.muted),
-                                    size: 22,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: c.field,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: c.border),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(
-                                      Icons.phone_android_rounded,
-                                      color: c.muted,
-                                      size: 19,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        l10n?.setupCallSkinLabel ??
-                                            'Call screen style',
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _personaDisplayName(l10n, persona),
                                         style: TextStyle(
                                           color: c.textPrimary,
-                                          fontSize: 13.5,
+                                          fontSize: 16,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Wrap(
-                                  spacing: 7,
-                                  runSpacing: 7,
-                                  children: [
-                                    for (final skinId in CallScreenSkin.ids)
-                                      _TimeoutChip(
-                                        key: Key('call_skin_chip_$skinId'),
-                                        label: _callSkinLabel(l10n, skinId),
-                                        isSelected: selectedCallSkin == skinId,
-                                        onTap: () {
-                                          setState(
-                                            () => _selectedCallSkin = skinId,
-                                          );
-                                          callProvider?.setCallSkin(skinId);
-                                        },
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _personaSubtitle(l10n, persona),
+                                        style: TextStyle(
+                                          color: c.muted,
+                                          fontSize: 13,
+                                        ),
                                       ),
-                                  ],
+                                      if (persona.isCustom ||
+                                          persona.isEasterEgg) ...[
+                                        const SizedBox(height: 6),
+                                        Wrap(
+                                          spacing: 6,
+                                          runSpacing: 4,
+                                          children: [
+                                            if (persona.isCustom)
+                                              _buildTagPill(
+                                                l10n?.callerCustomBadge ??
+                                                    'Custom',
+                                                color: c.accent,
+                                              ),
+                                            if (persona.isEasterEgg)
+                                              _buildTagPill(
+                                                l10n?.callerComedyBadge ??
+                                                    'Cebu Easter Egg',
+                                                color: c.warning,
+                                              ),
+                                          ],
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: c.muted,
+                                  size: 22,
                                 ),
                               ],
                             ),
                           ),
-                          if (callProvider != null &&
-                              callProvider.easterEggUnlocked) ...[
-                            const SizedBox(height: 12),
-                            Container(
-                              key: const Key('easter_egg_pack_card'),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: c.field,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: callProvider.easterEggEnabled
-                                      ? c.accent
-                                      : c.border,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.celebration_rounded,
-                                    color: c.warning,
-                                    size: 20,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          l10n?.easterEggPackTitle ??
-                                              'Cebu Comedy Pack',
-                                          style: TextStyle(
-                                            color: c.textPrimary,
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          l10n?.easterEggPackSubtitle ??
-                                              'Hacktoberfest Cebu 2026 bonus callers & scripts',
-                                          style: TextStyle(
-                                            color: c.muted,
-                                            fontSize: 11.5,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Switch(
-                                    key: const Key('easter_egg_pack_switch'),
-                                    value: callProvider.easterEggEnabled,
-                                    activeTrackColor: c.accent,
-                                    thumbColor: WidgetStateProperty.resolveWith(
-                                      (states) {
-                                        if (states
-                                            .contains(WidgetState.selected)) {
-                                          return c.onAccent;
-                                        }
-                                        return c.muted;
-                                      },
-                                    ),
-                                    onChanged: (enabled) {
-                                      final activeProvider = callProvider!;
-                                      final previousScript =
-                                          activeProvider.voiceScriptText;
-                                      activeProvider
-                                          .setEasterEggEnabled(enabled);
-                                      if (activeProvider.voiceScriptText !=
-                                          previousScript) {
-                                        _scriptController.text =
-                                            activeProvider.voiceScriptText;
-                                      }
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    _VoiceScriptEntry(
-                      callProvider: callProvider,
-                      onOpen: () => _openVoiceManager(callProvider),
-                    ),
-                    const SizedBox(height: 14),
-                    _SectionCard(
-                      title: l10n?.setupScriptLanguage ?? 'SCRIPT LANGUAGE',
-                      icon: Icons.language_rounded,
-                      child: useStackedCompactLayout
-                          ? Wrap(
-                              spacing: 7,
-                              runSpacing: 7,
-                              children: [
-                                for (final (code, label) in [
-                                  ('en', l10n?.english ?? 'English'),
-                                  ('tl', l10n?.tagalog ?? 'Tagalog'),
-                                  ('ceb', l10n?.cebuano ?? 'Bisaya'),
-                                ])
-                                  _TimeoutChip(
-                                    label: label,
-                                    isSelected: _selectedLanguage == code,
-                                    onTap: () => _selectScriptLanguage(code),
-                                  ),
-                              ],
-                            )
-                          : IntrinsicHeight(
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Expanded(
-                                    child: languageOption(
-                                      'en',
-                                      l10n?.english ?? 'English',
-                                    ),
-                                  ),
-                                  const SizedBox(width: 7),
-                                  Expanded(
-                                    child: languageOption(
-                                      'tl',
-                                      l10n?.tagalog ?? 'Tagalog',
-                                    ),
-                                  ),
-                                  const SizedBox(width: 7),
-                                  Expanded(
-                                    child: languageOption(
-                                      'ceb',
-                                      l10n?.cebuano ?? 'Bisaya',
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                    ),
-                    const SizedBox(height: 14),
-                    _SectionCard(
-                      title: l10n?.setupSituationEvent ?? 'SITUATION / EVENT',
-                      icon: Icons.edit_note_rounded,
-                      child: TextField(
-                        controller: _situationController,
-                        minLines: 3,
-                        maxLines: 5,
-                        style: TextStyle(color: c.textPrimary, fontSize: 14),
-                        decoration: fieldDecoration(
-                          l10n?.setupSituationHint ??
-                              'e.g., At a party and ready to head home',
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    _SectionCard(
-                      title: l10n?.setupVoiceScript ?? 'VOICE SCRIPT',
-                      icon: Icons.notes_rounded,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (useStackedCompactLayout) ...[
-                            modeOption(
-                              'ai',
-                              l10n?.setupGenerateWithAI ?? 'Generate with AI',
-                            ),
-                            const SizedBox(height: 8),
-                            modeOption(
-                              'own',
-                              l10n?.setupWriteMyOwn ?? 'Write my own',
-                            ),
-                          ] else
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: modeOption(
-                                    'ai',
-                                    l10n?.setupGenerateWithAI ??
-                                        'Generate with AI',
-                                  ),
+                  ),
+
+                  // 3. DELAY Section
+                  _SectionHeader(
+                    title: l10n?.setupRingDelay ?? 'RING DELAY',
+                  ),
+                  Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: useStackedCompactLayout
+                        ? Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final seconds in _delayPresets)
+                                _TimeoutChip(
+                                  label: _presetLabel(l10n, seconds),
+                                  isSelected: selectedDelay == seconds,
+                                  onTap: () => _selectDelay(seconds),
                                 ),
-                                const SizedBox(width: 8),
+                              _TimeoutChip(
+                                label: _customDelayLabel(l10n, selectedDelay),
+                                isSelected: isCustomDelay,
+                                onTap: () =>
+                                    _pickCustomDelay(l10n, selectedDelay),
+                              ),
+                            ],
+                          )
+                        : Row(
+                            children: [
+                              for (var i = 0;
+                                  i < _delayPresets.length;
+                                  i++) ...[
+                                if (i > 0) const SizedBox(width: 5),
                                 Expanded(
-                                  child: modeOption(
-                                    'own',
-                                    l10n?.setupWriteMyOwn ?? 'Write my own',
+                                  child: _SelectionChip(
+                                    label: _presetLabel(l10n, _delayPresets[i]),
+                                    isSelected:
+                                        selectedDelay == _delayPresets[i],
+                                    onTap: () => _selectDelay(_delayPresets[i]),
                                   ),
                                 ),
                               ],
-                            ),
-                          const SizedBox(height: 14),
-                          TextField(
-                            controller: _scriptController,
-                            minLines: 2,
-                            maxLines: 5,
-                            onChanged: (text) =>
-                                callProvider?.setVoiceScriptText(text),
-                            style: TextStyle(
-                              color: c.textPrimary,
-                              fontSize: 14,
-                              height: 1.5,
-                            ),
-                            decoration: fieldDecoration(
-                              l10n?.setupScriptHint ?? 'Write your script...',
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(Icons.edit_outlined,
-                                  color: c.accent, size: 16),
-                              const SizedBox(width: 7),
+                              const SizedBox(width: 5),
                               Expanded(
-                                child: Text(
-                                  l10n?.setupReviewNote ??
-                                      'Review and edit before use.',
-                                  style: TextStyle(
-                                    color: c.muted,
-                                    fontSize: 12,
-                                  ),
+                                flex: isCustomDelay ? 2 : 1,
+                                child: _SelectionChip(
+                                  label: _customDelayLabel(l10n, selectedDelay),
+                                  isSelected: isCustomDelay,
+                                  onTap: () =>
+                                      _pickCustomDelay(l10n, selectedDelay),
                                 ),
                               ),
                             ],
                           ),
+                  ),
+
+                  // 4. AUDIO Group
+                  _SectionHeader(
+                    title:
+                        '${l10n?.setupRingtone ?? 'Ringtone'} · ${l10n?.voiceManagerEntry ?? 'Voice scripts'}'
+                            .toUpperCase(),
+                  ),
+                  _GroupedCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Ringtone Row
+                        Row(
+                          children: [
+                            Expanded(
+                              child: PopupMenuButton<String>(
+                                initialValue: selectedRingtone,
+                                onSelected: (value) {
+                                  _stopRingtonePreview();
+                                  setState(() => _selectedRingtone = value);
+                                  callProvider?.setRingtone(value);
+                                },
+                                color: c.surfaceRaised,
+                                itemBuilder: (context) => [
+                                  for (final id in RingtoneOption.ids)
+                                    PopupMenuItem(
+                                      value: id,
+                                      child: Text(ringtoneLabel(l10n, id)),
+                                    ),
+                                ],
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    14,
+                                    12,
+                                    4,
+                                    12,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.notifications_none_rounded,
+                                        color: c.muted,
+                                        size: 20,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: useStackedCompactLayout
+                                            ? Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    l10n?.setupRingtone ??
+                                                        'Ringtone',
+                                                    style: TextStyle(
+                                                      color: c.textPrimary,
+                                                      fontSize: 14.5,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    ringtoneLabel(
+                                                      l10n,
+                                                      selectedRingtone,
+                                                    ),
+                                                    style: TextStyle(
+                                                      color: c.muted,
+                                                      fontSize: 13,
+                                                    ),
+                                                  ),
+                                                ],
+                                              )
+                                            : Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      l10n?.setupRingtone ??
+                                                          'Ringtone',
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        color: c.textPrimary,
+                                                        fontSize: 14.5,
+                                                        fontWeight:
+                                                            FontWeight.w500,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Flexible(
+                                                    child: Text(
+                                                      ringtoneLabel(
+                                                        l10n,
+                                                        selectedRingtone,
+                                                      ),
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      textAlign: TextAlign.end,
+                                                      style: TextStyle(
+                                                        color: c.muted,
+                                                        fontSize: 13.5,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.chevron_right_rounded,
+                                        color: c.muted,
+                                        size: 20,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: IconButton(
+                                key: const Key('ringtone_preview_button'),
+                                tooltip: _isPreviewingRingtone
+                                    ? (l10n?.setupStopRingtonePreview ??
+                                        'Stop ringtone preview')
+                                    : (l10n?.setupPreviewRingtone ??
+                                        'Preview ringtone'),
+                                onPressed: isCallActive
+                                    ? null
+                                    : () => _toggleRingtonePreview(
+                                          callProvider,
+                                        ),
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                icon: Icon(
+                                  _isPreviewingRingtone
+                                      ? Icons.stop_circle_outlined
+                                      : Icons.play_circle_outline_rounded,
+                                  color: isCallActive
+                                      ? c.muted.withValues(alpha: 0.4)
+                                      : (_isPreviewingRingtone
+                                          ? c.accent
+                                          : c.muted),
+                                  size: 22,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        Divider(
+                          height: 1,
+                          thickness: 1,
+                          indent: 48,
+                          color: c.border,
+                        ),
+                        // Voice Recording Row
+                        _VoiceScriptEntry(
+                          callProvider: callProvider,
+                          onOpen: () => _openVoiceManager(callProvider),
+                        ),
+                        // Conditional Easter Egg Row
+                        if (callProvider != null &&
+                            callProvider.easterEggUnlocked) ...[
+                          Divider(
+                            height: 1,
+                            thickness: 1,
+                            indent: 48,
+                            color: c.border,
+                          ),
+                          Padding(
+                            key: const Key('easter_egg_pack_card'),
+                            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.celebration_rounded,
+                                  color: c.warning,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        l10n?.easterEggPackTitle ??
+                                            'Cebu Comedy Pack',
+                                        style: TextStyle(
+                                          color: c.textPrimary,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        l10n?.easterEggPackSubtitle ??
+                                            'Hacktoberfest Cebu 2026 bonus callers & scripts',
+                                        style: TextStyle(
+                                          color: c.muted,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Switch(
+                                  key: const Key('easter_egg_pack_switch'),
+                                  value: callProvider.easterEggEnabled,
+                                  activeTrackColor: c.accent,
+                                  thumbColor: WidgetStateProperty.resolveWith(
+                                    (states) {
+                                      if (states
+                                          .contains(WidgetState.selected)) {
+                                        return c.onAccent;
+                                      }
+                                      return c.muted;
+                                    },
+                                  ),
+                                  onChanged: (enabled) =>
+                                      callProvider!.setEasterEggEnabled(
+                                    enabled,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ],
-                      ),
+                      ],
                     ),
-                    const SizedBox(height: 14),
-                    _SectionCard(
-                      title:
-                          (l10n?.setupRingingTimeoutLabel ?? 'Ringing timeout')
-                              .toUpperCase(),
-                      icon: Icons.tune_rounded,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Wrap(
-                            spacing: 7,
-                            runSpacing: 7,
+                  ),
+
+                  // 5. Inline Audio Readiness Notice (conditional)
+                  if (callProvider != null &&
+                      (callProvider.ringtoneMissing ||
+                          callProvider.voiceMissing)) ...[
+                    const SizedBox(height: 12),
+                    _AudioWarning(
+                      messages: [
+                        if (callProvider.ringtoneMissing)
+                          l10n?.setupAudioMissingRingtone ??
+                              "Ringtone audio isn't installed. The call screen will appear, but it won't ring out loud.",
+                        if (callProvider.voiceMissing)
+                          l10n?.setupAudioMissingVoice ??
+                              'No voice recording selected yet. Record a short clip so you hear a real voice when you answer.',
+                      ],
+                      actionLabel: callProvider.voiceMissing
+                          ? (l10n?.setupRecordVoiceCta ??
+                              'Record a voice script')
+                          : null,
+                      onAction: callProvider.voiceMissing
+                          ? () => _openVoiceManager(callProvider)
+                          : null,
+                    ),
+                  ],
+
+                  // 6. CALL BEHAVIOR Group
+                  _SectionHeader(
+                    title: (l10n?.setupRingingTimeoutLabel ?? 'Ringing timeout')
+                        .toUpperCase(),
+                  ),
+                  _GroupedCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
                             children: [
                               for (final preset
                                   in CallSession.ringingTimeoutPresets)
@@ -1639,253 +1488,157 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                                 ),
                             ],
                           ),
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: c.field,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: c.border),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.timer_off_outlined,
-                                  color: c.muted,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    l10n?.setupAutoEndVoiceLabel ??
-                                        'Auto-hang-up when voice ends',
-                                    style: TextStyle(
-                                      color: c.textPrimary,
-                                      fontSize: 13.5,
-                                    ),
+                        ),
+                        Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: c.border,
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.timer_off_outlined,
+                                color: c.muted,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  l10n?.setupAutoEndVoiceLabel ??
+                                      'Auto-hang-up when voice ends',
+                                  style: TextStyle(
+                                    color: c.textPrimary,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                Switch(
-                                  key: const Key('auto_end_voice_switch'),
-                                  value: autoEndOnVoiceComplete,
-                                  activeTrackColor: c.accent,
-                                  thumbColor:
-                                      WidgetStateProperty.resolveWith((states) {
-                                    if (states.contains(WidgetState.selected)) {
-                                      return c.onAccent;
-                                    }
-                                    return c.muted;
-                                  }),
-                                  onChanged: (enabled) {
-                                    setState(
-                                      () => _autoEndOnVoiceComplete = enabled,
-                                    );
-                                    callProvider
-                                        ?.setAutoEndOnVoiceComplete(enabled);
-                                  },
-                                ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(width: 8),
+                              Switch(
+                                key: const Key('auto_end_voice_switch'),
+                                value: autoEndOnVoiceComplete,
+                                activeTrackColor: c.accent,
+                                thumbColor:
+                                    WidgetStateProperty.resolveWith((states) {
+                                  if (states.contains(WidgetState.selected)) {
+                                    return c.onAccent;
+                                  }
+                                  return c.muted;
+                                }),
+                                onChanged: (enabled) {
+                                  setState(
+                                    () => _autoEndOnVoiceComplete = enabled,
+                                  );
+                                  callProvider
+                                      ?.setAutoEndOnVoiceComplete(enabled);
+                                },
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    if (callProvider != null &&
-                        (callProvider.ringtoneMissing ||
-                            callProvider.voiceMissing)) ...[
-                      const SizedBox(height: 14),
-                      _AudioWarning(
-                        messages: [
-                          if (callProvider.ringtoneMissing)
-                            l10n?.setupAudioMissingRingtone ??
-                                "Ringtone audio isn't installed. The call screen will appear, but it won't ring out loud.",
-                          if (callProvider.voiceMissing)
-                            l10n?.setupAudioMissingVoice ??
-                                'No voice recording for this caller. Only the on-screen script will be shown.',
-                        ],
-                        actionLabel: callProvider.voiceMissing
-                            ? (l10n?.setupRecordVoiceCta ??
-                                'Record a voice script')
-                            : null,
-                        onAction: callProvider.voiceMissing
-                            ? () => _openVoiceManager(callProvider)
-                            : null,
-                      ),
-                    ],
-                    const SizedBox(height: 20),
-                    Builder(
-                      builder: (armContext) {
-                        void handleArmStealthMode() {
-                          CallProvider? callProvider;
-                          try {
-                            callProvider = armContext.read<CallProvider>();
-                          } catch (_) {
-                            callProvider = null;
-                          }
+                  ),
 
-                          if (callProvider != null) {
-                            if (!callProvider.validateDelay(_selectedDelay)) {
-                              ScaffoldMessenger.of(armContext).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    l10n?.errorInvalidDelay ??
-                                        'Invalid delay. Delay must be between 10 and 180 seconds.',
-                                  ),
-                                ),
-                              );
-                              return;
-                            }
-                            if (!callProvider.canEditConfiguration) {
-                              ScaffoldMessenger.of(armContext).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    l10n?.errorSimulationActive ??
-                                        'A simulation is already active. Please wait or cancel the current call.',
-                                  ),
-                                ),
-                              );
-                              return;
-                            }
-                            _stopRingtonePreview();
-                            callProvider.setDelaySeconds(_selectedDelay);
-                            callProvider
-                                .setSituationText(_situationController.text);
-                            callProvider
-                                .setVoiceScriptText(_scriptController.text);
-                            callProvider.startCountdown(
-                              delaySeconds: _selectedDelay,
-                            );
-                          } else {
-                            _stopRingtonePreview();
-                          }
-
-                          widget.onPreviewCountdown?.call(
-                            _selectedDelay,
-                            _scriptController.text,
-                          );
-                        }
-
-                        return Semantics(
-                          label: l10n?.setupArmButton ?? 'ARM STEALTH MODE',
+                  // 7. Subtle Offline Footer
+                  const SizedBox(height: 16),
+                  Text(
+                    l10n?.setupDisclaimer ??
+                        'Simulated call only. Nothing is dialed and no phone network is used. Keep the app open until the call rings.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: c.subtle,
+                      fontSize: 12,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.background,
+          border: Border(top: BorderSide(color: c.border)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Center(
+            heightFactor: 1.0,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Builder(
+                        builder: (armContext) => Semantics(
+                          label: armLabel,
                           button: true,
                           excludeSemantics: true,
-                          onTap: handleArmStealthMode,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 60),
-                            child: FilledButton.icon(
-                              onPressed: handleArmStealthMode,
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size.fromHeight(60),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 14,
-                                ),
-                                backgroundColor: c.accent,
-                                foregroundColor: c.onAccent,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
+                          onTap: () => _armStealthMode(armContext),
+                          child: FilledButton(
+                            onPressed: () => _armStealthMode(armContext),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 14,
                               ),
-                              icon: const Icon(
-                                Icons.hearing_rounded,
+                              backgroundColor: c.accent,
+                              foregroundColor: c.onAccent,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
                               ),
-                              label: Text(
-                                l10n?.setupArmButton ?? 'ARM STEALTH MODE',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.4,
-                                ),
+                            ),
+                            child: Text(
+                              armLabel,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.4,
                               ),
                             ),
                           ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    Semantics(
-                      label: l10n?.setupStealthBlackout ?? 'Stealth Blackout',
-                      button: true,
-                      child: OutlinedButton(
-                        key: const Key('stealth_blackout_button'),
-                        onPressed: callProvider == null
-                            ? null
-                            : () {
-                                final provider = callProvider!;
-                                if (!provider.canEditConfiguration) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        l10n?.errorSimulationActive ??
-                                            'A simulation is already active. Please wait or cancel the current call.',
-                                      ),
-                                    ),
-                                  );
-                                  return;
-                                }
-                                _stopRingtonePreview();
-                                if (provider.validateDelay(_selectedDelay)) {
-                                  provider.setDelaySeconds(_selectedDelay);
-                                }
-                                provider.setSituationText(
-                                    _situationController.text);
-                                provider
-                                    .setVoiceScriptText(_scriptController.text);
-                                provider.enterStealthBlackout();
-                              },
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          foregroundColor: c.textPrimary,
-                          backgroundColor: c.surface,
-                          side: BorderSide(color: c.border),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.visibility_off_rounded,
-                              color: c.accent,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 10),
-                            Flexible(
-                              child: Text(
-                                l10n?.setupStealthBlackout ??
-                                    'Stealth Blackout',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: c.textPrimary,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.4,
-                                ),
-                              ),
-                            ),
-                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    Text(
-                      l10n?.setupDisclaimer ??
-                          'Preview only. No call is scheduled from this screen.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: c.subtle,
-                        fontSize: 11,
-                        height: 1.4,
+                    const SizedBox(width: 10),
+                    Tooltip(
+                      message: blackoutLabel,
+                      child: Semantics(
+                        label: blackoutLabel,
+                        button: true,
+                        child: OutlinedButton(
+                          key: const Key('stealth_blackout_button'),
+                          onPressed: callProvider == null
+                              ? null
+                              : () => _enterStealthBlackout(callProvider!),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(52, 52),
+                            padding: EdgeInsets.zero,
+                            foregroundColor: c.textPrimary,
+                            backgroundColor: c.surface,
+                            side: BorderSide(color: c.border),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.visibility_off_outlined,
+                            color: c.textPrimary,
+                            size: 22,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -1898,16 +1651,9 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     );
   }
 
-  Widget delayOption(int seconds, String label) {
-    final isSelected = _selectedDelay == seconds;
-    return _SelectionChip(
-      label: label,
-      isSelected: isSelected,
-      onTap: () {
-        setState(() => _selectedDelay = seconds);
-        _readProvider()?.setDelaySeconds(seconds);
-      },
-    );
+  void _selectDelay(int seconds) {
+    setState(() => _selectedDelay = seconds);
+    _readProvider()?.setDelaySeconds(seconds);
   }
 
   String _ringingTimeoutLabel(AppLocalizations? l10n, int seconds) {
@@ -1938,103 +1684,82 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
         : '$minutes:${rem.toString().padLeft(2, '0')} $minUnit';
   }
 
-  /// The "Custom" chip. Selected whenever the current delay isn't a preset;
-  /// shows the chosen value so the user can see what's set.
-  Widget customDelayOption(AppLocalizations? l10n) {
-    final isCustom = !_delayPresets.contains(_selectedDelay);
-    final label = isCustom
-        ? '${l10n?.setupDelayCustom ?? 'Custom'} · ${_formatDelay(l10n, _selectedDelay)}'
+  String _customDelayLabel(AppLocalizations? l10n, int selectedDelay) {
+    final isCustom = !_delayPresets.contains(selectedDelay);
+    return isCustom
+        ? '${l10n?.setupDelayCustom ?? 'Custom'} · ${_formatDelay(l10n, selectedDelay)}'
         : (l10n?.setupDelayCustom ?? 'Custom');
-    return _SelectionChip(
-      label: label,
-      isSelected: isCustom,
-      onTap: () => _pickCustomDelay(l10n),
-    );
   }
 
   /// Opens a dialog to choose any delay within the allowed range.
-  Future<void> _pickCustomDelay(AppLocalizations? l10n) async {
+  Future<void> _pickCustomDelay(
+    AppLocalizations? l10n,
+    int currentDelay,
+  ) async {
     const minDelay = CallProvider.minCountdownDelay; // 10
     const maxDelay = CallProvider.maxCountdownDelay; // 180
-    var value = _selectedDelay.clamp(minDelay, maxDelay);
+    var value = currentDelay.clamp(minDelay, maxDelay);
 
     final chosen = await showDialog<int>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: c.surface,
-          title: Text(
-            l10n?.setupDelayCustomTitle ?? 'Custom ring delay',
-            style: TextStyle(color: c.textPrimary, fontSize: 18),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                _formatDelay(l10n, value),
-                style: TextStyle(
-                  color: c.accent,
-                  fontSize: 32,
-                  fontWeight: FontWeight.w700,
+      builder: (dialogContext) {
+        final dialogPalette = GhostPalette.of(dialogContext);
+        return StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            backgroundColor: dialogPalette.surface,
+            title: Text(
+              l10n?.setupDelayCustomTitle ?? 'Custom ring delay',
+              style: TextStyle(color: dialogPalette.textPrimary, fontSize: 18),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _formatDelay(l10n, value),
+                  style: TextStyle(
+                    color: dialogPalette.accent,
+                    fontSize: 32,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
+                Slider(
+                  value: value.toDouble(),
+                  min: minDelay.toDouble(),
+                  max: maxDelay.toDouble(),
+                  divisions: maxDelay - minDelay,
+                  activeColor: dialogPalette.accent,
+                  label: _formatDelay(l10n, value),
+                  onChanged: (v) => setDialogState(() => value = v.round()),
+                ),
+                Text(
+                  l10n?.setupDelayCustomRange ??
+                      'Between 10 seconds and 3 minutes.',
+                  style: TextStyle(color: dialogPalette.muted, fontSize: 12),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(l10n?.countdownCancelButton ?? 'CANCEL'),
               ),
-              Slider(
-                value: value.toDouble(),
-                min: minDelay.toDouble(),
-                max: maxDelay.toDouble(),
-                divisions: maxDelay - minDelay,
-                activeColor: c.accent,
-                label: _formatDelay(l10n, value),
-                onChanged: (v) => setDialogState(() => value = v.round()),
-              ),
-              Text(
-                l10n?.setupDelayCustomRange ??
-                    'Between 10 seconds and 3 minutes.',
-                style: TextStyle(color: c.muted, fontSize: 12),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: dialogPalette.accent,
+                  foregroundColor: dialogPalette.onAccent,
+                ),
+                onPressed: () => Navigator.of(dialogContext).pop(value),
+                child: Text(l10n?.setupDelaySet ?? 'SET'),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(l10n?.countdownCancelButton ?? 'CANCEL'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: c.accent),
-              onPressed: () => Navigator.of(dialogContext).pop(value),
-              child: Text(
-                l10n?.setupDelaySet ?? 'SET',
-                style: TextStyle(color: c.onAccent),
-              ),
-            ),
-          ],
-        ),
-      ),
+        );
+      },
     );
 
     if (chosen != null && mounted) {
-      setState(() => _selectedDelay = chosen);
-      _readProvider()?.setDelaySeconds(chosen);
+      _selectDelay(chosen);
     }
-  }
-
-  void _selectScriptLanguage(String code) {
-    final provider = _readProvider();
-    setState(() => _selectedLanguage = code);
-    if (provider != null) {
-      provider.setScriptLanguage(code);
-    } else if (CallSession.isDefaultScript(_scriptController.text)) {
-      _scriptController.text = CallSession.defaultScriptForLanguage(code);
-    }
-  }
-
-  Widget languageOption(String code, String label) {
-    final isSelected = _selectedLanguage == code;
-    return _SelectionChip(
-      label: label,
-      isSelected: isSelected,
-      onTap: () => _selectScriptLanguage(code),
-    );
   }
 
   String ringtoneLabel(AppLocalizations? l10n, String ringtone) =>
@@ -2045,87 +1770,59 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
         'modern2' => l10n?.ringtoneModern2 ?? 'Modern 2',
         _ => l10n?.ringtoneTelephone ?? 'Telephone',
       };
+}
 
-  Widget modeOption(String mode, String label) {
-    final isSelected = _selectedMode == mode;
-    return InkWell(
-      onTap: () {
-        String? generated;
-        setState(() {
-          _selectedMode = mode;
-          if (mode == 'ai') {
-            generated = StealthTriggerScreen.generateOfflineScript(
-              languageCode: _selectedLanguage,
-              situation: _situationController.text,
-              variantIndex: _offlineTemplateVariant++,
-            );
-            _scriptController.text = generated!;
-          }
-        });
-        if (generated != null) {
-          _readProvider()?.setVoiceScriptText(generated!);
-        }
-      },
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 42),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-        decoration: BoxDecoration(
-          color: isSelected ? c.selectedFill : c.surfaceRaised,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: isSelected ? c.accent : c.border),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (mode == 'ai') ...[
-              Icon(
-                Icons.auto_awesome_rounded,
-                size: 15,
-                color: isSelected ? c.accent : c.muted,
-              ),
-              const SizedBox(width: 5),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: isSelected ? c.textPrimary : c.muted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({
+    required this.title,
+    this.topPadding = 18,
+  });
+
+  final String title;
+  final double topPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = GhostPalette.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(4, topPadding, 4, 8),
+      child: Text(
+        title,
+        style: TextStyle(
+          color: c.muted,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.7,
         ),
       ),
     );
   }
-
-  InputDecoration fieldDecoration(String hint) => InputDecoration(
-        hintText: hint,
-        hintStyle: TextStyle(color: c.hint, fontSize: 13),
-        filled: true,
-        fillColor: c.field,
-        contentPadding: const EdgeInsets.all(14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(11),
-          borderSide: BorderSide(color: c.border),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(11),
-          borderSide: BorderSide(color: c.border),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(11),
-          borderSide: BorderSide(color: c.accent, width: 1.2),
-        ),
-      );
 }
 
-/// Tappable setup row that opens the Voice Script Manager and shows whether a
-/// user recording is currently selected for the call.
+class _GroupedCard extends StatelessWidget {
+  const _GroupedCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = GhostPalette.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.border),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(13),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Tappable setup row inside the Audio group that opens the Voice Script
+/// Manager and shows the selected recording name or a prompt when empty.
 class _VoiceScriptEntry extends StatelessWidget {
   const _VoiceScriptEntry({
     required this.callProvider,
@@ -2140,157 +1837,90 @@ class _VoiceScriptEntry extends StatelessWidget {
     final c = GhostPalette.of(context);
     final l10n = AppLocalizations.of(context);
     final usesRecorded = callProvider?.usesRecordedVoice ?? false;
-    return Material(
-      color: Colors.transparent,
-      child: Ink(
-        decoration: BoxDecoration(
-          color: c.field,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: usesRecorded ? c.accent : c.border),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                button: true,
-                label: l10n?.voiceManagerTitle ?? 'Voice Script Manager',
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: onOpen,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 13,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.graphic_eq_rounded,
-                          color: usesRecorded ? c.accent : c.muted,
-                          size: 21,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l10n?.voiceManagerEntry ?? 'Voice scripts',
-                                style: TextStyle(
-                                  color: c.textPrimary,
-                                  fontSize: 14,
-                                ),
+    final selectedName = callProvider?.selectedVoiceScenarioName?.trim();
+    final subtitle = usesRecorded
+        ? ((selectedName != null && selectedName.isNotEmpty)
+            ? selectedName
+            : (l10n?.voiceSelectedForCall ?? 'Selected for call'))
+        : (l10n?.voiceCreateRecording ?? 'Create Recording');
+
+    return Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            button: true,
+            label: l10n?.voiceManagerTitle ?? 'Voice Script Manager',
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: onOpen,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.mic_none_rounded,
+                        color: usesRecorded ? c.accent : c.muted,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n?.voiceManagerEntry ?? 'Voice scripts',
+                              style: TextStyle(
+                                color: c.textPrimary,
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w500,
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                usesRecorded
-                                    ? (l10n?.voiceSelectedForCall ??
-                                        'Selected for call')
-                                    : (l10n?.voiceCreateRecording ??
-                                        'Create Recording'),
-                                style: TextStyle(
-                                  color: usesRecorded ? c.accent : c.muted,
-                                  fontSize: 12,
-                                ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle,
+                              style: TextStyle(
+                                color: usesRecorded ? c.accent : c.muted,
+                                fontSize: 12.5,
+                                fontWeight: usesRecorded
+                                    ? FontWeight.w500
+                                    : FontWeight.w400,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          color: c.muted,
-                          size: 22,
-                        ),
-                      ],
-                    ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: c.muted,
+                        size: 20,
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-            if (usesRecorded)
-              Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: TextButton(
-                  key: const ValueKey<String>('clear_recorded_voice_button'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: c.muted,
-                    minimumSize: const Size(48, 48),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    tapTargetSize: MaterialTapTargetSize.padded,
-                  ),
-                  onPressed: callProvider?.clearRecordedVoice,
-                  child: Text(l10n?.setupClearRecordedVoice ?? 'Clear'),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionCard extends StatelessWidget {
-  const _SectionCard({
-    required this.title,
-    required this.icon,
-    required this.child,
-    this.trailing,
-  });
-
-  final String title;
-  final IconData icon;
-  final Widget child;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = GhostPalette.of(context);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: c.accent, size: 17),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: trailing != null ? 4 : 1,
-                child: Text(
-                  title,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1,
-                  ),
-                ),
-              ),
-              if (trailing != null) ...[
-                const SizedBox(width: 8),
-                Flexible(
-                  flex: 3,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: trailing!,
-                  ),
-                ),
-              ],
-            ],
           ),
-          const SizedBox(height: 14),
-          child,
-        ],
-      ),
+        ),
+        if (usesRecorded)
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: TextButton(
+              key: const ValueKey<String>('clear_recorded_voice_button'),
+              style: TextButton.styleFrom(
+                foregroundColor: c.muted,
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+              onPressed: callProvider?.clearRecordedVoice,
+              child: Text(l10n?.setupClearRecordedVoice ?? 'Clear'),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -2313,11 +1943,11 @@ class _AudioWarning extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: c.warningSurface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: c.warning.withValues(alpha: 0.6)),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: c.warning.withValues(alpha: 0.45)),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2355,7 +1985,7 @@ class _AudioWarning extends StatelessWidget {
                         tapTargetSize: MaterialTapTargetSize.padded,
                         backgroundColor: c.warning.withValues(alpha: 0.14),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(10),
                           side: BorderSide(
                             color: c.warning.withValues(alpha: 0.45),
                           ),
@@ -2425,7 +2055,7 @@ class _TimeoutChip extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: isSelected ? c.textPrimary : c.muted,
-                  fontSize: 12,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -2451,25 +2081,35 @@ class _SelectionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = GhostPalette.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        constraints: const BoxConstraints(minWidth: 0, minHeight: 48),
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 9),
-        decoration: BoxDecoration(
-          color: isSelected ? c.selectedFill : c.surfaceRaised,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: isSelected ? c.accent : c.border),
-        ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: isSelected ? c.textPrimary : c.muted,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: isSelected ? c.selectedFill : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isSelected ? c.accent : Colors.transparent,
+            ),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 0, minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+              child: Center(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: isSelected ? c.textPrimary : c.muted,
+                    fontSize: 12.5,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),

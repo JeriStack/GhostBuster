@@ -317,8 +317,10 @@ void main() {
 
       expect(provider.persona.id, 'landlord');
       expect(find.text('Landlord (Maintenance)'), findsOneWidget);
-      expect(find.text('Property manager'), findsOneWidget);
-      expect(find.text('VOICE: URGENT'), findsOneWidget);
+      expect(
+        find.text('Property manager · +1 (555) 876-5432'),
+        findsOneWidget,
+      );
 
       provider.triggerRinging();
       await tester.pump();
@@ -327,24 +329,24 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('persona without a recording is labelled SCRIPT ONLY',
+    testWidgets('persona without a recording shows missing-voice notice',
         (tester) async {
       await pumpApp(tester);
       provider.setPersona(_office);
       await tester.pumpAndSettle();
-      expect(find.text('SCRIPT ONLY'), findsOneWidget);
+      expect(find.textContaining('No voice recording'), findsOneWidget);
+      expect(
+        find.byKey(const Key('audio_warning_record_voice_cta')),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('ringtone menu and script language reach the provider',
-        (tester) async {
+    testWidgets('ringtone menu reaches the provider', (tester) async {
       await pumpApp(tester);
       await tapText(tester, 'Telephone');
       await tester.tap(find.text('Classic Phone').last);
       await tester.pumpAndSettle();
       expect(provider.ringtoneId, 'classic');
-
-      await tapText(tester, 'Tagalog');
-      expect(provider.languageCode, 'tl');
     });
 
     testWidgets('setup is restored after a full call', (tester) async {
@@ -352,7 +354,9 @@ void main() {
       provider.setPersona(_landlord);
       await tester.pumpAndSettle();
       await tapText(tester, '1 min');
-      await tester.enterText(find.byType(TextField).last, 'My own words');
+      await tapText(tester, 'Telephone');
+      await tester.tap(find.text('Classic Phone').last);
+      await tester.pumpAndSettle();
       await tapText(tester, 'ARM STEALTH MODE');
       expect(find.text('01:00'), findsOneWidget);
 
@@ -366,10 +370,8 @@ void main() {
 
       expect(find.text('ARM STEALTH MODE'), findsOneWidget);
       expect(find.text('Landlord (Maintenance)'), findsOneWidget);
-      expect(
-        tester.widget<TextField>(find.byType(TextField).last).controller!.text,
-        'My own words',
-      );
+      expect(find.text('Classic Phone'), findsOneWidget);
+      expect(provider.ringtoneId, 'classic');
       await tapText(tester, 'ARM STEALTH MODE');
       expect(find.text('01:00'), findsOneWidget, reason: 'delay restored');
       await tapText(tester, 'CANCEL');
