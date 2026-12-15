@@ -370,6 +370,9 @@ class CallSession {
   /// Takes precedence over the persona's bundled asset during a call.
   final String? selectedVoiceFilePath;
 
+  /// Display name of the selected user-recorded voice scenario, if known.
+  final String? selectedVoiceScenarioName;
+
   /// Seconds before an unanswered incoming call automatically times out.
   ///
   /// `0` disables automatic timeout ("Never"). Valid non-zero values fall in
@@ -436,6 +439,7 @@ class CallSession {
     this.ringtoneId = RingtoneOption.defaultId,
     this.selectedVoiceScenarioId,
     this.selectedVoiceFilePath,
+    this.selectedVoiceScenarioName,
     this.ringingTimeoutSeconds = defaultRingingTimeoutSeconds,
     this.autoEndOnVoiceComplete = false,
     this.callSkinId = CallScreenSkin.defaultId,
@@ -455,6 +459,8 @@ class CallSession {
     String? ringtoneId,
     String? selectedVoiceScenarioId,
     String? selectedVoiceFilePath,
+    String? selectedVoiceScenarioName,
+    bool clearSelectedVoiceScenarioName = false,
     bool clearSelectedVoice = false,
     int? ringingTimeoutSeconds,
     bool? autoEndOnVoiceComplete,
@@ -479,6 +485,10 @@ class CallSession {
       selectedVoiceFilePath: clearSelectedVoice
           ? null
           : (selectedVoiceFilePath ?? this.selectedVoiceFilePath),
+      selectedVoiceScenarioName:
+          (clearSelectedVoice || clearSelectedVoiceScenarioName)
+              ? null
+              : (selectedVoiceScenarioName ?? this.selectedVoiceScenarioName),
       ringingTimeoutSeconds:
           ringingTimeoutSeconds ?? this.ringingTimeoutSeconds,
       autoEndOnVoiceComplete:

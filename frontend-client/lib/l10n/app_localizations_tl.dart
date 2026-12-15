@@ -300,7 +300,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get setupAudioMissingVoice =>
-      'Walang recording ng boses para sa tumatawag na ito. Ang script lang sa screen ang ipapakita.';
+      'Wala pang napiling voice recording. Mag-record ng maikling clip para may maririnig kang totoong boses pagkasagot mo.';
 
   @override
   String get countdownKeepOpen =>
@@ -609,4 +609,10 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get easterEggRelTraffic => 'Trapiko sa Banilad';
+
+  @override
+  String get answer => 'Sagutin';
+
+  @override
+  String get activeCallMutedStatus => 'Naka-mute';
 }

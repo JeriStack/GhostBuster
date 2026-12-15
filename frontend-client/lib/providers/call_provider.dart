@@ -150,6 +150,9 @@ class CallProvider extends ChangeNotifier {
   /// Device file path of the selected user recording, if any.
   String? get selectedVoiceFilePath => _session.selectedVoiceFilePath;
 
+  /// Display name of the selected user recording, if known.
+  String? get selectedVoiceScenarioName => _session.selectedVoiceScenarioName;
+
   /// Whether a user recording (rather than a bundled asset) will be played.
   bool get usesRecordedVoice =>
       (_session.selectedVoiceFilePath ?? '').isNotEmpty;
@@ -827,32 +830,60 @@ class CallProvider extends ChangeNotifier {
   ///
   /// Ignored mid-simulation. Passing an empty/blank path clears the selection
   /// and falls back to the persona's bundled asset.
-  void selectRecordedVoice(
-      {required String scenarioId, required String filePath}) {
+  void selectRecordedVoice({
+    required String scenarioId,
+    required String filePath,
+    String? scenarioName,
+  }) {
     if (!_canEditConfiguration) return;
     if (filePath.isEmpty) {
       clearRecordedVoice();
       return;
     }
-    if (_session.selectedVoiceScenarioId == scenarioId &&
-        _session.selectedVoiceFilePath == filePath) {
+    final trimmedName = scenarioName?.trim();
+    final normalizedName =
+        (trimmedName == null || trimmedName.isEmpty) ? null : trimmedName;
+    final idOrPathChanged = _session.selectedVoiceScenarioId != scenarioId ||
+        _session.selectedVoiceFilePath != filePath;
+    if (!idOrPathChanged &&
+        _session.selectedVoiceScenarioName == normalizedName) {
       return;
     }
     _preferencesRevision++;
     _session = _session.copyWith(
       selectedVoiceScenarioId: scenarioId,
       selectedVoiceFilePath: filePath,
+      selectedVoiceScenarioName: normalizedName,
+      clearSelectedVoiceScenarioName: normalizedName == null,
     );
-    _voiceAvailable = null;
+    if (idOrPathChanged) {
+      _voiceAvailable = null;
+    }
     notifyListeners();
-    unawaited(refreshAudioReadiness());
+    if (idOrPathChanged) {
+      unawaited(refreshAudioReadiness());
+    }
+  }
+
+  /// Updates the display name of the currently selected recorded voice
+  /// scenario when [scenarioId] matches the active selection.
+  void updateRecordedVoiceName(String scenarioId, String name) {
+    if (!_canEditConfiguration) return;
+    if (_session.selectedVoiceScenarioId != scenarioId) return;
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || _session.selectedVoiceScenarioName == trimmed) {
+      return;
+    }
+    _session = _session.copyWith(selectedVoiceScenarioName: trimmed);
+    notifyListeners();
   }
 
   /// Clears any selected recording, reverting to the persona's bundled asset.
   void clearRecordedVoice() {
     if (!_canEditConfiguration) return;
     if (_session.selectedVoiceScenarioId == null &&
-        _session.selectedVoiceFilePath == null) {
+        _session.selectedVoiceFilePath == null &&
+        _session.selectedVoiceScenarioName == null) {
       return;
     }
     _preferencesRevision++;

@@ -301,7 +301,7 @@ class AppLocalizationsCeb extends AppLocalizations {
 
   @override
   String get setupAudioMissingVoice =>
-      'Walay recording sa tingog alang niini nga motawag. Ang script ra sa screen ang ipakita.';
+      'Wala pay napiling voice recording. Pag-record og mubo nga clip aron naa kay madungog nga tinuod nga tingog inig tubag nimo.';
 
   @override
   String get countdownKeepOpen =>
@@ -610,4 +610,10 @@ class AppLocalizationsCeb extends AppLocalizations {
 
   @override
   String get easterEggRelTraffic => 'Trapiko sa Banilad';
+
+  @override
+  String get answer => 'Tubaga';
+
+  @override
+  String get activeCallMutedStatus => 'Naka-mute';
 }

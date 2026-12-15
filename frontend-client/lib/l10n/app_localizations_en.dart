@@ -300,7 +300,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupAudioMissingVoice =>
-      'No voice recording for this caller. Only the on-screen script will be shown.';
+      'No voice recording selected yet. Record a short clip so you hear a real voice when you answer.';
 
   @override
   String get countdownKeepOpen =>
@@ -603,4 +603,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get easterEggRelTraffic => 'Banilad Gridlock';
+
+  @override
+  String get answer => 'Answer';
+
+  @override
+  String get activeCallMutedStatus => 'Muted';
 }

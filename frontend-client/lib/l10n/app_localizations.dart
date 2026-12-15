@@ -655,7 +655,7 @@ abstract class AppLocalizations {
   /// Setup warning when the caller's voice file is missing
   ///
   /// In en, this message translates to:
-  /// **'No voice recording for this caller. Only the on-screen script will be shown.'**
+  /// **'No voice recording selected yet. Record a short clip so you hear a real voice when you answer.'**
   String get setupAudioMissingVoice;
 
   /// Countdown hint: the countdown only runs in the foreground
@@ -1239,6 +1239,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Banilad Gridlock'**
   String get easterEggRelTraffic;
+
+  /// Short answer call action label
+  ///
+  /// In en, this message translates to:
+  /// **'Answer'**
+  String get answer;
+
+  /// Status label shown on active call when microphone is muted
+  ///
+  /// In en, this message translates to:
+  /// **'Muted'**
+  String get activeCallMutedStatus;
 }
 
 class _AppLocalizationsDelegate

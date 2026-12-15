@@ -92,7 +92,7 @@
   "personaVoiceUrgent": "BOSES: MADALIAN",
   "personaVoiceNone": "SCRIPT LANG",
   "setupAudioMissingRingtone": "Walang naka-install na ringtone. Lalabas ang tawag pero hindi ito tutunog nang malakas.",
-  "setupAudioMissingVoice": "Walang recording ng boses para sa tumatawag na ito. Ang script lang sa screen ang ipapakita.",
+  "setupAudioMissingVoice": "Wala pang napiling voice recording. Mag-record ng maikling clip para may maririnig kang totoong boses pagkasagot mo.",
   "countdownKeepOpen": "Panatilihing bukas ang GhostBuster. Makakansela ang tawag kapag umalis ka sa app.",
   "countdownRingNow": "Ipakita na ang papasok na tawag",
   "activeCallScriptTitle": "EMERGENCY NA SCRIPT",
@@ -189,5 +189,7 @@
   "setupClearRecordedVoice": "Alisin",
   "easterEggRelMarites": "Balitang Barangay",
   "easterEggRelLechon": "Prayoridad sa Cebu",
-  "easterEggRelTraffic": "Trapiko sa Banilad"
+  "easterEggRelTraffic": "Trapiko sa Banilad",
+  "answer": "Sagutin",
+  "activeCallMutedStatus": "Naka-mute"
 }

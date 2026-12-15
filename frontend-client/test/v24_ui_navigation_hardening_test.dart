@@ -609,7 +609,7 @@ void main() {
         () {
       final dark = GhostTheme.dark();
       expect(dark.colorScheme.primary, GhostPalette.dark.accent);
-      expect(dark.colorScheme.primary, const Color(0xFF8BC49A));
+      expect(dark.colorScheme.primary, const Color(0xFF34C759));
     });
 
     testWidgets(

@@ -268,7 +268,7 @@
   "@personaVoiceNone": { "description": "Badge for a persona that has no voice recording" },
   "setupAudioMissingRingtone": "Ringtone audio isn't installed. The call screen will appear, but it won't ring out loud.",
   "@setupAudioMissingRingtone": { "description": "Setup warning when the selected ringtone file is missing" },
-  "setupAudioMissingVoice": "No voice recording for this caller. Only the on-screen script will be shown.",
+  "setupAudioMissingVoice": "No voice recording selected yet. Record a short clip so you hear a real voice when you answer.",
   "@setupAudioMissingVoice": { "description": "Setup warning when the caller's voice file is missing" },
   "countdownKeepOpen": "Keep GhostBuster open. Leaving the app cancels the call.",
   "@countdownKeepOpen": { "description": "Countdown hint: the countdown only runs in the foreground" },
@@ -503,5 +503,13 @@
   "easterEggRelTraffic": "Banilad Gridlock",
   "@easterEggRelTraffic": {
     "description": "Localized relationship subtitle for the Cebu Traffic Rescue easter egg caller"
+  },
+  "answer": "Answer",
+  "@answer": {
+    "description": "Short answer call action label"
+  },
+  "activeCallMutedStatus": "Muted",
+  "@activeCallMutedStatus": {
+    "description": "Status label shown on active call when microphone is muted"
   }
 }

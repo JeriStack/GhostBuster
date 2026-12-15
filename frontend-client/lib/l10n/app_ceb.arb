@@ -92,7 +92,7 @@
   "personaVoiceUrgent": "TINGOG: DINALIAN",
   "personaVoiceNone": "SCRIPT RA",
   "setupAudioMissingRingtone": "Walay na-install nga ringtone. Mogawas ang tawag apan dili kini motingog og kusog.",
-  "setupAudioMissingVoice": "Walay recording sa tingog alang niini nga motawag. Ang script ra sa screen ang ipakita.",
+  "setupAudioMissingVoice": "Wala pay napiling voice recording. Pag-record og mubo nga clip aron naa kay madungog nga tinuod nga tingog inig tubag nimo.",
   "countdownKeepOpen": "Ablihi lang ang GhostBuster. Ma-kansela ang tawag kung mobiya ka sa app.",
   "countdownRingNow": "Ipakita na ang umaabot nga tawag",
   "activeCallScriptTitle": "EMERGENCY NGA SCRIPT",
@@ -189,5 +189,7 @@
   "setupClearRecordedVoice": "Tangtanga",
   "easterEggRelMarites": "Balita sa Silong",
   "easterEggRelLechon": "Prayoridad sa Sugbo",
-  "easterEggRelTraffic": "Trapiko sa Banilad"
+  "easterEggRelTraffic": "Trapiko sa Banilad",
+  "answer": "Tubaga",
+  "activeCallMutedStatus": "Naka-mute"
 }
