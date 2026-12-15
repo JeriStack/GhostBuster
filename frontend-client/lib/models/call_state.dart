@@ -383,6 +383,33 @@ class CallSession {
   /// Visual call screen skin identifier (`ghostbuster`, `android`, `ios`).
   final String callSkinId;
 
+  static const String _defaultScriptEn =
+      'Hey, can you call me? I need a reason to step out.';
+  static const String _defaultScriptTl =
+      'Uy, puwede mo ba akong tawagan? Kailangan ko ng dahilan para makalabas.';
+  static const String _defaultScriptCeb =
+      'Uy, matawagan ko nimo? Kinahanglan kog rason para makagawas.';
+
+  /// Default escape scripts keyed by supported script language code.
+  static const Map<String, String> defaultScriptsByLanguage = {
+    'en': _defaultScriptEn,
+    'tl': _defaultScriptTl,
+    'ceb': _defaultScriptCeb,
+  };
+
+  /// Returns the default escape script for [languageCode] (`en`, `tl`, `ceb`),
+  /// falling back to English for unknown codes.
+  static String defaultScriptForLanguage(String languageCode) =>
+      defaultScriptsByLanguage[languageCode.toLowerCase()] ?? _defaultScriptEn;
+
+  /// Whether [text] matches any of the built-in localized default scripts.
+  static bool isDefaultScript(String text) {
+    final trimmed = text.trim();
+    return defaultScriptsByLanguage.values.any(
+      (script) => script == text || script == trimmed,
+    );
+  }
+
   static const int defaultRingingTimeoutSeconds = 0;
   static const int minRingingTimeoutSeconds = 15;
   static const int maxRingingTimeoutSeconds = 120;
@@ -402,7 +429,7 @@ class CallSession {
     this.remainingCountdown = 10,
     this.languageCode = 'en',
     this.situationText = '',
-    this.voiceScriptText = 'Hey, can you call me? I need a reason to step out.',
+    this.voiceScriptText = _defaultScriptEn,
     this.activeDurationSeconds = 0,
     this.isMuted = false,
     this.isSpeakerOn = false,

@@ -218,7 +218,13 @@ abstract final class GhostTheme {
         backgroundColor: p.background,
         foregroundColor: p.textPrimary,
         elevation: 0,
-        systemOverlayStyle: SystemUiOverlayStyle.dark,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
+          systemNavigationBarColor: p.background,
+          systemNavigationBarIconBrightness: Brightness.dark,
+        ),
       ),
       extensions: const [p],
     );
@@ -230,17 +236,24 @@ abstract final class GhostTheme {
       brightness: Brightness.dark,
       useMaterial3: true,
       scaffoldBackgroundColor: const Color(0xFF0A0D0C),
-      colorScheme: const ColorScheme.dark(
-        primary: Color(0xFF3B82F6),
-        secondary: Color(0xFF10B981),
-        surface: Color(0xFF191D20),
-        error: Color(0xFFEF4444),
+      colorScheme: ColorScheme.dark(
+        primary: p.accent,
+        onPrimary: p.onAccent,
+        secondary: const Color(0xFF10B981),
+        surface: const Color(0xFF191D20),
+        error: const Color(0xFFEF4444),
       ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF0A0D0C),
+      appBarTheme: AppBarTheme(
+        backgroundColor: const Color(0xFF0A0D0C),
         foregroundColor: Colors.white,
         elevation: 0,
-        systemOverlayStyle: SystemUiOverlayStyle.light,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+          systemNavigationBarColor: p.background,
+          systemNavigationBarIconBrightness: Brightness.light,
+        ),
       ),
       extensions: const [p],
     );

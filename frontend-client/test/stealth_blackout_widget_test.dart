@@ -331,13 +331,14 @@ void main() {
     });
 
     testWidgets(
-        'enters immersiveSticky on mount and restores edgeToEdge on dispose',
+        'enters immersiveSticky on mount and restores manual overlays on dispose',
         (tester) async {
       final uiModeCalls = <String>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method == 'SystemChrome.setEnabledSystemUIMode') {
-          uiModeCalls.add('${call.arguments}');
+        if (call.method == 'SystemChrome.setEnabledSystemUIMode' ||
+            call.method == 'SystemChrome.setEnabledSystemUIOverlays') {
+          uiModeCalls.add('${call.method}:${call.arguments}');
         }
         return null;
       });
@@ -359,14 +360,16 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(uiModeCalls, ['SystemUiMode.immersiveSticky']);
+      expect(uiModeCalls, [
+        'SystemChrome.setEnabledSystemUIMode:SystemUiMode.immersiveSticky',
+      ]);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
-      expect(
-        uiModeCalls,
-        ['SystemUiMode.immersiveSticky', 'SystemUiMode.edgeToEdge'],
-      );
+      expect(uiModeCalls, [
+        'SystemChrome.setEnabledSystemUIMode:SystemUiMode.immersiveSticky',
+        'SystemChrome.setEnabledSystemUIOverlays:[SystemUiOverlay.top, SystemUiOverlay.bottom]',
+      ]);
     });
 
     testWidgets(

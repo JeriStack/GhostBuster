@@ -107,6 +107,13 @@ class _SlideButtonState extends State<SlideButton> {
                     });
                   }
                 },
+                onHorizontalDragCancel: () {
+                  if (_dragPosition != 0.0) {
+                    setState(() {
+                      _dragPosition = 0.0;
+                    });
+                  }
+                },
                 child: Container(
                   width: widget.height,
                   height: widget.height,

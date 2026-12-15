@@ -559,11 +559,14 @@ void main() {
       expect(restored.voiceScriptText, tita.presetScriptFor('tl'));
 
       // Toggling Easter Egg off falls back from Easter Egg caller to default
-      // and resets voiceScriptText to the default when it matched the preset.
+      // and resets voiceScriptText to the localized default when it matched the preset.
       restored.setEasterEggEnabled(false);
       expect(restored.easterEggEnabled, isFalse);
       expect(restored.persona, CallerPersona.defaultPersona);
-      expect(restored.voiceScriptText, const CallSession().voiceScriptText);
+      expect(
+        restored.voiceScriptText,
+        CallSession.defaultScriptForLanguage('tl'),
+      );
       expect(
         restored.availablePersonas.any((p) => p.isEasterEgg),
         isFalse,
@@ -1006,6 +1009,12 @@ void main() {
         expect(provider.persona.avatarColorValue,
             CallerPersona.avatarColorPalette[1]);
         expect(find.text('Custom'), findsWidgets);
+
+        // Creating a new custom caller auto-closes the parent Choose caller sheet;
+        // re-open it to edit and delete the custom caller.
+        await tester.ensureVisible(callerCard);
+        await tester.tap(callerCard);
+        await tester.pumpAndSettle();
 
         // Edit custom caller.
         final editButton = find.byKey(Key('edit_caller_$customId'));

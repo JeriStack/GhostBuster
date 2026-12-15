@@ -306,8 +306,16 @@ class CallProvider extends ChangeNotifier {
       return;
     }
 
-    final presetScript =
-        personaChanged ? persona.presetScriptFor(scriptLanguage) : null;
+    final presetScript = persona.presetScriptFor(scriptLanguage);
+    String? nextScript;
+    if (personaChanged && presetScript != null && presetScript.isNotEmpty) {
+      nextScript = presetScript;
+    } else if (scriptChanged &&
+        CallSession.isDefaultScript(_session.voiceScriptText)) {
+      nextScript = (presetScript != null && presetScript.isNotEmpty)
+          ? presetScript
+          : CallSession.defaultScriptForLanguage(scriptLanguage);
+    }
 
     _customPersonas = nextCustomPersonas;
     _easterEggUnlocked = easterEggUnlocked;
@@ -318,9 +326,7 @@ class CallProvider extends ChangeNotifier {
       countdownSeconds: delay,
       remainingCountdown: delay,
       languageCode: scriptLanguage,
-      voiceScriptText: (presetScript != null && presetScript.isNotEmpty)
-          ? presetScript
-          : null,
+      voiceScriptText: nextScript,
       ringingTimeoutSeconds: ringingTimeout,
       autoEndOnVoiceComplete: autoEndOnVoiceComplete,
       callSkinId: callSkin,
@@ -451,22 +457,31 @@ class CallProvider extends ChangeNotifier {
   /// Select the language used for the simulated voice script.
   void setScriptLanguage(String languageCode) {
     const supportedLanguageCodes = {'en', 'tl', 'ceb'};
-    if (!supportedLanguageCodes.contains(languageCode) ||
+    if (!_canEditConfiguration ||
+        !supportedLanguageCodes.contains(languageCode) ||
         _session.languageCode == languageCode) {
       return;
     }
 
     final currentPreset =
         _session.persona.presetScriptFor(_session.languageCode);
-    final nextPreset = _session.persona.presetScriptFor(languageCode);
-    final shouldUpdatePresetScript = currentPreset != null &&
-        nextPreset != null &&
-        nextPreset.isNotEmpty &&
+    final matchesPreset = currentPreset != null &&
+        currentPreset.isNotEmpty &&
         _session.voiceScriptText == currentPreset;
+    final matchesDefault =
+        CallSession.isDefaultScript(_session.voiceScriptText);
+
+    String? nextScript;
+    if (matchesPreset || matchesDefault) {
+      final nextPreset = _session.persona.presetScriptFor(languageCode);
+      nextScript = (nextPreset != null && nextPreset.isNotEmpty)
+          ? nextPreset
+          : CallSession.defaultScriptForLanguage(languageCode);
+    }
 
     _session = _session.copyWith(
       languageCode: languageCode,
-      voiceScriptText: shouldUpdatePresetScript ? nextPreset : null,
+      voiceScriptText: nextScript,
     );
     notifyListeners();
     _persistPreferences();
@@ -476,6 +491,9 @@ class CallProvider extends ChangeNotifier {
   ///
   /// When [persona] defines a localized preset script (such as Hacktoberfest
   /// Cebu Easter Egg comedy personas), updates `voiceScriptText` to that script.
+  /// When switching away from a preset caller while `voiceScriptText` still
+  /// matches that preset, resets `voiceScriptText` to the active language's
+  /// default script.
   void setPersona(CallerPersona persona) {
     if (!_canEditConfiguration) {
       return;
@@ -486,11 +504,16 @@ class CallProvider extends ChangeNotifier {
     }
     if (_session.persona == persona) return;
     final presetScript = persona.presetScriptFor(_session.languageCode);
+    String? nextScript;
+    if (presetScript != null && presetScript.isNotEmpty) {
+      nextScript = presetScript;
+    } else if (_matchesPresetScript(
+        _session.persona, _session.voiceScriptText)) {
+      nextScript = CallSession.defaultScriptForLanguage(_session.languageCode);
+    }
     _session = _session.copyWith(
       persona: persona,
-      voiceScriptText: (presetScript != null && presetScript.isNotEmpty)
-          ? presetScript
-          : null,
+      voiceScriptText: nextScript,
     );
     _voiceAvailable = null;
     notifyListeners();
@@ -675,7 +698,14 @@ class CallProvider extends ChangeNotifier {
       }
 
       if (_canEditConfiguration && _session.persona.id == trimmedId) {
-        _session = _session.copyWith(persona: CallerPersona.defaultPersona);
+        final shouldResetScript =
+            _matchesPresetScript(_session.persona, _session.voiceScriptText);
+        _session = _session.copyWith(
+          persona: CallerPersona.defaultPersona,
+          voiceScriptText: shouldResetScript
+              ? CallSession.defaultScriptForLanguage(_session.languageCode)
+              : null,
+        );
         _voiceAvailable = null;
         _persistPreferences();
         unawaited(refreshAudioReadiness());
@@ -735,8 +765,9 @@ class CallProvider extends ChangeNotifier {
           _matchesPresetScript(_session.persona, _session.voiceScriptText);
       _session = _session.copyWith(
         persona: CallerPersona.defaultPersona,
-        voiceScriptText:
-            shouldResetScript ? const CallSession().voiceScriptText : null,
+        voiceScriptText: shouldResetScript
+            ? CallSession.defaultScriptForLanguage(_session.languageCode)
+            : null,
       );
       _voiceAvailable = null;
       unawaited(refreshAudioReadiness());
@@ -843,7 +874,7 @@ class CallProvider extends ChangeNotifier {
 
   /// Select countdown delay in seconds.
   void setDelaySeconds(int seconds) {
-    if (!_canEditConfiguration || seconds <= 0) return;
+    if (!_canEditConfiguration || !validateDelay(seconds)) return;
     _session = _session.copyWith(
       state: CallLifecycleState.configuration,
       countdownSeconds: seconds,

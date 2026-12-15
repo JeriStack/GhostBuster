@@ -71,11 +71,31 @@ class _ScreenPreviewHostState extends State<ScreenPreviewHost>
           }.contains(callProvider.state)
         : const {_PreviewPage.incoming, _PreviewPage.active, _PreviewPage.ended}
             .contains(_page);
-    if (!isCallScreen) return page;
+    if (!isCallScreen) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final palette = GhostPalette.of(context);
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+          statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+          systemNavigationBarColor: palette.background,
+          systemNavigationBarIconBrightness:
+              isDark ? Brightness.light : Brightness.dark,
+        ),
+        child: page,
+      );
+    }
     return Theme(
       data: GhostTheme.dark(),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+          systemNavigationBarColor: Color(0xFF0A0D0C),
+          systemNavigationBarIconBrightness: Brightness.light,
+        ),
         child: page,
       ),
     );

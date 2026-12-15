@@ -178,6 +178,9 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
   int _previewSeq = 0;
   int _offlineTemplateVariant = 0;
   AudioServiceBase? _activePreviewAudio;
+  StreamSubscription<void>? _previewCompleteSub;
+  CallProvider? _listeningProvider;
+  String? _lastProviderScript;
   final List<DateTime> _logoTapTimes = <DateTime>[];
 
   /// The provider is optional so the screen still works in preview harnesses.
@@ -192,6 +195,7 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
   @override
   void initState() {
     super.initState();
+    _bindPreviewComplete();
     // Restore the previous setup so a finished call doesn't reset everything.
     final provider = _readProvider();
     if (provider != null) {
@@ -204,6 +208,7 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
       _selectedRingingTimeout = provider.ringingTimeoutSeconds;
       _autoEndOnVoiceComplete = provider.autoEndOnVoiceComplete;
       _situationController.text = provider.situationText;
+      _lastProviderScript = provider.voiceScriptText;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _readProvider()?.refreshAudioReadiness();
       });
@@ -211,11 +216,65 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant StealthTriggerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(widget.audioService, oldWidget.audioService)) {
+      _bindPreviewComplete();
+    }
+  }
+
+  @override
   void dispose() {
+    _listeningProvider?.removeListener(_handleProviderChanged);
+    _listeningProvider = null;
+    final previewSub = _previewCompleteSub;
+    _previewCompleteSub = null;
+    if (previewSub != null) {
+      unawaited(previewSub.cancel());
+    }
     _stopRingtonePreview(updateState: false);
     _situationController.dispose();
     _scriptController.dispose();
     super.dispose();
+  }
+
+  void _bindPreviewComplete() {
+    final oldSub = _previewCompleteSub;
+    _previewCompleteSub = null;
+    if (oldSub != null) {
+      unawaited(oldSub.cancel());
+    }
+    final audio = widget.audioService ?? AudioService();
+    try {
+      _previewCompleteSub = audio.onPreviewComplete.listen(
+        (_) {
+          if (!mounted || !_isPreviewingRingtone) return;
+          _activePreviewAudio = null;
+          setState(() => _isPreviewingRingtone = false);
+        },
+        onError: (Object _) {},
+      );
+    } catch (_) {}
+  }
+
+  void _handleProviderChanged() {
+    final provider = _listeningProvider;
+    if (!mounted || provider == null) return;
+    if (_selectedLanguage != provider.languageCode) {
+      _selectedLanguage = provider.languageCode;
+    }
+    final currentScript = provider.voiceScriptText;
+    if (currentScript == _lastProviderScript) return;
+    final previousSynced = _lastProviderScript;
+    _lastProviderScript = currentScript;
+    if (_scriptController.text == currentScript) return;
+    final canOverwriteController = _scriptController.text == previousSynced ||
+        CallSession.isDefaultScript(_scriptController.text) ||
+        provider.persona.presetScriptFor(provider.languageCode) ==
+            currentScript;
+    if (canOverwriteController) {
+      _scriptController.text = currentScript;
+    }
   }
 
   void _toggleRingtonePreview() {
@@ -278,14 +337,27 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final provider = _readProvider();
+    if (!identical(provider, _listeningProvider)) {
+      _listeningProvider?.removeListener(_handleProviderChanged);
+      _listeningProvider = provider;
+      _listeningProvider?.addListener(_handleProviderChanged);
+    }
     if (_hasInitializedScript) return;
-    final providerScript = _readProvider()?.voiceScriptText;
-    final hasCustomScript = providerScript != null &&
-        providerScript != const CallSession().voiceScriptText;
-    _scriptController.text = hasCustomScript
-        ? providerScript
-        : AppLocalizations.of(context)?.setupScriptExample ??
-            'Hey, can you call me? I need a reason to step out.';
+    final providerScript = provider?.voiceScriptText;
+    final hasCustomScript =
+        providerScript != null && !CallSession.isDefaultScript(providerScript);
+    if (hasCustomScript) {
+      _scriptController.text = providerScript;
+    } else if (provider != null && provider.languageCode != 'en') {
+      _scriptController.text =
+          CallSession.defaultScriptForLanguage(provider.languageCode);
+    } else {
+      _scriptController.text =
+          AppLocalizations.of(context)?.setupScriptExample ??
+              CallSession.defaultScriptForLanguage('en');
+    }
+    _lastProviderScript = providerScript;
     _hasInitializedScript = true;
   }
 
@@ -404,7 +476,7 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
   }) async {
     final hostContext = parentContext ?? context;
     final hostPalette = GhostPalette.of(hostContext);
-    await showModalBottomSheet<void>(
+    final saved = await showModalBottomSheet<bool>(
       context: hostContext,
       isScrollControlled: true,
       backgroundColor: hostPalette.surface,
@@ -414,6 +486,12 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
         editing: editing,
       ),
     );
+    if (saved == true &&
+        editing == null &&
+        parentContext != null &&
+        parentContext.mounted) {
+      Navigator.of(parentContext).pop();
+    }
   }
 
   Future<void> _confirmDeleteCustomCaller(
@@ -668,10 +746,6 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     );
     if (chosen != null && mounted) {
       provider.setPersona(chosen);
-      final presetScript = chosen.presetScriptFor(provider.languageCode);
-      if (presetScript != null && presetScript.isNotEmpty) {
-        _scriptController.text = provider.voiceScriptText;
-      }
     }
   }
 
@@ -1478,6 +1552,8 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                             controller: _scriptController,
                             minLines: 2,
                             maxLines: 5,
+                            onChanged: (text) =>
+                                callProvider?.setVoiceScriptText(text),
                             style: TextStyle(
                               color: c.textPrimary,
                               fontSize: 14,
@@ -1918,9 +1994,10 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
   void _selectScriptLanguage(String code) {
     final provider = _readProvider();
     setState(() => _selectedLanguage = code);
-    provider?.setScriptLanguage(code);
-    if (provider != null && provider.persona.presetScriptFor(code) != null) {
-      _scriptController.text = provider.voiceScriptText;
+    if (provider != null) {
+      provider.setScriptLanguage(code);
+    } else if (CallSession.isDefaultScript(_scriptController.text)) {
+      _scriptController.text = CallSession.defaultScriptForLanguage(code);
     }
   }
 
@@ -1949,11 +2026,13 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
         setState(() {
           _selectedMode = mode;
           if (mode == 'ai') {
-            _scriptController.text = StealthTriggerScreen.generateOfflineScript(
+            final generated = StealthTriggerScreen.generateOfflineScript(
               languageCode: _selectedLanguage,
               situation: _situationController.text,
               variantIndex: _offlineTemplateVariant++,
             );
+            _scriptController.text = generated;
+            _readProvider()?.setVoiceScriptText(generated);
           }
         });
       },
@@ -2154,7 +2233,7 @@ class _SectionCard extends StatelessWidget {
               Icon(icon, color: c.accent, size: 17),
               const SizedBox(width: 8),
               Expanded(
-                flex: trailing != null ? 3 : 1,
+                flex: trailing != null ? 4 : 1,
                 child: Text(
                   title,
                   overflow: TextOverflow.ellipsis,
@@ -2169,7 +2248,7 @@ class _SectionCard extends StatelessWidget {
               if (trailing != null) ...[
                 const SizedBox(width: 8),
                 Flexible(
-                  flex: 4,
+                  flex: 3,
                   child: Align(
                     alignment: Alignment.centerRight,
                     child: trailing!,
@@ -2346,7 +2425,7 @@ class _SelectionChip extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        constraints: const BoxConstraints(minWidth: 0, minHeight: 40),
+        constraints: const BoxConstraints(minWidth: 0, minHeight: 48),
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 9),
         decoration: BoxDecoration(
@@ -2666,7 +2745,7 @@ class _CustomCallerFormSheetState extends State<_CustomCallerFormSheet> {
                           }
                           if (!context.mounted) return;
                           if (saved) {
-                            Navigator.of(context).pop();
+                            Navigator.of(context).pop(true);
                           } else {
                             setState(() {
                               _isSaving = false;
