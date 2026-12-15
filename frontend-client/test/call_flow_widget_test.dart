@@ -43,6 +43,7 @@ late CountingCallProvider provider;
 Future<void> pumpApp(WidgetTester tester) async {
   audio = RecordingAudioService();
   provider = CountingCallProvider(audioService: audio);
+  provider.setPersona(CallerPersona.defaultPersona);
   // GhostBusterApp's ChangeNotifierProvider owns and disposes the provider.
   await tester.pumpWidget(GhostBusterApp(provider: provider));
   await tester.pump();

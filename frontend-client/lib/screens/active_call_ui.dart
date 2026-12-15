@@ -23,6 +23,7 @@ class ActiveCallScreen extends StatefulWidget {
     this.onToggleSpeaker,
     this.callSkinId = CallScreenSkin.defaultId,
     this.avatarColorValue,
+    this.avatarImagePath,
     this.avatarBadge,
     this.onDialDigit,
     this.isProximityNear = false,
@@ -44,6 +45,9 @@ class ActiveCallScreen extends StatefulWidget {
 
   /// Optional ARGB color value tinting the caller avatar.
   final int? avatarColorValue;
+
+  /// Optional locally stored caller photo shown in the avatar.
+  final String? avatarImagePath;
 
   /// Optional badge/initials displayed inside the caller avatar.
   final String? avatarBadge;
@@ -256,6 +260,7 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
                                               diameter: 96,
                                               colorValue:
                                                   widget.avatarColorValue,
+                                              imagePath: widget.avatarImagePath,
                                               badge: widget.avatarBadge,
                                               defaultFillColor:
                                                   style.avatarDefaultFill,

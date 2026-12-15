@@ -1,12 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_client/main.dart';
+import 'package:frontend_client/models/call_state.dart';
+import 'package:frontend_client/providers/call_provider.dart';
+
+Widget _appWithCaller() {
+  final provider = CallProvider();
+  provider.setPersona(
+    const CallerPersona(
+      id: 'custom_test_contact',
+      name: 'Taylor Example',
+      number: '+1 (555) 010-0100',
+      isCustom: true,
+    ),
+  );
+  return GhostBusterApp(provider: provider);
+}
 
 void main() {
   testWidgets('setup previews a static countdown with the selected delay', (
     tester,
   ) async {
-    await tester.pumpWidget(const GhostBusterApp());
+    await tester.pumpWidget(_appWithCaller());
     await tester.pumpAndSettle();
 
     expect(find.text('ARM STEALTH MODE'), findsOneWidget);
@@ -31,7 +46,7 @@ void main() {
   testWidgets('preview flow shows incoming, active, ended, and setup screens', (
     tester,
   ) async {
-    await tester.pumpWidget(const GhostBusterApp());
+    await tester.pumpWidget(_appWithCaller());
     await tester.pumpAndSettle();
 
     final armButton = find.text('ARM STEALTH MODE');
@@ -44,7 +59,7 @@ void main() {
     await tester.tap(incomingPreview);
     await tester.pumpAndSettle();
     expect(find.text('Incoming call...'), findsOneWidget);
-    expect(find.text('Riley Morgan'), findsOneWidget);
+    expect(find.text('Taylor Example'), findsOneWidget);
 
     final answerButton = find.byIcon(Icons.call_rounded);
     await tester.ensureVisible(answerButton);
@@ -85,7 +100,7 @@ void main() {
   testWidgets('setup delay chips update countdown and omit legacy script UI', (
     tester,
   ) async {
-    await tester.pumpWidget(const GhostBusterApp());
+    await tester.pumpWidget(_appWithCaller());
     await tester.pumpAndSettle();
 
     expect(find.text('Generate with AI'), findsNothing);

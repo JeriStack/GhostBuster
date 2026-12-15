@@ -390,6 +390,10 @@ void main() {
           find.byKey(const Key('caller_name_field')),
           'Ate Grace',
         );
+        await tester.enterText(
+          find.byKey(const Key('caller_number_field')),
+          '09534672896',
+        );
         final saveBtn = find.byKey(const Key('save_caller_button'));
         await tester.ensureVisible(saveBtn);
         await tester.tap(saveBtn);
@@ -404,7 +408,7 @@ void main() {
     });
 
     testWidgets(
-        'switching from Easter Egg persona back to Riley Morgan in tl/ceb resets voiceScriptText to localized default',
+        'switching from Easter Egg persona back to empty caller in tl/ceb resets voiceScriptText to localized default',
         (tester) async {
       for (final lang in ['tl', 'ceb']) {
         final provider = CallProvider(
@@ -442,18 +446,13 @@ void main() {
               CallerPersona.easterEggPersonas.first.presetScriptFor(lang)!;
           expect(provider.voiceScriptText, titaPreset);
 
-          // Switch back to Riley Morgan
-          await tester.ensureVisible(callerCard);
-          await tester.tap(callerCard);
-          await tester.pumpAndSettle();
-
-          final rileyTile = find.text('Riley Morgan').last;
-          await tester.ensureVisible(rileyTile);
-          await tester.tap(rileyTile);
+          // Clearing the selected caller returns setup to its empty state.
+          provider.setPersona(CallerPersona.noContactPersona);
           await tester.pumpAndSettle();
 
           final expectedDefault = CallSession.defaultScriptForLanguage(lang);
-          expect(provider.persona, CallerPersona.defaultPersona);
+          expect(provider.persona, CallerPersona.noContactPersona);
+          expect(provider.hasCaller, isFalse);
           expect(provider.voiceScriptText, expectedDefault);
         } finally {
           semantics.dispose();

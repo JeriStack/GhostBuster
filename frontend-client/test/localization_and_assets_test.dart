@@ -467,7 +467,7 @@ void main() {
     });
 
     testWidgets(
-        'StealthTriggerScreen renders localized delay units, Clear button, built-in personas, and Easter Egg relationships across en, tl, and ceb',
+        'StealthTriggerScreen renders localized delay units, empty caller state, and Easter Egg relationships across en, tl, and ceb',
         (tester) async {
       final expectedClear = {
         'en': 'Clear',
@@ -537,6 +537,7 @@ void main() {
         final l10n = AppLocalizations.of(
           tester.element(find.byType(StealthTriggerScreen)),
         )!;
+        expect(find.text(l10n.setupNoCallerSelected), findsOneWidget);
         final semantics = tester.ensureSemantics();
         try {
           final callerCard = find.bySemanticsLabel(
@@ -546,8 +547,8 @@ void main() {
           await tester.tap(callerCard);
           await tester.pumpAndSettle();
 
-          expect(find.text(expectedLandlord[code]!), findsOneWidget);
-          expect(find.text(expectedOffice[code]!), findsOneWidget);
+          expect(find.text(expectedLandlord[code]!), findsNothing);
+          expect(find.text(expectedOffice[code]!), findsNothing);
           expect(
             find.textContaining(expectedMaritesRel[code]!),
             findsOneWidget,

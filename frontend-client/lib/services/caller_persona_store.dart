@@ -73,6 +73,7 @@ class CallerPersonaStore {
   static const int maxNameLength = 60;
   static const int maxNumberLength = 32;
   static const int maxRelationshipLength = 40;
+  static const int maxAvatarImagePathLength = 2048;
   static const int maxBadgeLength = 8;
   static const int maxScriptLength = 500;
 
@@ -313,6 +314,8 @@ class CallerPersonaStore {
         ? rawRingtone
         : null;
     final avatarColorValue = _validColorValue(persona.avatarColorValue);
+    final avatarImagePath =
+        _optionalSingleLine(persona.avatarImagePath, maxAvatarImagePathLength);
     final audioTrackAsset = _optionalSingleLine(persona.audioTrackAsset, 256);
     final presetScriptEn =
         _optionalTrimmed(persona.presetScriptEn, maxScriptLength);
@@ -328,6 +331,7 @@ class CallerPersonaStore {
       audioTrackAsset: audioTrackAsset,
       relationship: relationship,
       avatarColorValue: avatarColorValue,
+      avatarImagePath: avatarImagePath,
       avatarBadge: avatarBadge,
       defaultRingtoneId: defaultRingtoneId,
       isCustom: true,
@@ -371,6 +375,7 @@ class CallerPersonaStore {
         'audio_track_asset': persona.audioTrackAsset,
         'relationship': persona.relationship,
         'avatar_color_value': persona.avatarColorValue,
+        'avatar_image_path': persona.avatarImagePath,
         'avatar_badge': persona.avatarBadge,
         'default_ringtone_id': persona.defaultRingtoneId,
         'is_custom': true,
@@ -394,6 +399,7 @@ class CallerPersonaStore {
     final rawAudio = json['audio_track_asset'];
     final rawRelationship = json['relationship'];
     final rawColor = json['avatar_color_value'];
+    final rawImagePath = json['avatar_image_path'];
     final rawBadge = json['avatar_badge'];
     final rawRingtone = json['default_ringtone_id'];
     final rawScriptEn = json['preset_script_en'];
@@ -407,6 +413,7 @@ class CallerPersonaStore {
       audioTrackAsset: rawAudio is String ? rawAudio : null,
       relationship: rawRelationship is String ? rawRelationship : null,
       avatarColorValue: rawColor is int ? rawColor : null,
+      avatarImagePath: rawImagePath is String ? rawImagePath : null,
       avatarBadge: rawBadge is String ? rawBadge : null,
       defaultRingtoneId: rawRingtone is String ? rawRingtone : null,
       isCustom: true,

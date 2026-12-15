@@ -231,11 +231,11 @@ void main() {
       expect(await restored.deleteCustomPersona('riley_morgan'), isFalse);
       expect(await restored.deleteCustomPersona('tita_marites'), isFalse);
 
-      // Deleting the currently selected custom caller falls back to default
-      // and persists the fallback.
+      // Deleting the selected custom caller returns setup to its empty state.
       expect(await restored.deleteCustomPersona(savedId), isTrue);
       expect(restored.customPersonas, isEmpty);
       expect(restored.persona, CallerPersona.defaultPersona);
+      expect(restored.hasCaller, isFalse);
 
       await Future<void>.delayed(Duration.zero);
       restored.dispose();
@@ -244,6 +244,7 @@ void main() {
       await afterDelete.loadPreferences();
       expect(afterDelete.customPersonas, isEmpty);
       expect(afterDelete.persona, CallerPersona.defaultPersona);
+      expect(afterDelete.hasCaller, isFalse);
       afterDelete.dispose();
     });
 
@@ -956,18 +957,31 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Enter a caller name'), findsOneWidget);
 
-        // Fill details, choose second avatar color, save.
+        // Fill caller details and save.
         await tester.enterText(
             find.byKey(const Key('caller_name_field')), 'Ate Grace');
         await tester.enterText(
-            find.byKey(const Key('caller_number_field')), '+63 917 555 0100');
+            find.byKey(const Key('caller_number_field')), '09534abc');
+        expect(
+          tester
+              .widget<TextField>(find.byKey(const Key('caller_number_field')))
+              .controller!
+              .text,
+          '09534',
+        );
+        await tester.ensureVisible(saveButton);
+        await tester.tap(saveButton);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Enter exactly 11 digits (e.g. 09534672896).'),
+          findsOneWidget,
+        );
+        await tester.enterText(
+          find.byKey(const Key('caller_number_field')),
+          '09534672896',
+        );
         await tester.enterText(
             find.byKey(const Key('caller_relationship_field')), 'Family');
-        final colorSwatch = find.byKey(
-          Key('avatar_color_${CallerPersona.avatarColorPalette[1]}'),
-        );
-        await tester.ensureVisible(colorSwatch);
-        await tester.tap(colorSwatch);
         await tester.ensureVisible(saveButton);
         await tester.tap(saveButton);
         await tester.pumpAndSettle();
@@ -976,8 +990,11 @@ void main() {
         final customId = provider.customPersonas.first.id;
         expect(provider.persona.name, 'Ate Grace');
         expect(provider.persona.avatarColorValue,
-            CallerPersona.avatarColorPalette[1]);
-        expect(find.text('Custom'), findsWidgets);
+            CallerPersona.avatarColorPalette.first);
+        expect(
+          find.descendant(of: callerCard, matching: find.text('Custom')),
+          findsNothing,
+        );
 
         // Creating a new custom caller auto-closes the parent Choose caller sheet;
         // re-open it to edit and delete the custom caller.

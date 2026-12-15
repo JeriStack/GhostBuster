@@ -141,6 +141,7 @@ void main() {
     setUp(() {
       mockAudio = MockAudioService();
       callProvider = CallProvider(audioService: mockAudio);
+      callProvider.setPersona(CallerPersona.defaultPersona);
     });
 
     tearDown(() {

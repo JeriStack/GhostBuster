@@ -11,7 +11,6 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.main import app
-from app.services.persona_service import PersonaService
 
 # In-memory SQLite database dedicated for test runs
 SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
@@ -38,9 +37,6 @@ def db_session() -> Generator[Session, None, None]:
     connection = engine.connect()
     transaction = connection.begin()
     session = TestingSessionLocal(bind=connection)
-
-    # Seed default personas for test
-    PersonaService.seed_default_personas(session)
 
     yield session
 

@@ -310,7 +310,7 @@ void main() {
   });
 
   group('Quiet Utility ARB keys & AppLocalizations', () {
-    test('ARB files have 192 keys at 100% parity', () {
+    test('ARB files have 203 keys at 100% parity', () {
       final enMap = jsonDecode(File('lib/l10n/app_en.arb').readAsStringSync())
           as Map<String, dynamic>;
       final tlMap = jsonDecode(File('lib/l10n/app_tl.arb').readAsStringSync())
@@ -322,7 +322,7 @@ void main() {
       final tlKeys = tlMap.keys.where((k) => !k.startsWith('@')).toSet();
       final cebKeys = cebMap.keys.where((k) => !k.startsWith('@')).toSet();
 
-      expect(enKeys.length, 192);
+      expect(enKeys.length, 203);
       expect(tlKeys, equals(enKeys));
       expect(cebKeys, equals(enKeys));
     });

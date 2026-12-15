@@ -17,6 +17,7 @@ class IncomingCallScreen extends StatelessWidget {
     this.callerNumber,
     this.callSkinId = CallScreenSkin.defaultId,
     this.avatarColorValue,
+    this.avatarImagePath,
     this.avatarBadge,
   });
 
@@ -32,6 +33,9 @@ class IncomingCallScreen extends StatelessWidget {
 
   /// Optional ARGB color value tinting the caller avatar.
   final int? avatarColorValue;
+
+  /// Optional locally stored caller photo shown in the avatar.
+  final String? avatarImagePath;
 
   /// Optional badge/initials displayed inside the caller avatar.
   final String? avatarBadge;
@@ -131,6 +135,7 @@ class IncomingCallScreen extends StatelessWidget {
                             child: CallAvatar(
                               diameter: avatarDiameter,
                               colorValue: avatarColorValue,
+                              imagePath: avatarImagePath,
                               badge: avatarBadge,
                               defaultFillColor: style.avatarDefaultFill,
                               borderColor: style.avatarDefaultBorder,

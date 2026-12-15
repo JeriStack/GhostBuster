@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
@@ -307,6 +310,8 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
 
   String _personaDisplayName(AppLocalizations? l10n, CallerPersona persona) =>
       switch (persona.id) {
+        CallerPersona.noContactId =>
+          l10n?.setupNoCallerSelected ?? 'No contact selected',
         'landlord' => l10n?.personaLandlord ?? persona.name,
         'work_boss' => l10n?.personaOffice ?? persona.name,
         _ => persona.name,
@@ -314,6 +319,8 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
 
   String _personaRelationship(AppLocalizations? l10n, CallerPersona persona) {
     switch (persona.id) {
+      case CallerPersona.noContactId:
+        return l10n?.setupNoCallerHint ?? 'Add a custom caller to get started.';
       case 'landlord':
         return l10n?.personaRelationshipLandlord ?? 'Property manager';
       case 'work_boss':
@@ -354,24 +361,39 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
         ? Color(persona.avatarColorValue!)
         : effectivePalette.avatarFill;
     final fgColor = hasCustomColor ? Colors.white : effectivePalette.avatarIcon;
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: bgColor,
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            persona.displayInitials,
-            maxLines: 1,
-            style: TextStyle(
-              color: fgColor,
-              fontSize: fontSize,
-              fontWeight: FontWeight.w700,
-            ),
+    final imagePath = persona.avatarImagePath?.trim();
+    final hasImage = imagePath != null && imagePath.isNotEmpty;
+    final initials = Padding(
+      padding: const EdgeInsets.all(4),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          persona.displayInitials,
+          maxLines: 1,
+          style: TextStyle(
+            color: fgColor,
+            fontSize: fontSize,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
+    );
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: bgColor,
+      child: persona.id == CallerPersona.noContactId
+          ? Icon(Icons.person_add_alt_1_rounded, color: fgColor, size: fontSize)
+          : hasImage
+              ? ClipOval(
+                  child: Image.file(
+                    File(imagePath),
+                    width: radius * 2,
+                    height: radius * 2,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => initials,
+                  ),
+                )
+              : initials,
     );
   }
 
@@ -547,6 +569,19 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
+                              if (personas.isEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Text(
+                                    sheetL10n?.setupNoCallersAvailable ??
+                                        "You haven't added any callers yet.",
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: sheetPalette.muted,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
                               for (var i = 0; i < personas.length; i++) ...[
                                 if (i > 0)
                                   Divider(
@@ -651,22 +686,16 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                         fontSize: 12.5,
                       ),
                     ),
-                    if (persona.isCustom || persona.isEasterEgg) ...[
+                    if (persona.isEasterEgg) ...[
                       const SizedBox(height: 5),
                       Wrap(
                         spacing: 6,
                         runSpacing: 4,
                         children: [
-                          if (persona.isCustom)
-                            _buildTagPill(
-                              l10n?.callerCustomBadge ?? 'Custom',
-                              color: palette.accent,
-                            ),
-                          if (persona.isEasterEgg)
-                            _buildTagPill(
-                              l10n?.callerComedyBadge ?? 'Cebu Easter Egg',
-                              color: palette.warning,
-                            ),
+                          _buildTagPill(
+                            l10n?.callerComedyBadge ?? 'Cebu Easter Egg',
+                            color: palette.warning,
+                          ),
                         ],
                       ),
                     ],
@@ -869,6 +898,18 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
       callProvider = null;
     }
 
+    if (callProvider != null && !callProvider.hasCaller) {
+      ScaffoldMessenger.of(armContext).showSnackBar(
+        SnackBar(
+          content: Text(
+            l10n?.setupCallerRequired ??
+                'Add a caller before starting a simulated call.',
+          ),
+        ),
+      );
+      return;
+    }
+
     final delay = _activeDelay(callProvider);
     if (callProvider != null) {
       if (!callProvider.validateDelay(delay)) {
@@ -910,6 +951,17 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
 
   void _enterStealthBlackout(CallProvider provider) {
     final l10n = AppLocalizations.of(context);
+    if (!provider.hasCaller) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            l10n?.setupCallerRequired ??
+                'Add a caller before starting a simulated call.',
+          ),
+        ),
+      );
+      return;
+    }
     if (!provider.canEditConfiguration) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -945,7 +997,9 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
       themeController = null;
     }
 
-    final persona = callProvider?.persona ?? CallerPersona.defaultPersona;
+    final persona = callProvider?.hasCaller == true
+        ? callProvider!.persona
+        : CallerPersona.noContactPersona;
     final isCallActive = callProvider?.isCallAudioActive ?? false;
     final isArmed = callProvider?.isCountdownActive ?? false;
     final selectedDelay = _activeDelay(callProvider);
@@ -1105,25 +1159,17 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                                           fontSize: 13,
                                         ),
                                       ),
-                                      if (persona.isCustom ||
-                                          persona.isEasterEgg) ...[
+                                      if (persona.isEasterEgg) ...[
                                         const SizedBox(height: 6),
                                         Wrap(
                                           spacing: 6,
                                           runSpacing: 4,
                                           children: [
-                                            if (persona.isCustom)
-                                              _buildTagPill(
-                                                l10n?.callerCustomBadge ??
-                                                    'Custom',
-                                                color: c.accent,
-                                              ),
-                                            if (persona.isEasterEgg)
-                                              _buildTagPill(
-                                                l10n?.callerComedyBadge ??
-                                                    'Cebu Easter Egg',
-                                                color: c.warning,
-                                              ),
+                                            _buildTagPill(
+                                              l10n?.callerComedyBadge ??
+                                                  'Cebu Easter Egg',
+                                              color: c.warning,
+                                            ),
                                           ],
                                         ),
                                       ],
@@ -1596,10 +1642,17 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                         builder: (armContext) => Semantics(
                           label: armLabel,
                           button: true,
+                          enabled:
+                              callProvider == null || callProvider.hasCaller,
                           excludeSemantics: true,
-                          onTap: () => _armStealthMode(armContext),
+                          onTap: callProvider != null && !callProvider.hasCaller
+                              ? null
+                              : () => _armStealthMode(armContext),
                           child: FilledButton(
-                            onPressed: () => _armStealthMode(armContext),
+                            onPressed:
+                                callProvider != null && !callProvider.hasCaller
+                                    ? null
+                                    : () => _armStealthMode(armContext),
                             style: FilledButton.styleFrom(
                               minimumSize: const Size.fromHeight(52),
                               padding: const EdgeInsets.symmetric(
@@ -1629,9 +1682,9 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                     Semantics(
                       label: blackoutLabel,
                       button: true,
-                      enabled: callProvider != null,
+                      enabled: callProvider != null && callProvider.hasCaller,
                       excludeSemantics: true,
-                      onTap: callProvider == null
+                      onTap: callProvider == null || !callProvider.hasCaller
                           ? null
                           : () => _enterStealthBlackout(callProvider!),
                       child: Tooltip(
@@ -1639,9 +1692,10 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                         excludeFromSemantics: true,
                         child: OutlinedButton(
                           key: const Key('stealth_blackout_button'),
-                          onPressed: callProvider == null
-                              ? null
-                              : () => _enterStealthBlackout(callProvider!),
+                          onPressed:
+                              callProvider == null || !callProvider.hasCaller
+                                  ? null
+                                  : () => _enterStealthBlackout(callProvider!),
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size(52, 52),
                             padding: EdgeInsets.zero,
@@ -2157,21 +2211,30 @@ class _CustomCallerFormSheetState extends State<_CustomCallerFormSheet> {
   late final TextEditingController _nameController;
   late final TextEditingController _numberController;
   late final TextEditingController _relationshipController;
-  late int _selectedColor;
+  late final int _avatarColorValue;
+  XFile? _pendingPhoto;
+  bool _removePhoto = false;
   String? _nameError;
+  String? _numberError;
   String? _saveError;
+  String? _photoError;
   bool _isSaving = false;
+
+  static const int _phoneNumberLength = 11;
 
   @override
   void initState() {
     super.initState();
     final editing = widget.editing;
     _nameController = TextEditingController(text: editing?.name ?? '');
-    _numberController = TextEditingController(text: editing?.number ?? '');
+    _numberController = TextEditingController(
+      text: _localPhoneNumberForEditor(editing?.number),
+    );
     _relationshipController =
         TextEditingController(text: editing?.relationship ?? '');
-    _selectedColor =
-        editing?.avatarColorValue ?? CallerPersona.avatarColorPalette.first;
+    const palette = CallerPersona.avatarColorPalette;
+    _avatarColorValue = editing?.avatarColorValue ??
+        palette[widget.provider.customPersonas.length % palette.length];
   }
 
   @override
@@ -2182,26 +2245,237 @@ class _CustomCallerFormSheetState extends State<_CustomCallerFormSheet> {
     super.dispose();
   }
 
-  InputDecoration _fieldDecoration(GhostPalette c, String hint) =>
+  static String _localPhoneNumberForEditor(String? number) {
+    final digits = number?.replaceAll(RegExp(r'\D'), '') ?? '';
+    if (digits.length == 12 && digits.startsWith('63')) {
+      return '0${digits.substring(2)}';
+    }
+    return digits.length == _phoneNumberLength ? digits : '';
+  }
+
+  InputDecoration _fieldDecoration(
+    GhostPalette c,
+    String hint, {
+    IconData? icon,
+    String? errorText,
+  }) =>
       InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(color: c.hint, fontSize: 13),
+        errorText: errorText,
+        prefixIcon: icon == null ? null : Icon(icon, size: 19, color: c.muted),
         filled: true,
         fillColor: c.field,
-        contentPadding: const EdgeInsets.all(14),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 17),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: c.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: c.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: c.accent, width: 1.2),
         ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: c.danger),
+        ),
       );
+
+  Future<void> _pickCallerPhoto() async {
+    try {
+      final photo = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 86,
+        maxWidth: 1200,
+        maxHeight: 1200,
+      );
+      if (photo == null || !mounted) return;
+      setState(() {
+        _pendingPhoto = photo;
+        _removePhoto = false;
+        _photoError = null;
+        _saveError = null;
+      });
+    } on Exception catch (error) {
+      debugPrint('[CustomCallerForm] Failed to pick caller photo: $error');
+      if (!context.mounted) return;
+      setState(() {
+        _photoError = AppLocalizations.of(context)?.callerPhotoPickFailed ??
+            "Couldn't open photos. Please try again.";
+      });
+    }
+  }
+
+  Future<String> _persistCallerPhoto(XFile photo) async {
+    final supportDirectory = await getApplicationSupportDirectory();
+    final photoDirectory = Directory(
+      '${supportDirectory.path}${Platform.pathSeparator}caller_photos',
+    );
+    await photoDirectory.create(recursive: true);
+    final extension = photo.name.contains('.')
+        ? photo.name.split('.').last.toLowerCase()
+        : 'jpg';
+    const supportedExtensions = {'jpg', 'jpeg', 'png', 'webp', 'heic'};
+    final safeExtension =
+        supportedExtensions.contains(extension) ? extension : 'jpg';
+    final destination = File(
+      '${photoDirectory.path}${Platform.pathSeparator}'
+      'caller_${DateTime.now().microsecondsSinceEpoch}.$safeExtension',
+    );
+    await File(photo.path).copy(destination.path);
+    return destination.path;
+  }
+
+  Future<void> _deleteCallerPhoto(String? path) async {
+    if (path == null || path.isEmpty) return;
+    try {
+      final supportDirectory = await getApplicationSupportDirectory();
+      final photoDirectory = Directory(
+        '${supportDirectory.path}${Platform.pathSeparator}caller_photos',
+      ).absolute;
+      final photoFile = File(path).absolute;
+      if (photoFile.parent.path != photoDirectory.path) return;
+      if (await photoFile.exists()) await photoFile.delete();
+    } on FileSystemException catch (error) {
+      debugPrint('[CustomCallerForm] Failed to clean up caller photo: $error');
+    }
+  }
+
+  Widget _buildPhotoPicker(GhostPalette c, AppLocalizations? l10n) {
+    final photoPath = _pendingPhoto?.path ??
+        (_removePhoto ? null : widget.editing?.avatarImagePath);
+    final hasPhoto = photoPath != null && photoPath.isNotEmpty;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: c.field,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              ClipOval(
+                child: Container(
+                  width: 54,
+                  height: 54,
+                  color: Color(_avatarColorValue),
+                  child: hasPhoto
+                      ? Image.file(
+                          File(photoPath),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.person_rounded,
+                            color: Colors.white,
+                            size: 28,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.person_rounded,
+                          color: Colors.white,
+                          size: 28,
+                        ),
+                ),
+              ),
+              Positioned(
+                right: -2,
+                bottom: -2,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: c.accent,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: c.surface, width: 2),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.camera_alt_rounded,
+                      size: 12,
+                      color: c.onAccent,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n?.callerPhotoTitle ?? 'Caller photo',
+                  style: TextStyle(
+                    color: c.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  l10n?.callerPhotoSubtitle ?? 'Add a photo from your gallery',
+                  style: TextStyle(color: c.muted, fontSize: 11.5),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 4),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextButton.icon(
+                key: const Key('pick_caller_photo_button'),
+                onPressed: _isSaving ? null : _pickCallerPhoto,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(44, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                icon: Icon(
+                  hasPhoto
+                      ? Icons.edit_outlined
+                      : Icons.add_photo_alternate_outlined,
+                  size: 17,
+                ),
+                label: Text(
+                  hasPhoto
+                      ? (l10n?.callerPhotoChangeAction ?? 'Change')
+                      : (l10n?.callerPhotoAddAction ?? 'Add photo'),
+                ),
+              ),
+              if (hasPhoto)
+                TextButton(
+                  key: const Key('remove_caller_photo_button'),
+                  onPressed: _isSaving
+                      ? null
+                      : () => setState(() {
+                            _pendingPhoto = null;
+                            _removePhoto = true;
+                            _photoError = null;
+                          }),
+                  style: TextButton.styleFrom(
+                    foregroundColor: c.muted,
+                    minimumSize: const Size(44, 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(
+                    l10n?.callerPhotoRemoveAction ?? 'Remove',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2223,11 +2497,22 @@ class _CustomCallerFormSheetState extends State<_CustomCallerFormSheet> {
                   : (l10n?.callerEditTitle ?? 'Edit caller'),
               style: TextStyle(
                 color: c.textPrimary,
-                fontSize: 18,
+                fontSize: 21,
                 fontWeight: FontWeight.w700,
+                letterSpacing: -0.3,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 18),
+            _buildPhotoPicker(c, l10n),
+            if (_photoError != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _photoError!,
+                key: const Key('caller_photo_error'),
+                style: TextStyle(color: c.danger, fontSize: 12),
+              ),
+            ],
+            const SizedBox(height: 18),
             TextField(
               key: const Key('caller_name_field'),
               controller: _nameController,
@@ -2245,6 +2530,7 @@ class _CustomCallerFormSheetState extends State<_CustomCallerFormSheet> {
               decoration: _fieldDecoration(
                 c,
                 l10n?.callerNameHint ?? 'e.g. Ate Grace',
+                icon: Icons.person_outline_rounded,
               ).copyWith(
                 labelText: l10n?.callerNameLabel ?? 'Caller name',
                 labelStyle: TextStyle(color: c.muted),
@@ -2256,18 +2542,26 @@ class _CustomCallerFormSheetState extends State<_CustomCallerFormSheet> {
             TextField(
               key: const Key('caller_number_field'),
               controller: _numberController,
-              maxLength: CallerPersonaStore.maxNumberLength,
+              maxLength: _phoneNumberLength,
               keyboardType: TextInputType.phone,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+              ],
               textInputAction: TextInputAction.next,
               style: TextStyle(color: c.textPrimary, fontSize: 14),
               onChanged: (_) {
-                if (_saveError != null) {
-                  setState(() => _saveError = null);
+                if (_saveError != null || _numberError != null) {
+                  setState(() {
+                    _saveError = null;
+                    _numberError = null;
+                  });
                 }
               },
               decoration: _fieldDecoration(
                 c,
-                l10n?.callerNumberHint ?? 'e.g. +63 917 555 0100',
+                l10n?.callerNumberHint ?? '09534672896',
+                icon: Icons.phone_iphone_rounded,
+                errorText: _numberError,
               ).copyWith(
                 labelText: l10n?.callerNumberLabel ?? 'Phone number',
                 labelStyle: TextStyle(color: c.muted),
@@ -2289,79 +2583,13 @@ class _CustomCallerFormSheetState extends State<_CustomCallerFormSheet> {
               decoration: _fieldDecoration(
                 c,
                 l10n?.callerRelationshipHint ?? 'e.g. Family, Work, Neighbor',
+                icon: Icons.label_outline_rounded,
               ).copyWith(
-                labelText: l10n?.callerRelationshipLabel ??
-                    'Label / relationship (optional)',
+                labelText:
+                    l10n?.callerRelationshipLabel ?? 'Relationship (optional)',
                 labelStyle: TextStyle(color: c.muted),
                 counterText: '',
               ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              l10n?.callerAvatarColorLabel ?? 'Avatar color',
-              style: TextStyle(
-                color: c.muted,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 4,
-              runSpacing: 4,
-              children: [
-                for (var index = 0;
-                    index < CallerPersona.avatarColorPalette.length;
-                    index++)
-                  Builder(
-                    builder: (_) {
-                      final colorValue =
-                          CallerPersona.avatarColorPalette[index];
-                      final isSelected = _selectedColor == colorValue;
-                      return Semantics(
-                        button: true,
-                        selected: isSelected,
-                        label:
-                            '${l10n?.callerAvatarColorLabel ?? 'Avatar color'} ${index + 1}',
-                        child: InkWell(
-                          key: Key('avatar_color_$colorValue'),
-                          onTap: () => setState(() {
-                            _selectedColor = colorValue;
-                            _saveError = null;
-                          }),
-                          customBorder: const CircleBorder(),
-                          child: SizedBox(
-                            width: 48,
-                            height: 48,
-                            child: Center(
-                              child: Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(
-                                  color: Color(colorValue),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? c.textPrimary
-                                        : Colors.transparent,
-                                    width: 2.5,
-                                  ),
-                                ),
-                                child: isSelected
-                                    ? const Icon(
-                                        Icons.check_rounded,
-                                        color: Colors.white,
-                                        size: 18,
-                                      )
-                                    : null,
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-              ],
             ),
             if (_saveError != null) ...[
               const SizedBox(height: 12),
@@ -2403,20 +2631,51 @@ class _CustomCallerFormSheetState extends State<_CustomCallerFormSheet> {
                             });
                             return;
                           }
+                          final trimmedNumber = _numberController.text.trim();
+                          if (!RegExp(r'^\d{11}$').hasMatch(trimmedNumber)) {
+                            setState(() {
+                              _numberError = l10n?.callerNumberInvalid ??
+                                  'Enter exactly 11 digits (e.g. 09534672896).';
+                            });
+                            return;
+                          }
                           setState(() {
                             _isSaving = true;
                             _saveError = null;
+                            _photoError = null;
                           });
                           final trimmedRelationship =
                               _relationshipController.text.trim();
+                          var nextImagePath =
+                              _removePhoto ? null : editing?.avatarImagePath;
+                          String? copiedImagePath;
+                          if (_pendingPhoto != null) {
+                            try {
+                              copiedImagePath =
+                                  await _persistCallerPhoto(_pendingPhoto!);
+                              nextImagePath = copiedImagePath;
+                            } on Exception catch (error) {
+                              debugPrint(
+                                '[CustomCallerForm] Failed to save caller photo: $error',
+                              );
+                              if (!context.mounted) return;
+                              setState(() {
+                                _isSaving = false;
+                                _photoError = l10n?.callerPhotoSaveFailed ??
+                                    "Couldn't save the selected photo. Please try again.";
+                              });
+                              return;
+                            }
+                          }
                           final candidate = CallerPersona(
                             id: editing?.id ?? '',
                             name: trimmedName,
-                            number: _numberController.text.trim(),
+                            number: trimmedNumber,
                             relationship: trimmedRelationship.isEmpty
                                 ? null
                                 : trimmedRelationship,
-                            avatarColorValue: _selectedColor,
+                            avatarColorValue: _avatarColorValue,
+                            avatarImagePath: nextImagePath,
                             avatarBadge: editing?.avatarBadge,
                             defaultRingtoneId: editing?.defaultRingtoneId,
                             audioTrackAsset: editing?.audioTrackAsset,
@@ -2435,8 +2694,18 @@ class _CustomCallerFormSheetState extends State<_CustomCallerFormSheet> {
                           }
                           if (!context.mounted) return;
                           if (saved) {
+                            if (editing?.avatarImagePath != nextImagePath) {
+                              await _deleteCallerPhoto(
+                                editing?.avatarImagePath,
+                              );
+                            }
+                            if (!context.mounted) return;
                             Navigator.of(context).pop(true);
                           } else {
+                            if (copiedImagePath != null) {
+                              await _deleteCallerPhoto(copiedImagePath);
+                            }
+                            if (!mounted) return;
                             setState(() {
                               _isSaving = false;
                               _saveError = !widget.provider.canEditConfiguration

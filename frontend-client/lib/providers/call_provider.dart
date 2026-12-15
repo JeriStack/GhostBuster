@@ -38,6 +38,7 @@ class CallProvider extends ChangeNotifier {
   List<CallerPersona> _customPersonas = const [];
   bool _easterEggUnlocked = false;
   bool _easterEggEnabled = false;
+  bool _hasSelectedCaller = false;
 
   bool _isStealthBlackout = false;
   bool _screenKeptOn = false;
@@ -131,15 +132,16 @@ class CallProvider extends ChangeNotifier {
   List<CallerPersona> get customPersonas =>
       List<CallerPersona>.unmodifiable(_customPersonas);
 
-  /// All selectable callers: built-in presets, user custom callers, and
-  /// Hacktoberfest Cebu Easter Egg callers when enabled.
+  /// All selectable callers: user-created callers and enabled Easter Egg
+  /// callers.
   List<CallerPersona> get availablePersonas =>
       List<CallerPersona>.unmodifiable([
-        ...CallerPersona.defaultPersonas,
         ..._customPersonas,
         if (_easterEggUnlocked && _easterEggEnabled)
           ...CallerPersona.easterEggPersonas,
       ]);
+
+  bool get hasCaller => _hasSelectedCaller;
 
   /// Whether pitch-black Stealth Blackout Mode is currently active.
   bool get isStealthBlackout => _isStealthBlackout;
@@ -255,9 +257,13 @@ class CallProvider extends ChangeNotifier {
       loaded.personaId,
       customPersonas: nextCustomPersonas,
     );
+    final hasSelectedCaller = loaded.personaId != CallerPersona.noContactId &&
+        !CallerPersona.isBuiltInId(persona.id);
     if (persona.isEasterEgg && !easterEggEnabled) {
       persona = CallerPersona.defaultPersona;
     }
+    _hasSelectedCaller =
+        hasSelectedCaller && (persona.isCustom || persona.isEasterEgg);
 
     final ringtone = SetupPreferences.isValidRingtoneId(loaded.ringtoneId)
         ? loaded.ringtoneId
@@ -345,7 +351,8 @@ class CallProvider extends ChangeNotifier {
     final store = _preferencesStore;
     if (store == null) return;
     final snapshot = SetupPreferences(
-      personaId: _session.persona.id,
+      personaId:
+          _hasSelectedCaller ? _session.persona.id : CallerPersona.noContactId,
       ringtoneId: _session.ringtoneId,
       delaySeconds: validateDelay(_session.countdownSeconds)
           ? _session.countdownSeconds
@@ -505,7 +512,14 @@ class CallProvider extends ChangeNotifier {
         !_easterEggEnabled) {
       return;
     }
-    if (_session.persona == persona) return;
+    if (_session.persona == persona) {
+      if (!_hasSelectedCaller && persona.id != CallerPersona.noContactId) {
+        _hasSelectedCaller = true;
+        notifyListeners();
+        _persistPreferences();
+      }
+      return;
+    }
     final presetScript = persona.presetScriptFor(_session.languageCode);
     String? nextScript;
     if (presetScript != null && presetScript.isNotEmpty) {
@@ -518,6 +532,7 @@ class CallProvider extends ChangeNotifier {
       persona: persona,
       voiceScriptText: nextScript,
     );
+    _hasSelectedCaller = persona.id != CallerPersona.noContactId;
     _voiceAvailable = null;
     notifyListeners();
     _persistPreferences();
@@ -647,6 +662,7 @@ class CallProvider extends ChangeNotifier {
             persona: savedPersona,
             voiceScriptText: nextScript,
           );
+          _hasSelectedCaller = true;
           _voiceAvailable = null;
           _persistPreferences();
           unawaited(refreshAudioReadiness());
@@ -716,6 +732,7 @@ class CallProvider extends ChangeNotifier {
               ? CallSession.defaultScriptForLanguage(_session.languageCode)
               : null,
         );
+        _hasSelectedCaller = false;
         _voiceAvailable = null;
         _persistPreferences();
         unawaited(refreshAudioReadiness());
@@ -779,6 +796,7 @@ class CallProvider extends ChangeNotifier {
             ? CallSession.defaultScriptForLanguage(_session.languageCode)
             : null,
       );
+      _hasSelectedCaller = false;
       _voiceAvailable = null;
       unawaited(refreshAudioReadiness());
     }
@@ -1292,6 +1310,7 @@ class CallProvider extends ChangeNotifier {
     _runAudio('stopAll', _audioService.stopAll);
 
     _session = const CallSession();
+    _hasSelectedCaller = false;
     notifyListeners();
   }
 

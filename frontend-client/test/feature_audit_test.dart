@@ -129,6 +129,7 @@ void main() {
         // Treat the ringtone asset as missing, voice assets as present.
         assetProbe: (path) async => !path.contains('ringtone_telephone'),
       );
+      provider.setPersona(CallerPersona.defaultPersonas.first);
       await provider.refreshAudioReadiness();
       expect(provider.ringtoneMissing, isTrue);
       expect(provider.voiceMissing, isFalse);
@@ -257,6 +258,7 @@ void main() {
     Future<void> pumpApp(
       WidgetTester tester, {
       AssetProbe probe = _allPresent,
+      bool withCaller = true,
     }) async {
       audio = RecordingAudioService();
       provider = CallProvider(
@@ -264,6 +266,15 @@ void main() {
         screenWake: FakeScreenWake(),
         assetProbe: probe,
       );
+      if (withCaller) {
+        provider.setPersona(
+          const CallerPersona(
+            id: 'custom_test',
+            name: 'Test Caller',
+            number: '+1 (555) 000-0000',
+          ),
+        );
+      }
       await tester.pumpWidget(GhostBusterApp(provider: provider));
       await tester.pumpAndSettle();
     }
@@ -302,9 +313,10 @@ void main() {
       expect(provider.validateDelay(provider.delaySeconds), isTrue);
     });
 
-    testWidgets('caller picker changes the caller everywhere', (tester) async {
+    testWidgets('caller picker starts empty and offers custom caller creation',
+        (tester) async {
       final semantics = tester.ensureSemantics();
-      await pumpApp(tester);
+      await pumpApp(tester, withCaller: false);
       final card = find.bySemanticsLabel(RegExp('^Choose caller'));
       expect(card, findsOneWidget, reason: 'caller card is a labelled button');
       await tester.ensureVisible(card);
@@ -312,20 +324,20 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Choose caller'), findsWidgets);
-      await tester.tap(find.text('Landlord (Maintenance)').last);
-      await tester.pumpAndSettle();
+      expect(find.text("You haven't added any callers yet."), findsOneWidget);
+      expect(find.text('Riley Morgan'), findsNothing);
+      expect(find.text('Landlord (Maintenance)'), findsNothing);
+      expect(find.text('Office Dispatch'), findsNothing);
+      expect(find.byKey(const Key('add_custom_caller_button')), findsOneWidget);
+      expect(provider.hasCaller, isFalse);
 
-      expect(provider.persona.id, 'landlord');
-      expect(find.text('Landlord (Maintenance)'), findsOneWidget);
-      expect(
-        find.text('Property manager · +1 (555) 876-5432'),
-        findsOneWidget,
+      final armButton = tester.widget<FilledButton>(
+        find.ancestor(
+          of: find.text('ARM STEALTH MODE'),
+          matching: find.byType(FilledButton),
+        ),
       );
-
-      provider.triggerRinging();
-      await tester.pump();
-      expect(find.text('Landlord (Maintenance)'), findsOneWidget);
-      expect(find.text('+1 (555) 876-5432'), findsOneWidget);
+      expect(armButton.onPressed, isNull);
       semantics.dispose();
     });
 

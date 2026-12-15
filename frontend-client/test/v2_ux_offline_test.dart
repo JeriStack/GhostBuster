@@ -40,6 +40,9 @@ Widget _wrapScreen({
     home: child,
   );
   if (provider == null) return app;
+  if (!provider.hasCaller) {
+    provider.setPersona(CallerPersona.defaultPersona);
+  }
   return ChangeNotifierProvider<CallProvider>.value(
     value: provider,
     child: app,

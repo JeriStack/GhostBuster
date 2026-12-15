@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../models/call_state.dart';
@@ -171,6 +173,7 @@ class CallAvatar extends StatelessWidget {
     super.key,
     this.diameter = 180,
     this.colorValue,
+    this.imagePath,
     this.badge,
     this.defaultFillColor = const Color(0xFF232830),
     this.borderColor,
@@ -179,6 +182,7 @@ class CallAvatar extends StatelessWidget {
 
   final double diameter;
   final int? colorValue;
+  final String? imagePath;
   final String? badge;
   final Color defaultFillColor;
   final Color? borderColor;
@@ -194,6 +198,8 @@ class CallAvatar extends StatelessWidget {
     final effectiveBorder = borderColor ?? const Color(0x1AFFFFFF);
     final trimmedBadge = badge?.trim();
     final hasBadge = trimmedBadge != null && trimmedBadge.isNotEmpty;
+    final trimmedImagePath = imagePath?.trim();
+    final hasImage = trimmedImagePath != null && trimmedImagePath.isNotEmpty;
 
     return ExcludeSemantics(
       child: Container(
@@ -207,31 +213,49 @@ class CallAvatar extends StatelessWidget {
             width: 1,
           ),
         ),
-        child: hasBadge
-            ? Padding(
-                padding: EdgeInsets.all(diameter * 0.16),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
+        child: hasImage
+            ? ClipOval(
+                child: Image.file(
+                  File(trimmedImagePath),
+                  width: diameter,
+                  height: diameter,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => _buildInitials(
                     trimmedBadge,
-                    maxLines: 1,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: diameter * 0.36,
-                      fontWeight: FontWeight.w600,
-                      height: 1.05,
-                    ),
+                    hasBadge,
+                    diameter,
                   ),
                 ),
               )
-            : Icon(
-                Icons.person_rounded,
-                size: diameter * 0.56,
-                color: const Color(0xFFE2E4E6),
-              ),
+            : _buildInitials(trimmedBadge, hasBadge, diameter),
       ),
     );
+  }
+
+  Widget _buildInitials(String? trimmedBadge, bool hasBadge, double diameter) {
+    return hasBadge
+        ? Padding(
+            padding: EdgeInsets.all(diameter * 0.16),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                trimmedBadge!,
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: diameter * 0.36,
+                  fontWeight: FontWeight.w600,
+                  height: 1.05,
+                ),
+              ),
+            ),
+          )
+        : Icon(
+            Icons.person_rounded,
+            size: diameter * 0.56,
+            color: const Color(0xFFE2E4E6),
+          );
   }
 }
 
