@@ -361,14 +361,35 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
     _hasInitializedScript = true;
   }
 
+  String _personaDisplayName(AppLocalizations? l10n, CallerPersona persona) =>
+      switch (persona.id) {
+        'landlord' => l10n?.personaLandlord ?? persona.name,
+        'work_boss' => l10n?.personaOffice ?? persona.name,
+        _ => persona.name,
+      };
+
   String _personaRelationship(AppLocalizations? l10n, CallerPersona persona) {
+    switch (persona.id) {
+      case 'landlord':
+        return l10n?.personaRelationshipLandlord ?? 'Property manager';
+      case 'work_boss':
+        return l10n?.personaRelationshipOffice ?? 'Workplace support';
+      case 'tita_marites':
+        return l10n?.easterEggRelMarites ??
+            persona.relationship ??
+            'Neighborhood Intel';
+      case 'lechon_express':
+        return l10n?.easterEggRelLechon ??
+            persona.relationship ??
+            'Cebu Priority';
+      case 'sinulog_rescue':
+        return l10n?.easterEggRelTraffic ??
+            persona.relationship ??
+            'Banilad Gridlock';
+    }
     final customRel = persona.relationship?.trim();
     if (customRel != null && customRel.isNotEmpty) return customRel;
-    return switch (persona.id) {
-      'landlord' => l10n?.personaRelationshipLandlord ?? 'Property manager',
-      'work_boss' => l10n?.personaRelationshipOffice ?? 'Workplace support',
-      _ => l10n?.setupEmergencyContact ?? 'Emergency contact',
-    };
+    return l10n?.setupEmergencyContact ?? 'Emergency contact';
   }
 
   String _personaVoiceBadge(AppLocalizations? l10n, CallerPersona persona) {
@@ -609,7 +630,8 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              persona.name,
+                                              _personaDisplayName(
+                                                  sheetL10n, persona),
                                               style: TextStyle(
                                                 color: sheetPalette.textPrimary,
                                                 fontSize: 15,
@@ -1120,7 +1142,8 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              persona.name,
+                                              _personaDisplayName(
+                                                  l10n, persona),
                                               style: TextStyle(
                                                 color: c.textPrimary,
                                                 fontSize: 16,
@@ -1898,17 +1921,19 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
         30 => l10n?.setupDelay30Seconds ?? '30 sec',
         60 => l10n?.setupDelay1Minute ?? '1 min',
         180 => l10n?.setupDelay3Minutes ?? '3 min',
-        _ => _formatDelay(seconds),
+        _ => _formatDelay(l10n, seconds),
       };
 
   /// Human label for any delay, e.g. "45 sec" or "1:30 min".
-  String _formatDelay(int seconds) {
-    if (seconds < 60) return '$seconds sec';
+  String _formatDelay(AppLocalizations? l10n, int seconds) {
+    final secUnit = l10n?.unitSecondsShort ?? 'sec';
+    final minUnit = l10n?.unitMinutesShort ?? 'min';
+    if (seconds < 60) return '$seconds $secUnit';
     final minutes = seconds ~/ 60;
     final rem = seconds % 60;
     return rem == 0
-        ? '$minutes min'
-        : '$minutes:${rem.toString().padLeft(2, '0')} min';
+        ? '$minutes $minUnit'
+        : '$minutes:${rem.toString().padLeft(2, '0')} $minUnit';
   }
 
   /// The "Custom" chip. Selected whenever the current delay isn't a preset;
@@ -1916,7 +1941,7 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
   Widget customDelayOption(AppLocalizations? l10n) {
     final isCustom = !_delayPresets.contains(_selectedDelay);
     final label = isCustom
-        ? '${l10n?.setupDelayCustom ?? 'Custom'} · ${_formatDelay(_selectedDelay)}'
+        ? '${l10n?.setupDelayCustom ?? 'Custom'} · ${_formatDelay(l10n, _selectedDelay)}'
         : (l10n?.setupDelayCustom ?? 'Custom');
     return _SelectionChip(
       label: label,
@@ -1944,7 +1969,7 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                _formatDelay(value),
+                _formatDelay(l10n, value),
                 style: TextStyle(
                   color: c.accent,
                   fontSize: 32,
@@ -1957,7 +1982,7 @@ class _StealthTriggerScreenState extends State<StealthTriggerScreen> {
                 max: maxDelay.toDouble(),
                 divisions: maxDelay - minDelay,
                 activeColor: c.accent,
-                label: _formatDelay(value),
+                label: _formatDelay(l10n, value),
                 onChanged: (v) => setDialogState(() => value = v.round()),
               ),
               Text(
@@ -2192,7 +2217,7 @@ class _VoiceScriptEntry extends StatelessWidget {
                     tapTargetSize: MaterialTapTargetSize.padded,
                   ),
                   onPressed: callProvider?.clearRecordedVoice,
-                  child: const Text('Clear'),
+                  child: Text(l10n?.setupClearRecordedVoice ?? 'Clear'),
                 ),
               ),
           ],
@@ -2752,7 +2777,8 @@ class _CustomCallerFormSheetState extends State<_CustomCallerFormSheet> {
                               _saveError = !widget.provider.canEditConfiguration
                                   ? (l10n?.errorSimulationActive ??
                                       'A simulation is already active. Please wait or cancel the current call.')
-                                  : 'Could not save caller. Please try again.';
+                                  : (l10n?.customCallerSaveFailed ??
+                                      'Could not save caller. Please try again.');
                             });
                           }
                         },

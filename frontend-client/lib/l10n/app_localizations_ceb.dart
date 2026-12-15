@@ -68,13 +68,13 @@ class AppLocalizationsCeb extends AppLocalizations {
   String get unmute => 'i-unmute';
 
   @override
-  String get keypad => 'keypad';
+  String get keypad => 'Keypad';
 
   @override
   String get hideKeypad => 'Itago ang Keypad';
 
   @override
-  String get speaker => 'speaker';
+  String get speaker => 'Speaker';
 
   @override
   String get addCall => 'dugang tawag';
@@ -162,7 +162,7 @@ class AppLocalizationsCeb extends AppLocalizations {
   String get ringtoneModern2 => 'Moderno 2';
 
   @override
-  String get setupDelayCustom => 'Pasahon';
+  String get setupDelayCustom => 'Pinasahi';
 
   @override
   String get setupDelayCustomTitle => 'Pinasahi nga delay sa tawag';
@@ -575,4 +575,39 @@ class AppLocalizationsCeb extends AppLocalizations {
   @override
   String get semanticsProximityScreenDimmed =>
       'Ngitngit ang screen samtang duol ang telepono sa imong dunggan';
+
+  @override
+  String get countdownBannerBrand => 'PHANTOM EXIT';
+
+  @override
+  String get countdownBannerStealth => 'AKTIBO ANG STEALTH';
+
+  @override
+  String get customCallerSaveFailed =>
+      'Dili ma-save ang manawag. Palihug sulayi pag-usab.';
+
+  @override
+  String get unitSecondsShort => 'seg';
+
+  @override
+  String get unitMinutesShort => 'min';
+
+  @override
+  String get voiceOpenSettings => 'Ablihi ang Settings';
+
+  @override
+  String get voiceNameRequired =>
+      'Palihug isulat ang ngalan niini nga recording.';
+
+  @override
+  String get setupClearRecordedVoice => 'Tangtanga';
+
+  @override
+  String get easterEggRelMarites => 'Balita sa Silong';
+
+  @override
+  String get easterEggRelLechon => 'Prayoridad sa Sugbo';
+
+  @override
+  String get easterEggRelTraffic => 'Trapiko sa Banilad';
 }

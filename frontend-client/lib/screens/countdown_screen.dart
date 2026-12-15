@@ -207,14 +207,17 @@ class _CountdownHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = GhostPalette.of(context);
+    final l10n = AppLocalizations.of(context);
     return SizedBox(
       width: double.infinity,
       child: Text.rich(
         TextSpan(
           children: [
-            const TextSpan(text: 'PHANTOM EXIT  ·  '),
             TextSpan(
-              text: 'STEALTH ACTIVE',
+              text: '${l10n?.countdownBannerBrand ?? 'PHANTOM EXIT'}  ·  ',
+            ),
+            TextSpan(
+              text: l10n?.countdownBannerStealth ?? 'STEALTH ACTIVE',
               style: TextStyle(color: c.accent),
             ),
           ],

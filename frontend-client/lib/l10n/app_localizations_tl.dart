@@ -68,13 +68,13 @@ class AppLocalizationsTl extends AppLocalizations {
   String get unmute => 'i-unmute';
 
   @override
-  String get keypad => 'keypad';
+  String get keypad => 'Keypad';
 
   @override
   String get hideKeypad => 'Itago ang Keypad';
 
   @override
-  String get speaker => 'speaker';
+  String get speaker => 'Speaker';
 
   @override
   String get addCall => 'dagdag tawag';
@@ -574,4 +574,39 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String get semanticsProximityScreenDimmed =>
       'Madilim ang screen habang nakalapit ang telepono sa iyong tainga';
+
+  @override
+  String get countdownBannerBrand => 'PHANTOM EXIT';
+
+  @override
+  String get countdownBannerStealth => 'AKTIBO ANG STEALTH';
+
+  @override
+  String get customCallerSaveFailed =>
+      'Hindi ma-save ang tumatawag. Pakisubukang muli.';
+
+  @override
+  String get unitSecondsShort => 'seg';
+
+  @override
+  String get unitMinutesShort => 'min';
+
+  @override
+  String get voiceOpenSettings => 'Buksan ang Settings';
+
+  @override
+  String get voiceNameRequired =>
+      'Maglagay ng pangalan para sa recording na ito.';
+
+  @override
+  String get setupClearRecordedVoice => 'Alisin';
+
+  @override
+  String get easterEggRelMarites => 'Balitang Barangay';
+
+  @override
+  String get easterEggRelLechon => 'Prayoridad sa Cebu';
+
+  @override
+  String get easterEggRelTraffic => 'Trapiko sa Banilad';
 }

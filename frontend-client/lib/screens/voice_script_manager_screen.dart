@@ -219,7 +219,9 @@ class _VoiceScriptManagerScreenState extends State<VoiceScriptManagerScreen> {
                           tapTargetSize: MaterialTapTargetSize.padded,
                         ),
                         onPressed: _openSettings,
-                        child: const Text('Open Settings'),
+                        child: Text(
+                          l10n?.voiceOpenSettings ?? 'Open Settings',
+                        ),
                       ),
                     ],
                   ),
@@ -398,7 +400,8 @@ class _VoiceScriptManagerScreenState extends State<VoiceScriptManagerScreen> {
         nameLabel: l10n?.voiceNameLabel ?? 'Scenario name',
         descriptionLabel:
             l10n?.voiceDescriptionLabel ?? 'Description (optional)',
-        emptyNameError: 'Please enter a name for this recording.',
+        emptyNameError: l10n?.voiceNameRequired ??
+            'Please enter a name for this recording.',
       ),
     );
   }

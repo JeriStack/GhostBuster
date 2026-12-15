@@ -475,8 +475,9 @@ void main() {
       await tester.pumpWidget(GhostBusterApp(provider: provider));
       await tester.pumpAndSettle();
 
-      // Restored persona name appears on the setup screen.
-      expect(find.text('Landlord (Maintenance)'), findsOneWidget);
+      // Restored localized persona name appears on the setup screen.
+      expect(provider.persona.id, 'landlord');
+      expect(find.text('May-ari ng Bahay (Maintenance)'), findsOneWidget);
       // Restored Tagalog locale is active on first frame.
       expect(provider.localeOverride, const Locale('tl'));
       expect(provider.delaySeconds, 60);
