@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:record/record.dart';
 
 /// Result of a completed recording.
@@ -54,27 +55,58 @@ abstract class VoiceRecorderBase {
 /// Records AAC in an `.m4a` container, which `package:audioplayers` can play
 /// back from a device file path on Android and iOS.
 class VoiceRecorder implements VoiceRecorderBase {
-  VoiceRecorder({AudioRecorder? recorder})
-      : _recorder = recorder ?? AudioRecorder();
+  VoiceRecorder({
+    AudioRecorder? recorder,
+    Future<MicPermissionStatus> Function()? requestPermission,
+  })  : _recorder = recorder ?? AudioRecorder(),
+        _requestPermission = requestPermission ?? _requestMicPermission;
 
   final AudioRecorder _recorder;
+  final Future<MicPermissionStatus> Function() _requestPermission;
 
   static const RecordConfig _config = RecordConfig(
     encoder: AudioEncoder.aacLc,
     sampleRate: 44100,
     numChannels: 1,
+    androidConfig: AndroidRecordConfig(manageBluetooth: false),
   );
 
   /// File extension produced by [_config]; callers build paths with this.
   static const String fileExtension = 'm4a';
 
+  /// Opens the app's system settings page so a permanently denied microphone
+  /// permission can be granted by the user.
+  static Future<bool> openPermissionSettings() async {
+    try {
+      return await ph.openAppSettings();
+    } catch (error) {
+      debugPrint('[VoiceRecorder] Failed to open app settings');
+      return false;
+    }
+  }
+
+  static Future<MicPermissionStatus> _requestMicPermission() async {
+    var status = await ph.Permission.microphone.status;
+    if (status.isGranted || status.isLimited) {
+      return MicPermissionStatus.granted;
+    }
+    if (status.isPermanentlyDenied || status.isRestricted) {
+      return MicPermissionStatus.permanentlyDenied;
+    }
+    status = await ph.Permission.microphone.request();
+    if (status.isGranted || status.isLimited) {
+      return MicPermissionStatus.granted;
+    }
+    if (status.isPermanentlyDenied || status.isRestricted) {
+      return MicPermissionStatus.permanentlyDenied;
+    }
+    return MicPermissionStatus.denied;
+  }
+
   @override
   Future<MicPermissionStatus> ensurePermission() async {
     try {
-      final hasPermission = await _recorder.hasPermission();
-      return hasPermission
-          ? MicPermissionStatus.granted
-          : MicPermissionStatus.denied;
+      return await _requestPermission();
     } catch (error) {
       debugPrint('[VoiceRecorder] Permission check failed');
       return MicPermissionStatus.denied;

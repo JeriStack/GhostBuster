@@ -3,28 +3,30 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.models import Persona
+from app.services.persona_service import PersonaService
 
 
-def test_list_personas_returns_defaults(client: TestClient) -> None:
-    """Verify default seeded personas are returned in list."""
+def test_list_personas_starts_empty(client: TestClient) -> None:
+    """Verify no caller personas are seeded by default."""
     response = client.get("/api/v1/personas")
     assert response.status_code == 200
-    personas = response.json()
-    assert len(personas) >= 4
-    ids = [p["id"] for p in personas]
-    assert "mom" in ids
-    assert "riley_morgan" in ids
-    assert "landlord" in ids
-    assert "work_boss" in ids
+    assert response.json() == []
 
 
 def test_get_persona_by_id(client: TestClient) -> None:
-    """Verify single persona lookup by ID."""
-    response = client.get("/api/v1/personas/riley_morgan")
+    """Verify user-created persona lookup by ID."""
+    created = client.post(
+        "/api/v1/personas",
+        json={"id": "doctor_smith", "name": "Dr. Smith", "number": "+1 (555) 765-4321"},
+    )
+    assert created.status_code == 201
+
+    response = client.get("/api/v1/personas/doctor_smith")
     assert response.status_code == 200
-    data = response.json()
-    assert data["name"] == "Riley Morgan"
-    assert data["relationship"] == "Emergency contact"
+    assert response.json()["name"] == "Dr. Smith"
 
 
 def test_get_persona_not_found(client: TestClient) -> None:
@@ -41,7 +43,7 @@ def test_create_custom_persona(client: TestClient) -> None:
         "number": "+1 (555) 765-4321",
         "relationship": "Physician",
         "voice_style": "CLINICAL",
-        "ringtone": "soft",
+        "ringtone": "classic",
     }
     response = client.post("/api/v1/personas", json=payload)
     assert response.status_code == 201
@@ -52,28 +54,58 @@ def test_create_custom_persona(client: TestClient) -> None:
 
 
 def test_create_duplicate_persona_conflict(client: TestClient) -> None:
-    """Verify 409 Conflict when attempting to create duplicate persona ID."""
+    """Verify 409 Conflict when attempting to create a duplicate caller."""
     payload = {
-        "id": "mom",
-        "name": "Duplicate Mom",
+        "id": "custom_duplicate",
+        "name": "A caller",
         "number": "+1 (555) 000-0000",
     }
+    assert client.post("/api/v1/personas", json=payload).status_code == 201
     response = client.post("/api/v1/personas", json=payload)
     assert response.status_code == 409
 
 
 def test_update_persona(client: TestClient) -> None:
-    """Verify updating persona fields."""
-    update_payload = {"name": "Mother Dearest", "relationship": "Super Mom"}
-    response = client.put("/api/v1/personas/mom", json=update_payload)
+    """Verify updating a user-created persona."""
+    client.post(
+        "/api/v1/personas",
+        json={"id": "custom_contact", "name": "Sam", "number": "+1 (555) 123-4567"},
+    )
+    update_payload = {"name": "Sam M.", "relationship": "Trusted Contact"}
+    response = client.put("/api/v1/personas/custom_contact", json=update_payload)
     assert response.status_code == 200
     data = response.json()
-    assert data["name"] == "Mother Dearest"
-    assert data["relationship"] == "Super Mom"
+    assert data["name"] == "Sam M."
+    assert data["relationship"] == "Trusted Contact"
 
 
-def test_delete_default_persona_prohibited(client: TestClient) -> None:
-    """Verify default built-in personas cannot be deleted."""
-    response = client.delete("/api/v1/personas/mom")
-    assert response.status_code == 400
-    assert "built-in" in response.json()["detail"].lower()
+def test_legacy_default_personas_are_not_available(client: TestClient) -> None:
+    """Verify old built-in contacts are not present in the API."""
+    response = client.get("/api/v1/personas/riley_morgan")
+    assert response.status_code == 404
+
+
+def test_legacy_default_cleanup_preserves_custom_callers(db_session: Session) -> None:
+    """Verify startup cleanup removes old defaults without deleting user data."""
+    db_session.add_all(
+        [
+            Persona(
+                id="riley_morgan",
+                name="Riley Morgan",
+                number="+1 (555) 234-5678",
+                is_custom=False,
+            ),
+            Persona(
+                id="custom_contact",
+                name="My Contact",
+                number="+1 (555) 123-4567",
+                is_custom=True,
+            ),
+        ]
+    )
+    db_session.commit()
+
+    PersonaService.remove_legacy_default_personas(db_session)
+
+    assert PersonaService.get_by_id(db_session, "riley_morgan") is None
+    assert PersonaService.get_by_id(db_session, "custom_contact") is not None

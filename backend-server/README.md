@@ -7,7 +7,7 @@ The **GhostBuster Backend Server** is a fast, lightweight, offline-first Python 
 ## Features
 
 - **Trilingual AI Script Generation**: Generates contextual, convincing simulated escape call dialogues in **English (`en`)**, **Tagalog (`tl`)**, and **Cebuano / Bisaya (`ceb`)**.
-- **Caller Persona Management**: Persists caller profiles (`Mom`, `Riley Morgan`, `Landlord`, `Office Dispatch`) with phone numbers, voice style, and custom avatars.
+- **Caller Persona Management**: Persists user-created caller profiles and removes the legacy seeded profiles on startup.
 - **Escape Session History**: Records duration, situation, selected persona, and completion analytics.
 - **Voice Synthesis Integration**: Bridges with `backend-tools` text-to-speech engine with mandatory speaker authorization consent checks.
 - **Health Checks & Monitoring**: `/health` and `/api/v1/health` providing database and service status.

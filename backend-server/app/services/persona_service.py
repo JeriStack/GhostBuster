@@ -8,62 +8,20 @@ from app.models import Persona
 from app.schemas import PersonaCreate, PersonaUpdate
 
 
-DEFAULT_PERSONAS = [
-    {
-        "id": "riley_morgan",
-        "name": "Riley Morgan",
-        "number": "+1 (555) 019-2834",
-        "relationship": "Emergency contact",
-        "voice_style": "PANICKED",
-        "ringtone": "containment",
-        "audio_asset": "assets/audio/peer_mom.mp3",
-        "is_custom": False,
-    },
-    {
-        "id": "mom",
-        "name": "Mom",
-        "number": "+1 (555) 234-5678",
-        "relationship": "Mother",
-        "voice_style": "WORRIED",
-        "ringtone": "containment",
-        "audio_asset": "assets/audio/peer_mom.mp3",
-        "is_custom": False,
-    },
-    {
-        "id": "landlord",
-        "name": "Landlord (Maintenance)",
-        "number": "+1 (555) 876-5432",
-        "relationship": "Property Manager",
-        "voice_style": "URGENT",
-        "ringtone": "soft",
-        "audio_asset": "assets/audio/peer_landlord.mp3",
-        "is_custom": False,
-    },
-    {
-        "id": "work_boss",
-        "name": "Office Dispatch",
-        "number": "+1 (555) 432-1098",
-        "relationship": "Workplace Support",
-        "voice_style": "CALM & DIRECT",
-        "ringtone": "classic",
-        "audio_asset": None,
-        "is_custom": False,
-    },
-]
+LEGACY_DEFAULT_PERSONA_IDS = ("riley_morgan", "landlord", "work_boss")
 
 
 class PersonaService:
     """Service handling caller persona persistence and operations."""
 
     @staticmethod
-    def seed_default_personas(db: Session) -> None:
-        """Populate database with default personas if table is empty."""
-        count = db.query(Persona).count()
-        if count == 0:
-            for item in DEFAULT_PERSONAS:
-                persona = Persona(**item)
-                db.add(persona)
-            db.commit()
+    def remove_legacy_default_personas(db: Session) -> None:
+        """Remove previously seeded defaults without affecting custom callers."""
+        db.query(Persona).filter(
+            Persona.id.in_(LEGACY_DEFAULT_PERSONA_IDS),
+            Persona.is_custom.is_(False),
+        ).delete(synchronize_session=False)
+        db.commit()
 
     @staticmethod
     def get_all(db: Session) -> List[Persona]:

@@ -83,7 +83,7 @@ class PersonaApiModel {
       number: json['number'] as String,
       relationship: json['relationship'] as String? ?? 'Emergency contact',
       voiceStyle: json['voice_style'] as String? ?? 'PANICKED',
-      ringtone: json['ringtone'] as String? ?? 'containment',
+      ringtone: json['ringtone'] as String? ?? 'telephone',
       audioAsset: json['audio_asset'] as String?,
       isCustom: json['is_custom'] as bool? ?? false,
     );

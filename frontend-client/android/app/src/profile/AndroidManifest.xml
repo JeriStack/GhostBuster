@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The INTERNET permission is required for profile builds ONLY so Flutter
+         DevTools and the Dart VM service can connect over localhost during
+         performance profiling. Release builds keep zero network permissions. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+</manifest>

@@ -43,6 +43,7 @@ late CountingCallProvider provider;
 Future<void> pumpApp(WidgetTester tester) async {
   audio = RecordingAudioService();
   provider = CountingCallProvider(audioService: audio);
+  provider.setPersona(CallerPersona.defaultPersona);
   // GhostBusterApp's ChangeNotifierProvider owns and disposes the provider.
   await tester.pumpWidget(GhostBusterApp(provider: provider));
   await tester.pump();
@@ -59,17 +60,6 @@ Future<void> tapText(WidgetTester tester, String text) async {
 Future<void> arm(WidgetTester tester, {String delayLabel = '10 sec'}) async {
   await tapText(tester, delayLabel);
   await tapText(tester, 'ARM STEALTH MODE');
-}
-
-Future<void> slide(WidgetTester tester, {double fraction = 1.0}) async {
-  final slider = find.byType(SlideButton);
-  await tester.ensureVisible(slider);
-  final rect = tester.getRect(slider);
-  await tester.dragFrom(
-    Offset(rect.left + 35, rect.center.dy),
-    Offset(rect.width * fraction, 0),
-  );
-  await tester.pump();
 }
 
 Future<void> tapIcon(WidgetTester tester, IconData icon) async {
@@ -181,64 +171,76 @@ void main() {
   });
 
   group('Incoming call screen and answer gesture', () {
-    testWidgets('full slide answers exactly once; ringtone stops first',
+    testWidgets('tapping Answer answers exactly once; ringtone stops first',
         (tester) async {
       await pumpApp(tester);
       await ringViaCountdown(tester);
 
-      await slide(tester);
+      await tapIcon(tester, Icons.call_rounded);
       expect(provider.state, CallLifecycleState.active);
-      expect(find.text('Connected'), findsOneWidget);
+      expect(find.text('00:00'), findsOneWidget);
       expect(find.text(_incomingTitle), findsNothing);
       expect(audio.log, [
         'playRingtone',
-        'stopAll',
         'playPeerAudio:assets/audio/peer_mom.mp3',
       ]);
+      expect(audio.isRingtonePlaying, isFalse);
     });
 
-    testWidgets('incomplete slide does not answer and the thumb resets',
+    testWidgets(
+        'incomplete SlideButton drag does not complete and thumb resets',
         (tester) async {
-      await pumpApp(tester);
-      await ringViaCountdown(tester);
-      await tester.ensureVisible(find.byType(SlideButton));
+      var completed = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SlideButton(
+                onSlideComplete: () => completed++,
+              ),
+            ),
+          ),
+        ),
+      );
       await tester.pump();
       final thumbStart = tester.getTopLeft(find.byIcon(Icons.call));
+      final rect = tester.getRect(find.byType(SlideButton));
 
-      await slide(tester, fraction: 0.3);
-      expect(provider.state, CallLifecycleState.ringing);
-      expect(audio.count('playPeerAudio'), 0);
+      await tester.dragFrom(
+        Offset(rect.left + 35, rect.center.dy),
+        Offset(rect.width * 0.3, 0),
+      );
+      await tester.pump();
+
+      expect(completed, 0);
       expect(tester.getTopLeft(find.byIcon(Icons.call)), thumbStart);
     });
 
-    testWidgets('slide plus tap before rebuild still starts one voice',
+    testWidgets(
+        'rapid double-tap on Answer before rebuild still starts one voice',
         (tester) async {
       await pumpApp(tester);
       await ringViaCountdown(tester);
-      final tapAnswer = find.text('TAP TO ANSWER');
-      await tester.ensureVisible(tapAnswer);
+      final answerBtn = find.byIcon(Icons.call_rounded);
+      await tester.ensureVisible(answerBtn);
 
-      final slider = tester.getRect(find.byType(SlideButton));
-      await tester.dragFrom(
-        Offset(slider.left + 35, slider.center.dy),
-        Offset(slider.width, 0),
-      );
-      await tester.tap(tapAnswer);
-      await tester.tap(tapAnswer);
+      await tester.tap(answerBtn);
+      await tester.tap(answerBtn);
       await tester.pump();
 
       expect(provider.state, CallLifecycleState.active);
       expect(audio.count('playPeerAudio'), 1);
-      expect(audio.count('stopAll'), 1);
+      expect(audio.count('stopAll'), 0);
+      expect(audio.isRingtonePlaying, isFalse);
     });
 
-    testWidgets('screen-reader tap on the slider answers once', (tester) async {
+    testWidgets('screen-reader tap on Answer answers once', (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpApp(tester);
       await ringViaCountdown(tester);
 
       tester.semantics.tap(
-        find.semantics.byLabel(RegExp('Double tap or slide across to answer')),
+        find.semantics.byLabel(RegExp('^Answer call\$', caseSensitive: false)),
       );
       await tester.pump();
 
@@ -251,24 +253,26 @@ void main() {
         (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpApp(tester);
-      expect(find.bySemanticsLabel('Arm Stealth Mode'), findsOneWidget);
+      expect(find.bySemanticsLabel('ARM STEALTH MODE'), findsOneWidget);
 
       await arm(tester);
-      expect(find.bySemanticsLabel('Cancel countdown'), findsOneWidget);
+      expect(find.bySemanticsLabel('CANCEL COUNTDOWN (10s)'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 10));
-      expect(
-        find.bySemanticsLabel(RegExp('slide to answer', caseSensitive: false)),
-        findsOneWidget,
-      );
-      expect(find.bySemanticsLabel('Tap to answer call'), findsOneWidget);
+      expect(find.bySemanticsLabel('Answer call'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('Decline call')), findsOneWidget);
 
-      await tapText(tester, 'TAP TO ANSWER');
-      expect(find.bySemanticsLabel(RegExp('End Call')), findsOneWidget);
+      await tapIcon(tester, Icons.call_rounded);
+      expect(
+        find.bySemanticsLabel(RegExp('End call', caseSensitive: false)),
+        findsOneWidget,
+      );
 
       await tapIcon(tester, Icons.call_end_rounded);
-      expect(find.bySemanticsLabel(RegExp('Return to setup')), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('return to setup', caseSensitive: false)),
+        findsOneWidget,
+      );
       semantics.dispose();
     });
 
@@ -294,7 +298,7 @@ void main() {
         (tester) async {
       await pumpApp(tester);
       await ringViaCountdown(tester);
-      await tapText(tester, 'TAP TO ANSWER');
+      await tapIcon(tester, Icons.call_rounded);
 
       // Regression: a just-answered call used to show a placeholder 00:18.
       expect(find.text('00:00'), findsOneWidget);
@@ -345,7 +349,7 @@ void main() {
     testWidgets('backgrounding during the active call ends it', (tester) async {
       await pumpApp(tester);
       await ringViaCountdown(tester);
-      await tapText(tester, 'TAP TO ANSWER');
+      await tapIcon(tester, Icons.call_rounded);
       await tester.pump(const Duration(seconds: 3));
 
       await background(tester);
@@ -377,7 +381,7 @@ void main() {
 
       for (var cycle = 0; cycle < 3; cycle++) {
         await ringViaCountdown(tester);
-        await slide(tester);
+        await tapIcon(tester, Icons.call_rounded);
         await tester.pump(const Duration(seconds: 2));
         await tapIcon(tester, Icons.call_end_rounded);
         await tapText(tester, 'RETURN TO SETUP');
@@ -399,8 +403,8 @@ void main() {
   group('Responsive layout and localization', () {
     // Measured with real Roboto metrics (see helpers/real_fonts.dart): the
     // default test font is much wider and reports overflows that do not occur
-    // on devices. 1.5x is the largest scale at which every screen fits; 1.75x+
-    // overflows setup/countdown/ended (documented as a known limitation).
+    // on devices. Since v2.2 all screens fit compact 320x568 screens without
+    // overflow up to 2.0x text scale across en, tl, and ceb.
     setUpAll(() async {
       expect(await loadSdkRoboto(), isTrue,
           reason: 'Roboto from the Flutter SDK is required for layout tests');
@@ -427,7 +431,7 @@ void main() {
 
         await tester.pump(const Duration(seconds: 10));
         expect(tester.takeException(), isNull, reason: 'ringing');
-        expect(find.byType(SlideButton), findsOneWidget);
+        expect(find.byIcon(Icons.call_rounded), findsOneWidget);
         expect(find.byIcon(Icons.call_end_rounded), findsOneWidget);
 
         provider.answerCall();

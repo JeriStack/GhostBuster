@@ -2,30 +2,76 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from app.config import settings
 from app.schemas import AudioSynthesizeRequest, AudioSynthesizeResponse
+
+
+class InvalidAudioFilenameError(ValueError):
+    """Raised when a requested audio output filename is invalid or unsafe."""
+
+
+class ConsentRequiredError(ValueError):
+    """Raised when audio synthesis is requested without speaker authorization consent."""
 
 
 class AudioBackendService:
     """Service interfacing with backend-tools voice synthesis scripts."""
 
-    ROOT_DIR = Path(__file__).resolve().parent.parent.parent.parent
+    BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
+    ROOT_DIR = BACKEND_DIR.parent
     TTS_SCRIPT = ROOT_DIR / "backend-tools" / "scripts" / "text_to_speech.py"
-    OUTPUT_DIR = ROOT_DIR / "output_assets"
+    _VALID_BASENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+    _ALLOWED_EXTENSIONS = {"", ".wav", ".mp3"}
+
+    @classmethod
+    def _resolve_output_dir(cls) -> Path:
+        configured = Path(settings.audio_output_dir)
+        if configured.is_absolute():
+            return configured
+        return (cls.BACKEND_DIR / configured).resolve()
+
+    @classmethod
+    def _normalize_output_filename(cls, raw_filename: Optional[str], text: str) -> str:
+        """Validate a caller-supplied filename and normalize it to a safe .wav basename."""
+        if raw_filename is None or raw_filename == "":
+            return f"dialogue_{abs(hash(text)) % 100000}.wav"
+
+        if "/" in raw_filename or "\\" in raw_filename or ".." in raw_filename:
+            raise InvalidAudioFilenameError(
+                "Invalid output_filename: path separators and '..' are not allowed."
+            )
+
+        if raw_filename.endswith(".") or not cls._VALID_BASENAME_RE.fullmatch(raw_filename):
+            raise InvalidAudioFilenameError(
+                "Invalid output_filename: only letters, digits, '_', '-', and '.' are allowed."
+            )
+
+        path_obj = Path(raw_filename)
+        ext = path_obj.suffix.lower()
+        if ext not in cls._ALLOWED_EXTENSIONS:
+            raise InvalidAudioFilenameError(
+                f"Unsupported audio extension '{ext}'. Allowed extensions: .wav, .mp3."
+            )
+
+        if ext == "":
+            return f"{raw_filename}.wav"
+        return f"{path_obj.stem}.wav"
 
     @classmethod
     def synthesize_speech(cls, request: AudioSynthesizeRequest) -> AudioSynthesizeResponse:
         """Trigger text-to-speech generation with consent enforcement."""
         if not request.authorized_voice:
-            raise ValueError("Speaker authorization consent is strictly required for audio synthesis.")
+            raise ConsentRequiredError(
+                "Speaker authorization consent is strictly required for audio synthesis."
+            )
 
-        filename = request.output_filename or f"dialogue_{abs(hash(request.text)) % 100000}.mp3"
-        cls.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        output_file = cls.OUTPUT_DIR / filename
+        filename = cls._normalize_output_filename(request.output_filename, request.text)
+        output_file = cls._resolve_output_dir() / filename
 
         # Invoke the backend-tools TTS script
         cmd = [
@@ -65,7 +111,7 @@ class AudioBackendService:
         tracks = []
 
         if frontend_audio.exists():
-            for f in frontend_audio.glob("*.mp3"):
+            for f in sorted(frontend_audio.glob("*.mp3")):
                 tracks.append({
                     "filename": f.name,
                     "type": "ringtone" if "ringtone" in f.name else "dialogue",
@@ -74,10 +120,37 @@ class AudioBackendService:
 
         # Add default virtual assets even if binary files are not checked in
         defaults = [
-            {"filename": "ringtone_ios.mp3", "type": "ringtone", "path": "assets/audio/ringtone_ios.mp3"},
-            {"filename": "ringtone_android.mp3", "type": "ringtone", "path": "assets/audio/ringtone_android.mp3"},
+            {
+                "filename": "ringtone_telephone.mp3",
+                "type": "ringtone",
+                "path": "assets/audio/ringtone_telephone.mp3",
+            },
+            {
+                "filename": "ringtone_ringing.mp3",
+                "type": "ringtone",
+                "path": "assets/audio/ringtone_ringing.mp3",
+            },
+            {
+                "filename": "ringtone_classic.mp3",
+                "type": "ringtone",
+                "path": "assets/audio/ringtone_classic.mp3",
+            },
+            {
+                "filename": "ringtone_modern1.mp3",
+                "type": "ringtone",
+                "path": "assets/audio/ringtone_modern1.mp3",
+            },
+            {
+                "filename": "ringtone_modern2.mp3",
+                "type": "ringtone",
+                "path": "assets/audio/ringtone_modern2.mp3",
+            },
             {"filename": "peer_mom.mp3", "type": "dialogue", "path": "assets/audio/peer_mom.mp3"},
-            {"filename": "peer_landlord.mp3", "type": "dialogue", "path": "assets/audio/peer_landlord.mp3"},
+            {
+                "filename": "peer_landlord.mp3",
+                "type": "dialogue",
+                "path": "assets/audio/peer_landlord.mp3",
+            },
         ]
         existing_filenames = {t["filename"] for t in tracks}
         for d in defaults:

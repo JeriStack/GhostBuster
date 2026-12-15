@@ -24,7 +24,8 @@ class GhostLogo extends StatelessWidget {
   /// Eyes and mouth. Defaults to a color that contrasts with the body.
   final Color? eyeColor;
 
-  /// Soft glow behind the body. Defaults to the palette logo glow.
+  /// Deprecated glow parameter retained for constructor compatibility; unused
+  /// in the flat geometric Quiet Utility mark.
   final Color? glowColor;
 
   @override
@@ -39,7 +40,6 @@ class GhostLogo extends StatelessWidget {
           painter: _GhostPainter(
             color: color ?? palette.accent,
             eyeColor: eyeColor ?? (isDark ? palette.background : Colors.white),
-            glowColor: glowColor ?? palette.logoGlow,
           ),
         ),
       ),
@@ -51,12 +51,10 @@ class _GhostPainter extends CustomPainter {
   _GhostPainter({
     required this.color,
     required this.eyeColor,
-    required this.glowColor,
   });
 
   final Color color;
   final Color eyeColor;
-  final Color glowColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -78,23 +76,10 @@ class _GhostPainter extends CustomPainter {
     }
     body.close();
 
-    // Soft glow behind the body.
+    // Flat solid body fill.
     canvas.drawPath(
       body,
-      Paint()
-        ..color = glowColor
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
-    );
-
-    // Body fill: a lighter tint of the body color at the top fading into it.
-    canvas.drawPath(
-      body,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color.lerp(color, Colors.white, 0.55)!, color],
-        ).createShader(Rect.fromLTWH(0, 0, w, h)),
+      Paint()..color = color,
     );
 
     // Eyes and mouth.
@@ -122,7 +107,5 @@ class _GhostPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GhostPainter old) =>
-      old.color != color ||
-      old.eyeColor != eyeColor ||
-      old.glowColor != glowColor;
+      old.color != color || old.eyeColor != eyeColor;
 }

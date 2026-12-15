@@ -412,11 +412,35 @@ abstract class AppLocalizations {
   /// **'SET'**
   String get setupDelaySet;
 
-  /// Incoming call section heading
+  /// Contact section heading
   ///
   /// In en, this message translates to:
-  /// **'INCOMING CALL'**
+  /// **'MY CONTACT'**
   String get setupIncomingCall;
+
+  /// Caller field text when no caller has been added
+  ///
+  /// In en, this message translates to:
+  /// **'No contact selected'**
+  String get setupNoCallerSelected;
+
+  /// Hint shown when no caller has been added
+  ///
+  /// In en, this message translates to:
+  /// **'Add a custom caller to get started.'**
+  String get setupNoCallerHint;
+
+  /// Empty state in the caller picker
+  ///
+  /// In en, this message translates to:
+  /// **'You haven\'t added any callers yet.'**
+  String get setupNoCallersAvailable;
+
+  /// Validation message when starting without a caller
+  ///
+  /// In en, this message translates to:
+  /// **'Add a caller before starting a simulated call.'**
+  String get setupCallerRequired;
 
   /// Incoming call preview badge
   ///
@@ -655,7 +679,7 @@ abstract class AppLocalizations {
   /// Setup warning when the caller's voice file is missing
   ///
   /// In en, this message translates to:
-  /// **'No voice recording for this caller. Only the on-screen script will be shown.'**
+  /// **'No voice recording selected yet. Record a short clip so you hear a real voice when you answer.'**
   String get setupAudioMissingVoice;
 
   /// Countdown hint: the countdown only runs in the foreground
@@ -969,6 +993,330 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Auto-hang-up when voice ends'**
   String get setupAutoEndVoiceLabel;
+
+  /// Button label to add a new custom caller
+  ///
+  /// In en, this message translates to:
+  /// **'Add custom caller'**
+  String get callerAddNew;
+
+  /// Dialog or sheet title when creating a custom caller
+  ///
+  /// In en, this message translates to:
+  /// **'New custom caller'**
+  String get callerCreateTitle;
+
+  /// Dialog or sheet title when editing an existing custom caller
+  ///
+  /// In en, this message translates to:
+  /// **'Edit caller'**
+  String get callerEditTitle;
+
+  /// Form field label for the custom caller's name
+  ///
+  /// In en, this message translates to:
+  /// **'Caller name'**
+  String get callerNameLabel;
+
+  /// Form field hint example for the custom caller's name
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Ate Grace'**
+  String get callerNameHint;
+
+  /// Form field label for the custom caller's phone number
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number'**
+  String get callerNumberLabel;
+
+  /// Form field hint example for the custom caller's phone number
+  ///
+  /// In en, this message translates to:
+  /// **'09534672896'**
+  String get callerNumberHint;
+
+  /// Validation error when a caller phone number is not exactly 11 digits
+  ///
+  /// In en, this message translates to:
+  /// **'Enter exactly 11 digits (e.g. 09534672896).'**
+  String get callerNumberInvalid;
+
+  /// Title for the custom caller's photo section
+  ///
+  /// In en, this message translates to:
+  /// **'Caller photo'**
+  String get callerPhotoTitle;
+
+  /// Hint for choosing a caller photo from the gallery
+  ///
+  /// In en, this message translates to:
+  /// **'Add a photo from your gallery'**
+  String get callerPhotoSubtitle;
+
+  /// Action to add a caller photo
+  ///
+  /// In en, this message translates to:
+  /// **'Add photo'**
+  String get callerPhotoAddAction;
+
+  /// Action to change a caller photo
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get callerPhotoChangeAction;
+
+  /// Action to remove a caller photo
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get callerPhotoRemoveAction;
+
+  /// Error shown when the gallery cannot be opened
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open photos. Please try again.'**
+  String get callerPhotoPickFailed;
+
+  /// Error shown when a selected caller photo cannot be saved locally
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the selected photo. Please try again.'**
+  String get callerPhotoSaveFailed;
+
+  /// Form field label for the optional caller relationship
+  ///
+  /// In en, this message translates to:
+  /// **'Relationship (optional)'**
+  String get callerRelationshipLabel;
+
+  /// Form field hint example for the caller relationship or tag
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Family, Work, Neighbor'**
+  String get callerRelationshipHint;
+
+  /// Primary action button to save a custom caller
+  ///
+  /// In en, this message translates to:
+  /// **'Save caller'**
+  String get callerSaveAction;
+
+  /// Action button to delete a custom caller
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get callerDeleteAction;
+
+  /// Confirmation dialog title before deleting a custom caller
+  ///
+  /// In en, this message translates to:
+  /// **'Delete custom caller?'**
+  String get callerDeleteConfirmTitle;
+
+  /// Confirmation dialog body when deleting a custom caller
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name} from your saved callers?'**
+  String callerDeleteConfirmBody(String name);
+
+  /// Validation error when the caller name input is empty
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a caller name'**
+  String get callerNameRequired;
+
+  /// Badge label identifying a user-created custom caller
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get callerCustomBadge;
+
+  /// Badge label identifying a Hacktoberfest Cebu comedy easter egg caller
+  ///
+  /// In en, this message translates to:
+  /// **'Cebu Easter Egg'**
+  String get callerComedyBadge;
+
+  /// Label for selecting the simulated call screen visual style
+  ///
+  /// In en, this message translates to:
+  /// **'Call screen style'**
+  String get setupCallSkinLabel;
+
+  /// Call screen style option: GhostBuster default theme
+  ///
+  /// In en, this message translates to:
+  /// **'GhostBuster'**
+  String get callSkinGhostBuster;
+
+  /// Call screen style option: Android-inspired dialer
+  ///
+  /// In en, this message translates to:
+  /// **'Android'**
+  String get callSkinAndroid;
+
+  /// Call screen style option: iOS-inspired dialer
+  ///
+  /// In en, this message translates to:
+  /// **'iOS'**
+  String get callSkinIos;
+
+  /// Toast notification shown when the hidden Cebu Easter Egg Pack is unlocked
+  ///
+  /// In en, this message translates to:
+  /// **'Cebu Easter Egg Pack unlocked!'**
+  String get easterEggUnlockedToast;
+
+  /// Section heading for the unlocked Cebu Comedy Pack callers
+  ///
+  /// In en, this message translates to:
+  /// **'Cebu Comedy Pack'**
+  String get easterEggPackTitle;
+
+  /// Subtitle describing the Hacktoberfest Cebu 2026 bonus easter egg pack
+  ///
+  /// In en, this message translates to:
+  /// **'Hacktoberfest Cebu 2026 bonus callers & scripts'**
+  String get easterEggPackSubtitle;
+
+  /// Accessibility semantic label for declining an incoming call
+  ///
+  /// In en, this message translates to:
+  /// **'Decline call'**
+  String get semanticsDeclineCall;
+
+  /// Accessibility semantic label for answering an incoming call
+  ///
+  /// In en, this message translates to:
+  /// **'Answer call'**
+  String get semanticsAnswerCall;
+
+  /// Accessibility semantic label for ending an active call
+  ///
+  /// In en, this message translates to:
+  /// **'End call'**
+  String get semanticsEndCall;
+
+  /// Accessibility semantic label for toggling microphone mute during a call
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle mute'**
+  String get semanticsToggleMute;
+
+  /// Accessibility semantic label for toggling the in-call dial keypad
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle keypad'**
+  String get semanticsToggleKeypad;
+
+  /// Accessibility semantic label for toggling loudspeaker audio routing
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle speaker'**
+  String get semanticsToggleSpeaker;
+
+  /// Accessibility semantic label for showing or hiding the emergency script card
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle emergency script'**
+  String get semanticsToggleScript;
+
+  /// Accessibility semantic label for hiding the in-call dial keypad
+  ///
+  /// In en, this message translates to:
+  /// **'Hide keypad'**
+  String get semanticsHideKeypad;
+
+  /// Accessibility semantic label for dialing a single DTMF keypad digit
+  ///
+  /// In en, this message translates to:
+  /// **'Dial {digit}'**
+  String semanticsDialDigit(String digit);
+
+  /// Accessibility announcement and label when proximity shield dims the active call screen
+  ///
+  /// In en, this message translates to:
+  /// **'Screen dimmed while phone is near your ear'**
+  String get semanticsProximityScreenDimmed;
+
+  /// Brand label shown in the countdown header banner
+  ///
+  /// In en, this message translates to:
+  /// **'PHANTOM EXIT'**
+  String get countdownBannerBrand;
+
+  /// Active status label shown in the countdown header banner
+  ///
+  /// In en, this message translates to:
+  /// **'STEALTH ACTIVE'**
+  String get countdownBannerStealth;
+
+  /// Error message shown when saving a custom caller fails
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save caller. Please try again.'**
+  String get customCallerSaveFailed;
+
+  /// Short unit suffix for seconds in delay labels
+  ///
+  /// In en, this message translates to:
+  /// **'sec'**
+  String get unitSecondsShort;
+
+  /// Short unit suffix for minutes in delay labels
+  ///
+  /// In en, this message translates to:
+  /// **'min'**
+  String get unitMinutesShort;
+
+  /// Button label to open system app settings when microphone permission is permanently denied
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings'**
+  String get voiceOpenSettings;
+
+  /// Validation error shown when saving or renaming a voice script with an empty name
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a name for this recording.'**
+  String get voiceNameRequired;
+
+  /// Button label on the setup screen to clear the selected recorded voice script
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get setupClearRecordedVoice;
+
+  /// Localized relationship subtitle for the Tita Marites easter egg caller
+  ///
+  /// In en, this message translates to:
+  /// **'Neighborhood Intel'**
+  String get easterEggRelMarites;
+
+  /// Localized relationship subtitle for the Lechon Delivery easter egg caller
+  ///
+  /// In en, this message translates to:
+  /// **'Cebu Priority'**
+  String get easterEggRelLechon;
+
+  /// Localized relationship subtitle for the Cebu Traffic Rescue easter egg caller
+  ///
+  /// In en, this message translates to:
+  /// **'Banilad Gridlock'**
+  String get easterEggRelTraffic;
+
+  /// Short answer call action label
+  ///
+  /// In en, this message translates to:
+  /// **'Answer'**
+  String get answer;
+
+  /// Status label shown on active call when microphone is muted
+  ///
+  /// In en, this message translates to:
+  /// **'Muted'**
+  String get activeCallMutedStatus;
 }
 
 class _AppLocalizationsDelegate

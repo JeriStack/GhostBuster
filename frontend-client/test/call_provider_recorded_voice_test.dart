@@ -30,12 +30,12 @@ void main() {
         provider.answerCall();
         async.flushMicrotasks();
 
-        // Sequence preserved: ringtone played, stopped, then the FILE plays.
+        // Sequence preserved: ringtone played, then FILE plays (stops ringtone internally).
         expect(audio.log, [
           'playRingtone',
-          'stopAll',
           'playVoiceFile:/tmp/voice/s1.m4a',
         ]);
+        expect(audio.isRingtonePlaying, isFalse);
         provider.dispose();
       });
     });
@@ -61,10 +61,10 @@ void main() {
           audio.log,
           [
             'playRingtone',
-            'stopAll',
-            'playPeerAudio:assets/audio/peer_mom.mp3'
+            'playPeerAudio:assets/audio/peer_mom.mp3',
           ],
         );
+        expect(audio.isRingtonePlaying, isFalse);
         provider.dispose();
       });
     });

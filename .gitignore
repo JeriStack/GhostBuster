@@ -40,6 +40,7 @@ build/
 **/build/
 coverage/
 **/coverage/
+frontend-client/test/.fast_shard_*.dart
 
 # ------------------------------------------------------------------------------
 # Android
@@ -51,6 +52,7 @@ coverage/
 **/android/gradlew.bat
 **/android/generated/
 **/android/app/build/
+**/android/key.properties
 *.keystore
 *.jks
 

@@ -127,6 +127,20 @@ void main() {
       expect(personas.first.name, 'Big Boss');
     });
 
+    test('getPersonas returns an empty list when offline', () async {
+      final mockClient = MockClient((request) async {
+        throw Exception('Backend offline');
+      });
+
+      final apiClient = GhostBusterApiClient(
+        client: mockClient,
+        baseUrl: 'http://localhost:8000',
+      );
+
+      final personas = await apiClient.getPersonas();
+      expect(personas, isEmpty);
+    });
+
     test('recordSession sends formatted JSON payload', () async {
       var recordedPayload = '';
       final mockClient = MockClient((request) async {

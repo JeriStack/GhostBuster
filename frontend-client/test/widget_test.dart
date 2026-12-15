@@ -1,13 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_client/main.dart';
-import 'package:frontend_client/widgets/slide_button.dart';
+import 'package:frontend_client/models/call_state.dart';
+import 'package:frontend_client/providers/call_provider.dart';
+
+Widget _appWithCaller() {
+  final provider = CallProvider();
+  provider.setPersona(
+    const CallerPersona(
+      id: 'custom_test_contact',
+      name: 'Taylor Example',
+      number: '+1 (555) 010-0100',
+      isCustom: true,
+    ),
+  );
+  return GhostBusterApp(provider: provider);
+}
 
 void main() {
   testWidgets('setup previews a static countdown with the selected delay', (
     tester,
   ) async {
-    await tester.pumpWidget(const GhostBusterApp());
+    await tester.pumpWidget(_appWithCaller());
     await tester.pumpAndSettle();
 
     expect(find.text('ARM STEALTH MODE'), findsOneWidget);
@@ -32,7 +46,7 @@ void main() {
   testWidgets('preview flow shows incoming, active, ended, and setup screens', (
     tester,
   ) async {
-    await tester.pumpWidget(const GhostBusterApp());
+    await tester.pumpWidget(_appWithCaller());
     await tester.pumpAndSettle();
 
     final armButton = find.text('ARM STEALTH MODE');
@@ -45,17 +59,12 @@ void main() {
     await tester.tap(incomingPreview);
     await tester.pumpAndSettle();
     expect(find.text('Incoming call...'), findsOneWidget);
-    expect(find.text('Riley Morgan'), findsOneWidget);
+    expect(find.text('Taylor Example'), findsOneWidget);
 
-    final slideButton = find.byType(SlideButton);
-    await tester.ensureVisible(slideButton);
-    final sliderRect = tester.getRect(slideButton);
-    await tester.dragFrom(
-      Offset(sliderRect.left + 35, sliderRect.center.dy),
-      Offset(sliderRect.width, 0),
-    );
+    final answerButton = find.byIcon(Icons.call_rounded);
+    await tester.ensureVisible(answerButton);
+    await tester.tap(answerButton);
     await tester.pumpAndSettle();
-    expect(find.text('Connected'), findsOneWidget);
     // Phase 9: the live flow shows the provider's real simulated duration,
     // which starts at 00:00 (previously a hard-coded 00:18 placeholder).
     expect(find.text('00:00'), findsOneWidget);
@@ -70,7 +79,7 @@ void main() {
     await tester.pump();
     expect(find.text('1'), findsOneWidget);
 
-    final hideKeypad = find.text('HIDE KEYPAD');
+    final hideKeypad = find.text('Hide Keypad');
     await tester.ensureVisible(hideKeypad);
     await tester.tap(hideKeypad);
     await tester.pump();
@@ -88,33 +97,29 @@ void main() {
     expect(find.text('ARM STEALTH MODE'), findsOneWidget);
   });
 
-  testWidgets('AI button inserts a local sample that remains editable', (
+  testWidgets('setup delay chips update countdown and omit legacy script UI', (
     tester,
   ) async {
-    await tester.pumpWidget(const GhostBusterApp());
+    await tester.pumpWidget(_appWithCaller());
     await tester.pumpAndSettle();
 
-    final bisayaOption = find.text('Cebuano / Bisaya');
-    await tester.ensureVisible(bisayaOption);
-    await tester.tap(bisayaOption);
+    expect(find.text('Generate with AI'), findsNothing);
+    expect(find.text('VOICE SCRIPT'), findsNothing);
+    expect(find.text('SITUATION / EVENT'), findsNothing);
+
+    final thirtySec = find.text('30 sec');
+    await tester.ensureVisible(thirtySec);
+    await tester.tap(thirtySec);
     await tester.pump();
 
-    final generateOption = find.text('Generate with AI');
-    await tester.ensureVisible(generateOption);
-    await tester.tap(generateOption);
-    await tester.pump();
+    await tester.tap(find.text('ARM STEALTH MODE'));
+    await tester.pumpAndSettle();
+    expect(find.text('00:30'), findsOneWidget);
 
-    final scriptField = find.byType(TextField).last;
-    await tester.ensureVisible(scriptField);
-    expect(
-      (tester.widget<TextField>(scriptField).controller!).text,
-      'Uy, matawagan ko nimo? Kinahanglan kog rason para makagawas.',
-    );
-
-    await tester.enterText(scriptField, 'My custom script');
-    expect(
-      (tester.widget<TextField>(scriptField).controller!).text,
-      'My custom script',
-    );
+    final cancelButton = find.text('CANCEL');
+    await tester.ensureVisible(cancelButton);
+    await tester.tap(cancelButton);
+    await tester.pumpAndSettle();
+    expect(find.text('ARM STEALTH MODE'), findsOneWidget);
   });
 }

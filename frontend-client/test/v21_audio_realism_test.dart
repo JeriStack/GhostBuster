@@ -7,6 +7,15 @@ import 'package:frontend_client/services/device_services.dart';
 
 import 'helpers/audio_fakes.dart';
 
+class _RecordingRouteController implements CallAudioRouteController {
+  final List<CallAudioRoute> routes = [];
+
+  @override
+  Future<void> setRoute(CallAudioRoute route) async {
+    routes.add(route);
+  }
+}
+
 /// Minimal fake that deliberately omits [setAudioContext], [setVolume], and
 /// [onPlayerComplete] so [Fake] throws [UnimplementedError] on those members.
 class _MinimalAudioPlayer extends Fake implements AudioPlayer {
@@ -68,8 +77,9 @@ void main() {
       final ctx = ringtone.lastAudioContext;
       expect(ctx, isNotNull);
       expect(ctx!.android.isSpeakerphoneOn, isTrue);
-      expect(ctx.android.usageType, AndroidUsageType.notificationRingtone);
-      expect(ctx.android.contentType, AndroidContentType.sonification);
+      expect(ctx.android.audioMode, AndroidAudioMode.normal);
+      expect(ctx.android.usageType, AndroidUsageType.media);
+      expect(ctx.android.contentType, AndroidContentType.music);
       expect(ctx.android.audioFocus, AndroidAudioFocus.gainTransient);
       expect(ctx.iOS.category, AVAudioSessionCategory.playback);
       expect(ringtone.lastReleaseMode, ReleaseMode.loop);
@@ -137,15 +147,18 @@ void main() {
     late List<String> log;
     late FakeAudioPlayer ringtone;
     late FakeAudioPlayer voice;
+    late _RecordingRouteController routeController;
     late AudioService service;
 
     setUp(() {
       log = [];
       ringtone = FakeAudioPlayer('ringtone', log);
       voice = FakeAudioPlayer('voice', log);
+      routeController = _RecordingRouteController();
       service = AudioService.custom(
         ringtonePlayer: ringtone,
         voicePlayer: voice,
+        routeController: routeController,
       );
     });
 
@@ -161,21 +174,26 @@ void main() {
         voice.lastAudioContext!.iOS.options,
         isNot(contains(AVAudioSessionOptions.defaultToSpeaker)),
       );
+      expect(routeController.routes, [CallAudioRoute.earpiece]);
 
       await service.setSpeakerEnabled(true);
       expect(service.isSpeakerEnabled, isTrue);
-      expect(voice.lastAudioContext!.android.isSpeakerphoneOn, isTrue);
+      expect(voice.audioContextHistory, hasLength(1));
       expect(
-        voice.lastAudioContext!.iOS.options,
-        contains(AVAudioSessionOptions.defaultToSpeaker),
+        routeController.routes,
+        [CallAudioRoute.earpiece, CallAudioRoute.speaker],
       );
 
       await service.setSpeakerEnabled(false);
       expect(service.isSpeakerEnabled, isFalse);
-      expect(voice.lastAudioContext!.android.isSpeakerphoneOn, isFalse);
+      expect(voice.audioContextHistory, hasLength(1));
       expect(
-        voice.lastAudioContext!.iOS.options,
-        isNot(contains(AVAudioSessionOptions.defaultToSpeaker)),
+        routeController.routes,
+        [
+          CallAudioRoute.earpiece,
+          CallAudioRoute.speaker,
+          CallAudioRoute.earpiece,
+        ],
       );
     });
 

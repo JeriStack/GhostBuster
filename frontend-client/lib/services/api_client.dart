@@ -93,7 +93,7 @@ class GhostBusterApiClient {
     return _localFallbackScript(language);
   }
 
-  /// Fetch caller personas from backend, falling back to local defaults if offline.
+  /// Fetch caller personas from backend, returning no presets if offline.
   Future<List<PersonaApiModel>> getPersonas() async {
     try {
       final uri = Uri.parse('$_baseUrl/api/v1/personas');
@@ -109,7 +109,7 @@ class GhostBusterApiClient {
       debugPrint('[ApiClient] Fetch personas offline: $e');
     }
 
-    return _localDefaultPersonas();
+    return const [];
   }
 
   /// Record completed or cancelled escape call session to backend.
@@ -143,50 +143,5 @@ class GhostBusterApiClient {
       'ceb' => 'Uy, matawagan ko nimo? Kinahanglan kog rason para makagawas.',
       _ => 'Hey, can you call me? I need a reason to step out.',
     };
-  }
-
-  static List<PersonaApiModel> _localDefaultPersonas() {
-    return const [
-      PersonaApiModel(
-        id: 'riley_morgan',
-        name: 'Riley Morgan',
-        number: '+1 (555) 019-2834',
-        relationship: 'Emergency contact',
-        voiceStyle: 'PANICKED',
-        ringtone: 'containment',
-        audioAsset: 'assets/audio/peer_mom.mp3',
-        isCustom: false,
-      ),
-      PersonaApiModel(
-        id: 'mom',
-        name: 'Mom',
-        number: '+1 (555) 234-5678',
-        relationship: 'Mother',
-        voiceStyle: 'WORRIED',
-        ringtone: 'containment',
-        audioAsset: 'assets/audio/peer_mom.mp3',
-        isCustom: false,
-      ),
-      PersonaApiModel(
-        id: 'landlord',
-        name: 'Landlord (Maintenance)',
-        number: '+1 (555) 876-5432',
-        relationship: 'Property Manager',
-        voiceStyle: 'URGENT',
-        ringtone: 'soft',
-        audioAsset: 'assets/audio/peer_landlord.mp3',
-        isCustom: false,
-      ),
-      PersonaApiModel(
-        id: 'work_boss',
-        name: 'Office Dispatch',
-        number: '+1 (555) 432-1098',
-        relationship: 'Workplace Support',
-        voiceStyle: 'CALM & DIRECT',
-        ringtone: 'classic',
-        audioAsset: null,
-        isCustom: false,
-      ),
-    ];
   }
 }

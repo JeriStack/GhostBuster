@@ -1,0 +1,265 @@
+name: GhostBuster Android Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      publish_draft_release:
+        description: 'Create a draft GitHub Release with build artifacts'
+        type: boolean
+        required: false
+        default: false
+
+# Least privilege by default; only the draft release job requests contents: write.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.47.7
+  FLUTTER_SUPPRESS_ANALYTICS: true
+
+jobs:
+  verify:
+    name: Verify Flutter, Python & repo hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Flutter SDK
+        uses: subosito/flutter-action@v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Show Flutter and Dart versions
+        working-directory: frontend-client
+        run: flutter --version
+
+      - name: Install Flutter dependencies
+        working-directory: frontend-client
+        run: flutter pub get
+
+      - name: Check Dart formatting
+        working-directory: frontend-client
+        run: dart format --output=none --set-exit-if-changed lib test tool
+
+      - name: Analyze Dart code
+        working-directory: frontend-client
+        run: flutter analyze --no-pub
+
+      - name: Run Flutter tests (sharded)
+        working-directory: frontend-client
+        run: dart tool/fast_test.dart --shards=4 --reporter=compact
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies (if declared)
+        working-directory: backend-tools
+        shell: bash
+        run: |
+          if grep -Eq '^[[:space:]]*[^#[:space:]]' requirements.txt; then
+            pip install --disable-pip-version-check -r requirements.txt
+          else
+            echo "requirements.txt has no active third-party packages; skipping pip install."
+          fi
+
+      - name: Byte-compile backend-tools
+        working-directory: backend-tools
+        run: python -m compileall scripts tests
+
+      - name: Run backend-tools tests
+        working-directory: backend-tools
+        run: python -m unittest discover -s tests -v
+
+      - name: Check repository hygiene
+        run: python .github/scripts/check_repo_hygiene.py
+
+  build-release:
+    name: Build signed R8 Android release artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: verify
+    defaults:
+      run:
+        working-directory: frontend-client
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Set up Flutter SDK
+        uses: subosito/flutter-action@v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Configure release signing environment
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          is_tag="false"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            is_tag="true"
+          fi
+          echo "GHOSTBUSTER_REQUIRE_RELEASE_SIGNING=${is_tag}" >> "${GITHUB_ENV}"
+
+          if [[ -n "${ANDROID_KEYSTORE_BASE64:-}" ]]; then
+            keystore_path="${RUNNER_TEMP}/ghostbuster-release.jks"
+            printf '%s' "${ANDROID_KEYSTORE_BASE64}" | tr -d '\r\n' | base64 --decode > "${keystore_path}"
+            chmod 600 "${keystore_path}"
+            {
+              echo "GHOSTBUSTER_KEYSTORE_PATH<<GHOSTBUSTER_ENV_EOF"
+              printf '%s\n' "${keystore_path}"
+              echo "GHOSTBUSTER_ENV_EOF"
+              echo "GHOSTBUSTER_KEYSTORE_PASSWORD<<GHOSTBUSTER_ENV_EOF"
+              printf '%s\n' "${ANDROID_KEYSTORE_PASSWORD:-}"
+              echo "GHOSTBUSTER_ENV_EOF"
+              echo "GHOSTBUSTER_KEY_ALIAS<<GHOSTBUSTER_ENV_EOF"
+              printf '%s\n' "${ANDROID_KEY_ALIAS:-}"
+              echo "GHOSTBUSTER_ENV_EOF"
+              echo "GHOSTBUSTER_KEY_PASSWORD<<GHOSTBUSTER_ENV_EOF"
+              printf '%s\n' "${ANDROID_KEY_PASSWORD:-}"
+              echo "GHOSTBUSTER_ENV_EOF"
+            } >> "${GITHUB_ENV}"
+            echo "Decoded release keystore to temporary runner path."
+          else
+            if [[ "${is_tag}" == "true" ]]; then
+              echo "ERROR: ANDROID_KEYSTORE_BASE64 secret is required for tagged releases." >&2
+              exit 1
+            fi
+            echo "ANDROID_KEYSTORE_BASE64 not set; manual dispatch will build without production signing."
+          fi
+
+      - name: Build universal APK, ABI-split APKs, and Play Store AAB
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_with_retry() {
+            local label="$1"
+            shift
+            for attempt in 1 2 3; do
+              echo "${label} (attempt ${attempt}/3)..."
+              if "$@"; then
+                return 0
+              fi
+              if [ "${attempt}" -lt 3 ]; then
+                local backoff=$((attempt * 20))
+                echo "${label} failed; retrying in ${backoff}s..."
+                sleep "${backoff}"
+              fi
+            done
+            return 1
+          }
+
+          run_with_retry "Universal release APK" flutter build apk --release --no-pub
+          run_with_retry "ABI-split release APKs" flutter build apk --release --split-per-abi --no-pub
+          run_with_retry "Play Store release AAB" flutter build appbundle --release --no-pub
+
+      - name: Stage release artifacts and generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage_dir="${RUNNER_TEMP}/release-artifacts"
+          rm -rf "${stage_dir}"
+          mkdir -p "${stage_dir}"
+
+          cp build/app/outputs/flutter-apk/*.apk "${stage_dir}/"
+          cp build/app/outputs/bundle/release/*.aab "${stage_dir}/"
+
+          cd "${stage_dir}"
+          sha256sum *.apk *.aab > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Clean up temporary keystore
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -f "${RUNNER_TEMP}/ghostbuster-release.jks"
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghostbuster-android-release
+          path: ${{ runner.temp }}/release-artifacts/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release-android:
+    name: Create draft GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: build-release
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_draft_release == true
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: ghostbuster-android-release
+          path: ${{ runner.temp }}/release-artifacts
+
+      - name: Create draft GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            tag_name="${GITHUB_REF_NAME}"
+            gh release create "${tag_name}" \
+              --repo "${{ github.repository }}" \
+              --draft \
+              --verify-tag \
+              --title "GhostBuster ${tag_name}" \
+              --generate-notes \
+              "${{ runner.temp }}/release-artifacts/"*
+          else
+            pubspec_version="$(awk '/^version:[[:space:]]*/ { sub(/\+.*/, "", $2); print $2; exit }' frontend-client/pubspec.yaml)"
+            if [[ -z "${pubspec_version}" ]]; then
+              echo "Could not derive version from frontend-client/pubspec.yaml" >&2
+              exit 1
+            fi
+            tag_name="v${pubspec_version}-manual.${GITHUB_RUN_NUMBER}"
+            gh release create "${tag_name}" \
+              --repo "${{ github.repository }}" \
+              --draft \
+              --target "${GITHUB_SHA}" \
+              --title "GhostBuster ${tag_name} (Manual Dispatch)" \
+              --generate-notes \
+              "${{ runner.temp }}/release-artifacts/"*
+          fi

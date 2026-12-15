@@ -95,6 +95,11 @@ class MockAudioService implements AudioServiceBase {
   }
 
   @override
+  Future<void> playDtmfTone(String digit) async {
+    callLog.add('playDtmfTone:$digit');
+  }
+
+  @override
   Future<void> stopVoice() async {
     stopVoiceCount++;
     _isVoicePlaying = false;
@@ -107,6 +112,9 @@ class MockAudioService implements AudioServiceBase {
 
   @override
   Stream<void> get onVoiceComplete => const Stream<void>.empty();
+
+  @override
+  Stream<void> get onPreviewComplete => const Stream<void>.empty();
 
   @override
   Future<void> setSpeakerEnabled(bool enabled) async {

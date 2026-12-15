@@ -118,6 +118,7 @@ void main() {
           assetProbe: _allAssetsPresent,
           vibrationController: vibration,
         );
+        provider.setPersona(CallerPersona.defaultPersona);
 
         await tester.pumpWidget(GhostBusterApp(provider: provider));
         await tester.pumpAndSettle();
@@ -176,6 +177,7 @@ void main() {
           assetProbe: _allAssetsPresent,
           vibrationController: _RecordingVibrationController(),
         );
+        provider.setPersona(CallerPersona.defaultPersona);
 
         await tester.pumpWidget(GhostBusterApp(provider: provider));
         await tester.pumpAndSettle();
@@ -216,6 +218,7 @@ void main() {
           assetProbe: _allAssetsPresent,
           vibrationController: _RecordingVibrationController(),
         );
+        provider.setPersona(CallerPersona.defaultPersona);
         addTearDown(provider.dispose);
 
         await tester.pumpWidget(

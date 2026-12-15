@@ -36,7 +36,7 @@ class SharedPreferencesSetupBackend implements SetupPreferencesBackend {
 /// locale).
 @immutable
 class SetupPreferences {
-  static const String defaultPersonaId = 'riley_morgan';
+  static const String defaultPersonaId = CallerPersona.noContactId;
   static const String defaultRingtoneId = RingtoneOption.defaultId;
   static const int defaultDelaySeconds = 10;
   static const int minDelaySeconds = 10;
@@ -50,6 +50,9 @@ class SetupPreferences {
   static const int maxRingingTimeoutSeconds =
       CallSession.maxRingingTimeoutSeconds;
   static const bool defaultAutoEndOnVoiceComplete = false;
+  static const String defaultCallSkinId = CallScreenSkin.defaultId;
+  static const bool defaultEasterEggUnlocked = false;
+  static const bool defaultEasterEggEnabled = false;
 
   final String personaId;
   final String ringtoneId;
@@ -66,6 +69,15 @@ class SetupPreferences {
   /// Whether active calls automatically hang up when voice playback completes.
   final bool autoEndOnVoiceComplete;
 
+  /// Selected call screen skin (`ghostbuster`, `android`, `ios`).
+  final String callSkinId;
+
+  /// Whether the Hacktoberfest Cebu 2026 Easter Egg pack has been unlocked.
+  final bool easterEggUnlocked;
+
+  /// Whether unlocked Easter Egg callers are currently enabled in the picker.
+  final bool easterEggEnabled;
+
   const SetupPreferences({
     this.personaId = defaultPersonaId,
     this.ringtoneId = defaultRingtoneId,
@@ -74,24 +86,39 @@ class SetupPreferences {
     this.localeOverride,
     this.ringingTimeoutSeconds = defaultRingingTimeoutSeconds,
     this.autoEndOnVoiceComplete = defaultAutoEndOnVoiceComplete,
+    this.callSkinId = defaultCallSkinId,
+    this.easterEggUnlocked = defaultEasterEggUnlocked,
+    this.easterEggEnabled = defaultEasterEggEnabled,
   });
 
   static const SetupPreferences defaults = SetupPreferences();
 
-  /// Whether [id] matches one of [CallerPersona.defaultPersonas].
+  /// Whether [id] is the empty state, a legacy built-in, an Easter Egg preset,
+  /// or a well-formed `custom_*` caller ID. Legacy IDs are accepted for
+  /// migration compatibility but are not treated as selected callers.
   static bool isValidPersonaId(String? id) {
     if (id == null) return false;
-    for (final persona in CallerPersona.defaultPersonas) {
-      if (persona.id == id) return true;
-    }
-    return false;
+    return id == CallerPersona.noContactId ||
+        CallerPersona.isBuiltInId(id) ||
+        CallerPersona.isEasterEggId(id) ||
+        CallerPersona.isValidCustomId(id);
   }
 
-  /// Resolves [id] to a known [CallerPersona], falling back to
-  /// [CallerPersona.defaultPersona].
-  static CallerPersona personaForId(String? id) {
+  /// Resolves [id] to a known built-in, Easter Egg, or user-created caller,
+  /// falling back to [CallerPersona.defaultPersona].
+  static CallerPersona personaForId(
+    String? id, {
+    Iterable<CallerPersona> customPersonas = const [],
+  }) {
+    if (id == CallerPersona.noContactId) return CallerPersona.defaultPersona;
     if (id != null) {
       for (final persona in CallerPersona.defaultPersonas) {
+        if (persona.id == id) return persona;
+      }
+      for (final persona in CallerPersona.easterEggPersonas) {
+        if (persona.id == id) return persona;
+      }
+      for (final persona in customPersonas) {
         if (persona.id == id) return persona;
       }
     }
@@ -116,6 +143,10 @@ class SetupPreferences {
   static bool isValidRingingTimeoutSeconds(int? seconds) =>
       CallSession.isValidRingingTimeout(seconds);
 
+  /// Whether [id] is a registered call screen skin.
+  static bool isValidCallSkinId(String? id) =>
+      id != null && CallScreenSkin.isValid(id);
+
   /// Returns a copy with all fields validated against allowed bounds.
   SetupPreferences sanitized() => SetupPreferences(
         personaId: isValidPersonaId(personaId) ? personaId : defaultPersonaId,
@@ -134,6 +165,10 @@ class SetupPreferences {
                 ? ringingTimeoutSeconds
                 : defaultRingingTimeoutSeconds,
         autoEndOnVoiceComplete: autoEndOnVoiceComplete,
+        callSkinId:
+            isValidCallSkinId(callSkinId) ? callSkinId : defaultCallSkinId,
+        easterEggUnlocked: easterEggUnlocked,
+        easterEggEnabled: easterEggUnlocked && easterEggEnabled,
       );
 
   SetupPreferences copyWith({
@@ -145,6 +180,9 @@ class SetupPreferences {
     bool clearLocaleOverride = false,
     int? ringingTimeoutSeconds,
     bool? autoEndOnVoiceComplete,
+    String? callSkinId,
+    bool? easterEggUnlocked,
+    bool? easterEggEnabled,
   }) {
     return SetupPreferences(
       personaId: personaId ?? this.personaId,
@@ -157,6 +195,9 @@ class SetupPreferences {
           ringingTimeoutSeconds ?? this.ringingTimeoutSeconds,
       autoEndOnVoiceComplete:
           autoEndOnVoiceComplete ?? this.autoEndOnVoiceComplete,
+      callSkinId: callSkinId ?? this.callSkinId,
+      easterEggUnlocked: easterEggUnlocked ?? this.easterEggUnlocked,
+      easterEggEnabled: easterEggEnabled ?? this.easterEggEnabled,
     );
   }
 
@@ -168,6 +209,9 @@ class SetupPreferences {
         'locale_override': localeOverride,
         'ringing_timeout_seconds': ringingTimeoutSeconds,
         'auto_end_on_voice_complete': autoEndOnVoiceComplete,
+        'call_skin_id': callSkinId,
+        'easter_egg_unlocked': easterEggUnlocked,
+        'easter_egg_enabled': easterEggEnabled,
       };
 
   /// Parses [json], validating each field independently and falling back to
@@ -180,6 +224,17 @@ class SetupPreferences {
     final rawLocaleOverride = json['locale_override'];
     final rawRingingTimeout = json['ringing_timeout_seconds'];
     final rawAutoEndOnVoiceComplete = json['auto_end_on_voice_complete'];
+    final rawCallSkinId = json['call_skin_id'];
+    final rawEasterEggUnlocked = json['easter_egg_unlocked'];
+    final rawEasterEggEnabled = json['easter_egg_enabled'];
+
+    final easterEggUnlocked = rawEasterEggUnlocked is bool
+        ? rawEasterEggUnlocked
+        : defaultEasterEggUnlocked;
+    final easterEggEnabled = easterEggUnlocked &&
+        (rawEasterEggEnabled is bool
+            ? rawEasterEggEnabled
+            : defaultEasterEggEnabled);
 
     return SetupPreferences(
       personaId: rawPersona is String && isValidPersonaId(rawPersona)
@@ -206,6 +261,11 @@ class SetupPreferences {
       autoEndOnVoiceComplete: rawAutoEndOnVoiceComplete is bool
           ? rawAutoEndOnVoiceComplete
           : defaultAutoEndOnVoiceComplete,
+      callSkinId: rawCallSkinId is String && isValidCallSkinId(rawCallSkinId)
+          ? rawCallSkinId
+          : defaultCallSkinId,
+      easterEggUnlocked: easterEggUnlocked,
+      easterEggEnabled: easterEggEnabled,
     );
   }
 
@@ -235,7 +295,10 @@ class SetupPreferences {
           other.scriptLanguage == scriptLanguage &&
           other.localeOverride == localeOverride &&
           other.ringingTimeoutSeconds == ringingTimeoutSeconds &&
-          other.autoEndOnVoiceComplete == autoEndOnVoiceComplete;
+          other.autoEndOnVoiceComplete == autoEndOnVoiceComplete &&
+          other.callSkinId == callSkinId &&
+          other.easterEggUnlocked == easterEggUnlocked &&
+          other.easterEggEnabled == easterEggEnabled;
 
   @override
   int get hashCode => Object.hash(
@@ -246,6 +309,9 @@ class SetupPreferences {
         localeOverride,
         ringingTimeoutSeconds,
         autoEndOnVoiceComplete,
+        callSkinId,
+        easterEggUnlocked,
+        easterEggEnabled,
       );
 
   @override
@@ -256,7 +322,10 @@ class SetupPreferences {
       'scriptLanguage: $scriptLanguage, '
       'localeOverride: $localeOverride, '
       'ringingTimeoutSeconds: $ringingTimeoutSeconds, '
-      'autoEndOnVoiceComplete: $autoEndOnVoiceComplete)';
+      'autoEndOnVoiceComplete: $autoEndOnVoiceComplete, '
+      'callSkinId: $callSkinId, '
+      'easterEggUnlocked: $easterEggUnlocked, '
+      'easterEggEnabled: $easterEggEnabled)';
 }
 
 /// Persists setup configuration locally using [SetupPreferencesBackend].

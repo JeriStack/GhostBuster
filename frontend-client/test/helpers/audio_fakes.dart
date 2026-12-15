@@ -26,6 +26,8 @@ class RecordingAudioService implements AudioServiceBase {
 
   final StreamController<void> _voiceCompleteController =
       StreamController<void>.broadcast();
+  final StreamController<void> _previewCompleteController =
+      StreamController<void>.broadcast();
 
   /// Number of calls to [operation] (matches `op` and `op:<argument>` entries).
   int count(String operation) => log
@@ -65,11 +67,22 @@ class RecordingAudioService implements AudioServiceBase {
   @override
   Stream<void> get onVoiceComplete => _voiceCompleteController.stream;
 
+  @override
+  Stream<void> get onPreviewComplete => _previewCompleteController.stream;
+
   /// Simulates the voice audio track finishing playback naturally.
   void emitVoiceComplete() {
     _voice = false;
     if (!_voiceCompleteController.isClosed) {
       _voiceCompleteController.add(null);
+    }
+  }
+
+  /// Simulates the preview audio track finishing playback naturally.
+  void emitPreviewComplete() {
+    _preview = false;
+    if (!_previewCompleteController.isClosed) {
+      _previewCompleteController.add(null);
     }
   }
 
@@ -127,6 +140,10 @@ class RecordingAudioService implements AudioServiceBase {
       _record('stopPreview', 'stopPreview', () => _preview = false);
 
   @override
+  Future<void> playDtmfTone(String digit) =>
+      _record('playDtmfTone:$digit', 'playDtmfTone', () {});
+
+  @override
   Future<void> stopVoice() =>
       _record('stopVoice', 'stopVoice', () => _voice = false);
 
@@ -148,6 +165,7 @@ class RecordingAudioService implements AudioServiceBase {
   Future<void> stopAll() => _record('stopAll', 'stopAll', () {
         _ringtone = false;
         _voice = false;
+        _preview = false;
         _speakerEnabled = false;
         _voiceMuted = false;
         _asset = null;
@@ -157,10 +175,14 @@ class RecordingAudioService implements AudioServiceBase {
   Future<void> dispose() => _record('dispose', 'dispose', () {
         _ringtone = false;
         _voice = false;
+        _preview = false;
         _speakerEnabled = false;
         _voiceMuted = false;
         if (!_voiceCompleteController.isClosed) {
           unawaited(_voiceCompleteController.close());
+        }
+        if (!_previewCompleteController.isClosed) {
+          unawaited(_previewCompleteController.close());
         }
       });
 }
@@ -178,6 +200,8 @@ class FakeAudioPlayer extends Fake implements AudioPlayer {
 
   ReleaseMode? lastReleaseMode;
   String? lastAssetPath;
+  Source? lastSource;
+  final List<Source> sourceHistory = [];
   AudioContext? lastAudioContext;
   final List<AudioContext> audioContextHistory = [];
   double? lastVolume;
@@ -245,6 +269,8 @@ class FakeAudioPlayer extends Fake implements AudioPlayer {
     log.add('$name.play:$path');
     if (playError != null) throw playError!;
     lastAssetPath = path;
+    lastSource = source;
+    sourceHistory.add(source);
     isPlayingNow = true;
   }
 

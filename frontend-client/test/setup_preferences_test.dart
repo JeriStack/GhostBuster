@@ -63,7 +63,7 @@ void main() {
   group('SetupPreferences serialization & validation', () {
     test('defaults match expected baseline setup values', () {
       const prefs = SetupPreferences.defaults;
-      expect(prefs.personaId, CallerPersona.defaultPersona.id);
+      expect(prefs.personaId, CallerPersona.noContactId);
       expect(prefs.ringtoneId, RingtoneOption.defaultId);
       expect(prefs.delaySeconds, 10);
       expect(prefs.scriptLanguage, 'en');
@@ -475,8 +475,9 @@ void main() {
       await tester.pumpWidget(GhostBusterApp(provider: provider));
       await tester.pumpAndSettle();
 
-      // Restored persona name appears on the setup screen.
-      expect(find.text('Landlord (Maintenance)'), findsOneWidget);
+      // The old preference is retained internally but not selected visibly.
+      expect(provider.hasCaller, isFalse);
+      expect(find.text('Walang napiling contact'), findsOneWidget);
       // Restored Tagalog locale is active on first frame.
       expect(provider.localeOverride, const Locale('tl'));
       expect(provider.delaySeconds, 60);

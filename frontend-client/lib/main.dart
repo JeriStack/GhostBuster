@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'l10n/app_localizations.dart';
 import 'providers/call_provider.dart';
 import 'screens/screen_preview_host.dart';
+import 'services/caller_persona_store.dart';
 import 'services/setup_preferences_store.dart';
 import 'theme/app_theme.dart';
 
@@ -14,7 +15,10 @@ Future<void> main() async {
 
   // Restore saved setup preferences and light/dark choice before the first
   // frame so the app doesn't flash default settings or the wrong theme.
-  final callProvider = CallProvider(preferencesStore: SetupPreferencesStore());
+  final callProvider = CallProvider(
+    preferencesStore: SetupPreferencesStore(),
+    personaStore: CallerPersonaStore(),
+  );
   await callProvider.loadPreferences();
 
   final themeController =

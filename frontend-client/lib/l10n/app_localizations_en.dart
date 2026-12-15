@@ -174,7 +174,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupDelaySet => 'SET';
 
   @override
-  String get setupIncomingCall => 'INCOMING CALL';
+  String get setupIncomingCall => 'MY CONTACT';
+
+  @override
+  String get setupNoCallerSelected => 'No contact selected';
+
+  @override
+  String get setupNoCallerHint => 'Add a custom caller to get started.';
+
+  @override
+  String get setupNoCallersAvailable => 'You haven\'t added any callers yet.';
+
+  @override
+  String get setupCallerRequired =>
+      'Add a caller before starting a simulated call.';
 
   @override
   String get setupPreview => 'PREVIEW';
@@ -300,7 +313,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupAudioMissingVoice =>
-      'No voice recording for this caller. Only the on-screen script will be shown.';
+      'No voice recording selected yet. Record a short clip so you hear a real voice when you answer.';
 
   @override
   String get countdownKeepOpen =>
@@ -461,4 +474,176 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupAutoEndVoiceLabel => 'Auto-hang-up when voice ends';
+
+  @override
+  String get callerAddNew => 'Add custom caller';
+
+  @override
+  String get callerCreateTitle => 'New custom caller';
+
+  @override
+  String get callerEditTitle => 'Edit caller';
+
+  @override
+  String get callerNameLabel => 'Caller name';
+
+  @override
+  String get callerNameHint => 'e.g. Ate Grace';
+
+  @override
+  String get callerNumberLabel => 'Phone number';
+
+  @override
+  String get callerNumberHint => '09534672896';
+
+  @override
+  String get callerNumberInvalid =>
+      'Enter exactly 11 digits (e.g. 09534672896).';
+
+  @override
+  String get callerPhotoTitle => 'Caller photo';
+
+  @override
+  String get callerPhotoSubtitle => 'Add a photo from your gallery';
+
+  @override
+  String get callerPhotoAddAction => 'Add photo';
+
+  @override
+  String get callerPhotoChangeAction => 'Change';
+
+  @override
+  String get callerPhotoRemoveAction => 'Remove';
+
+  @override
+  String get callerPhotoPickFailed =>
+      'Couldn\'t open photos. Please try again.';
+
+  @override
+  String get callerPhotoSaveFailed =>
+      'Couldn\'t save the selected photo. Please try again.';
+
+  @override
+  String get callerRelationshipLabel => 'Relationship (optional)';
+
+  @override
+  String get callerRelationshipHint => 'e.g. Family, Work, Neighbor';
+
+  @override
+  String get callerSaveAction => 'Save caller';
+
+  @override
+  String get callerDeleteAction => 'Delete';
+
+  @override
+  String get callerDeleteConfirmTitle => 'Delete custom caller?';
+
+  @override
+  String callerDeleteConfirmBody(String name) {
+    return 'Remove $name from your saved callers?';
+  }
+
+  @override
+  String get callerNameRequired => 'Enter a caller name';
+
+  @override
+  String get callerCustomBadge => 'Custom';
+
+  @override
+  String get callerComedyBadge => 'Cebu Easter Egg';
+
+  @override
+  String get setupCallSkinLabel => 'Call screen style';
+
+  @override
+  String get callSkinGhostBuster => 'GhostBuster';
+
+  @override
+  String get callSkinAndroid => 'Android';
+
+  @override
+  String get callSkinIos => 'iOS';
+
+  @override
+  String get easterEggUnlockedToast => 'Cebu Easter Egg Pack unlocked!';
+
+  @override
+  String get easterEggPackTitle => 'Cebu Comedy Pack';
+
+  @override
+  String get easterEggPackSubtitle =>
+      'Hacktoberfest Cebu 2026 bonus callers & scripts';
+
+  @override
+  String get semanticsDeclineCall => 'Decline call';
+
+  @override
+  String get semanticsAnswerCall => 'Answer call';
+
+  @override
+  String get semanticsEndCall => 'End call';
+
+  @override
+  String get semanticsToggleMute => 'Toggle mute';
+
+  @override
+  String get semanticsToggleKeypad => 'Toggle keypad';
+
+  @override
+  String get semanticsToggleSpeaker => 'Toggle speaker';
+
+  @override
+  String get semanticsToggleScript => 'Toggle emergency script';
+
+  @override
+  String get semanticsHideKeypad => 'Hide keypad';
+
+  @override
+  String semanticsDialDigit(String digit) {
+    return 'Dial $digit';
+  }
+
+  @override
+  String get semanticsProximityScreenDimmed =>
+      'Screen dimmed while phone is near your ear';
+
+  @override
+  String get countdownBannerBrand => 'PHANTOM EXIT';
+
+  @override
+  String get countdownBannerStealth => 'STEALTH ACTIVE';
+
+  @override
+  String get customCallerSaveFailed =>
+      'Could not save caller. Please try again.';
+
+  @override
+  String get unitSecondsShort => 'sec';
+
+  @override
+  String get unitMinutesShort => 'min';
+
+  @override
+  String get voiceOpenSettings => 'Open Settings';
+
+  @override
+  String get voiceNameRequired => 'Please enter a name for this recording.';
+
+  @override
+  String get setupClearRecordedVoice => 'Clear';
+
+  @override
+  String get easterEggRelMarites => 'Neighborhood Intel';
+
+  @override
+  String get easterEggRelLechon => 'Cebu Priority';
+
+  @override
+  String get easterEggRelTraffic => 'Banilad Gridlock';
+
+  @override
+  String get answer => 'Answer';
+
+  @override
+  String get activeCallMutedStatus => 'Muted';
 }

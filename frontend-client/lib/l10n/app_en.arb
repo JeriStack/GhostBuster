@@ -188,8 +188,16 @@
   "@setupDelayCustomRange": { "description": "Allowed range hint in the custom delay dialog" },
   "setupDelaySet": "SET",
   "@setupDelaySet": { "description": "Confirm button in the custom delay dialog" },
-  "setupIncomingCall": "INCOMING CALL",
-  "@setupIncomingCall": { "description": "Incoming call section heading" },
+  "setupIncomingCall": "MY CONTACT",
+  "@setupIncomingCall": { "description": "Contact section heading" },
+  "setupNoCallerSelected": "No contact selected",
+  "@setupNoCallerSelected": { "description": "Caller field text when no caller has been added" },
+  "setupNoCallerHint": "Add a custom caller to get started.",
+  "@setupNoCallerHint": { "description": "Hint shown when no caller has been added" },
+  "setupNoCallersAvailable": "You haven't added any callers yet.",
+  "@setupNoCallersAvailable": { "description": "Empty state in the caller picker" },
+  "setupCallerRequired": "Add a caller before starting a simulated call.",
+  "@setupCallerRequired": { "description": "Validation message when starting without a caller" },
   "setupPreview": "PREVIEW",
   "@setupPreview": { "description": "Incoming call preview badge" },
   "setupEmergencyContact": "Emergency contact",
@@ -268,7 +276,7 @@
   "@personaVoiceNone": { "description": "Badge for a persona that has no voice recording" },
   "setupAudioMissingRingtone": "Ringtone audio isn't installed. The call screen will appear, but it won't ring out loud.",
   "@setupAudioMissingRingtone": { "description": "Setup warning when the selected ringtone file is missing" },
-  "setupAudioMissingVoice": "No voice recording for this caller. Only the on-screen script will be shown.",
+  "setupAudioMissingVoice": "No voice recording selected yet. Record a short clip so you hear a real voice when you answer.",
   "@setupAudioMissingVoice": { "description": "Setup warning when the caller's voice file is missing" },
   "countdownKeepOpen": "Keep GhostBuster open. Leaving the app cancels the call.",
   "@countdownKeepOpen": { "description": "Countdown hint: the countdown only runs in the foreground" },
@@ -373,5 +381,157 @@
   "setupRingingTimeoutOff": "Never",
   "@setupRingingTimeoutOff": { "description": "Option label disabling automatic ringing timeout" },
   "setupAutoEndVoiceLabel": "Auto-hang-up when voice ends",
-  "@setupAutoEndVoiceLabel": { "description": "Toggle label to automatically end the call after the voice recording finishes" }
+  "@setupAutoEndVoiceLabel": { "description": "Toggle label to automatically end the call after the voice recording finishes" },
+  "callerAddNew": "Add custom caller",
+  "@callerAddNew": { "description": "Button label to add a new custom caller" },
+  "callerCreateTitle": "New custom caller",
+  "@callerCreateTitle": { "description": "Dialog or sheet title when creating a custom caller" },
+  "callerEditTitle": "Edit caller",
+  "@callerEditTitle": { "description": "Dialog or sheet title when editing an existing custom caller" },
+  "callerNameLabel": "Caller name",
+  "@callerNameLabel": { "description": "Form field label for the custom caller's name" },
+  "callerNameHint": "e.g. Ate Grace",
+  "@callerNameHint": { "description": "Form field hint example for the custom caller's name" },
+  "callerNumberLabel": "Phone number",
+  "@callerNumberLabel": { "description": "Form field label for the custom caller's phone number" },
+  "callerNumberHint": "09534672896",
+  "@callerNumberHint": { "description": "Form field hint example for the custom caller's phone number" },
+  "callerNumberInvalid": "Enter exactly 11 digits (e.g. 09534672896).",
+  "@callerNumberInvalid": { "description": "Validation error when a caller phone number is not exactly 11 digits" },
+  "callerPhotoTitle": "Caller photo",
+  "@callerPhotoTitle": { "description": "Title for the custom caller's photo section" },
+  "callerPhotoSubtitle": "Add a photo from your gallery",
+  "@callerPhotoSubtitle": { "description": "Hint for choosing a caller photo from the gallery" },
+  "callerPhotoAddAction": "Add photo",
+  "@callerPhotoAddAction": { "description": "Action to add a caller photo" },
+  "callerPhotoChangeAction": "Change",
+  "@callerPhotoChangeAction": { "description": "Action to change a caller photo" },
+  "callerPhotoRemoveAction": "Remove",
+  "@callerPhotoRemoveAction": { "description": "Action to remove a caller photo" },
+  "callerPhotoPickFailed": "Couldn't open photos. Please try again.",
+  "@callerPhotoPickFailed": { "description": "Error shown when the gallery cannot be opened" },
+  "callerPhotoSaveFailed": "Couldn't save the selected photo. Please try again.",
+  "@callerPhotoSaveFailed": { "description": "Error shown when a selected caller photo cannot be saved locally" },
+  "callerRelationshipLabel": "Relationship (optional)",
+  "@callerRelationshipLabel": { "description": "Form field label for the optional caller relationship" },
+  "callerRelationshipHint": "e.g. Family, Work, Neighbor",
+  "@callerRelationshipHint": { "description": "Form field hint example for the caller relationship or tag" },
+  "callerSaveAction": "Save caller",
+  "@callerSaveAction": { "description": "Primary action button to save a custom caller" },
+  "callerDeleteAction": "Delete",
+  "@callerDeleteAction": { "description": "Action button to delete a custom caller" },
+  "callerDeleteConfirmTitle": "Delete custom caller?",
+  "@callerDeleteConfirmTitle": { "description": "Confirmation dialog title before deleting a custom caller" },
+  "callerDeleteConfirmBody": "Remove {name} from your saved callers?",
+  "@callerDeleteConfirmBody": {
+    "description": "Confirmation dialog body when deleting a custom caller",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ate Grace"
+      }
+    }
+  },
+  "callerNameRequired": "Enter a caller name",
+  "@callerNameRequired": { "description": "Validation error when the caller name input is empty" },
+  "callerCustomBadge": "Custom",
+  "@callerCustomBadge": { "description": "Badge label identifying a user-created custom caller" },
+  "callerComedyBadge": "Cebu Easter Egg",
+  "@callerComedyBadge": { "description": "Badge label identifying a Hacktoberfest Cebu comedy easter egg caller" },
+  "setupCallSkinLabel": "Call screen style",
+  "@setupCallSkinLabel": { "description": "Label for selecting the simulated call screen visual style" },
+  "callSkinGhostBuster": "GhostBuster",
+  "@callSkinGhostBuster": { "description": "Call screen style option: GhostBuster default theme" },
+  "callSkinAndroid": "Android",
+  "@callSkinAndroid": { "description": "Call screen style option: Android-inspired dialer" },
+  "callSkinIos": "iOS",
+  "@callSkinIos": { "description": "Call screen style option: iOS-inspired dialer" },
+  "easterEggUnlockedToast": "Cebu Easter Egg Pack unlocked!",
+  "@easterEggUnlockedToast": { "description": "Toast notification shown when the hidden Cebu Easter Egg Pack is unlocked" },
+  "easterEggPackTitle": "Cebu Comedy Pack",
+  "@easterEggPackTitle": { "description": "Section heading for the unlocked Cebu Comedy Pack callers" },
+  "easterEggPackSubtitle": "Hacktoberfest Cebu 2026 bonus callers & scripts",
+  "@easterEggPackSubtitle": { "description": "Subtitle describing the Hacktoberfest Cebu 2026 bonus easter egg pack" },
+  "semanticsDeclineCall": "Decline call",
+  "@semanticsDeclineCall": { "description": "Accessibility semantic label for declining an incoming call" },
+  "semanticsAnswerCall": "Answer call",
+  "@semanticsAnswerCall": { "description": "Accessibility semantic label for answering an incoming call" },
+  "semanticsEndCall": "End call",
+  "@semanticsEndCall": { "description": "Accessibility semantic label for ending an active call" },
+  "semanticsToggleMute": "Toggle mute",
+  "@semanticsToggleMute": { "description": "Accessibility semantic label for toggling microphone mute during a call" },
+  "semanticsToggleKeypad": "Toggle keypad",
+  "@semanticsToggleKeypad": { "description": "Accessibility semantic label for toggling the in-call dial keypad" },
+  "semanticsToggleSpeaker": "Toggle speaker",
+  "@semanticsToggleSpeaker": { "description": "Accessibility semantic label for toggling loudspeaker audio routing" },
+  "semanticsToggleScript": "Toggle emergency script",
+  "@semanticsToggleScript": { "description": "Accessibility semantic label for showing or hiding the emergency script card" },
+  "semanticsHideKeypad": "Hide keypad",
+  "@semanticsHideKeypad": { "description": "Accessibility semantic label for hiding the in-call dial keypad" },
+  "semanticsDialDigit": "Dial {digit}",
+  "@semanticsDialDigit": {
+    "description": "Accessibility semantic label for dialing a single DTMF keypad digit",
+    "placeholders": {
+      "digit": {
+        "type": "String",
+        "example": "5"
+      }
+    }
+  },
+  "semanticsProximityScreenDimmed": "Screen dimmed while phone is near your ear",
+  "@semanticsProximityScreenDimmed": {
+    "description": "Accessibility announcement and label when proximity shield dims the active call screen"
+  },
+  "countdownBannerBrand": "PHANTOM EXIT",
+  "@countdownBannerBrand": {
+    "description": "Brand label shown in the countdown header banner"
+  },
+  "countdownBannerStealth": "STEALTH ACTIVE",
+  "@countdownBannerStealth": {
+    "description": "Active status label shown in the countdown header banner"
+  },
+  "customCallerSaveFailed": "Could not save caller. Please try again.",
+  "@customCallerSaveFailed": {
+    "description": "Error message shown when saving a custom caller fails"
+  },
+  "unitSecondsShort": "sec",
+  "@unitSecondsShort": {
+    "description": "Short unit suffix for seconds in delay labels"
+  },
+  "unitMinutesShort": "min",
+  "@unitMinutesShort": {
+    "description": "Short unit suffix for minutes in delay labels"
+  },
+  "voiceOpenSettings": "Open Settings",
+  "@voiceOpenSettings": {
+    "description": "Button label to open system app settings when microphone permission is permanently denied"
+  },
+  "voiceNameRequired": "Please enter a name for this recording.",
+  "@voiceNameRequired": {
+    "description": "Validation error shown when saving or renaming a voice script with an empty name"
+  },
+  "setupClearRecordedVoice": "Clear",
+  "@setupClearRecordedVoice": {
+    "description": "Button label on the setup screen to clear the selected recorded voice script"
+  },
+  "easterEggRelMarites": "Neighborhood Intel",
+  "@easterEggRelMarites": {
+    "description": "Localized relationship subtitle for the Tita Marites easter egg caller"
+  },
+  "easterEggRelLechon": "Cebu Priority",
+  "@easterEggRelLechon": {
+    "description": "Localized relationship subtitle for the Lechon Delivery easter egg caller"
+  },
+  "easterEggRelTraffic": "Banilad Gridlock",
+  "@easterEggRelTraffic": {
+    "description": "Localized relationship subtitle for the Cebu Traffic Rescue easter egg caller"
+  },
+  "answer": "Answer",
+  "@answer": {
+    "description": "Short answer call action label"
+  },
+  "activeCallMutedStatus": "Muted",
+  "@activeCallMutedStatus": {
+    "description": "Status label shown on active call when microphone is muted"
+  }
 }

@@ -7,12 +7,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_client/l10n/app_localizations.dart';
 import 'package:frontend_client/main.dart';
 import 'package:frontend_client/providers/call_provider.dart';
+import 'package:frontend_client/providers/voice_script_manager_controller.dart';
 import 'package:frontend_client/screens/active_call_ui.dart';
 import 'package:frontend_client/screens/call_ended_screen.dart';
 import 'package:frontend_client/screens/countdown_screen.dart';
 import 'package:frontend_client/screens/incoming_call_ui.dart';
 import 'package:frontend_client/screens/stealth_trigger.dart';
+import 'package:frontend_client/screens/voice_script_manager_screen.dart';
 import 'package:frontend_client/services/audio_service.dart';
+import 'package:frontend_client/services/voice_recorder.dart';
+import 'package:frontend_client/services/voice_scenario_store.dart';
+import 'package:provider/provider.dart';
+
+import 'helpers/audio_fakes.dart';
+import 'helpers/voice_fakes.dart';
 
 class _MockAudioService implements AudioServiceBase {
   @override
@@ -34,6 +42,8 @@ class _MockAudioService implements AudioServiceBase {
   @override
   Future<void> stopPreview() async {}
   @override
+  Future<void> playDtmfTone(String digit) async {}
+  @override
   Future<void> stopVoice() async {}
   @override
   Future<void> setSpeakerEnabled(bool enabled) async {}
@@ -41,6 +51,8 @@ class _MockAudioService implements AudioServiceBase {
   Future<void> setVoiceMuted(bool muted) async {}
   @override
   Stream<void> get onVoiceComplete => const Stream<void>.empty();
+  @override
+  Stream<void> get onPreviewComplete => const Stream<void>.empty();
   @override
   Future<void> stopAll() async {}
   @override
@@ -57,8 +69,9 @@ class _MockAudioService implements AudioServiceBase {
   String? get currentAsset => null;
 }
 
-Widget _buildLocalizedScreen(Widget child, Locale locale) {
+Widget _buildLocalizedScreen(Widget child, Locale locale, {Key? key}) {
   return MaterialApp(
+    key: key,
     locale: locale,
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: const [
@@ -126,19 +139,126 @@ void main() {
       final cebMap = jsonDecode(File('lib/l10n/app_ceb.arb').readAsStringSync())
           as Map<String, dynamic>;
 
-      final placeholderKeys = [
-        'incomingCallTriggersIn',
-        'armEscapeCall',
-        'cancelCountdown'
-      ];
-      for (final key in placeholderKeys) {
-        expect(enMap[key], contains('{seconds}'),
-            reason: 'English $key must contain {seconds}');
-        expect(tlMap[key], contains('{seconds}'),
-            reason: 'Tagalog $key must contain {seconds}');
-        expect(cebMap[key], contains('{seconds}'),
-            reason: 'Cebuano $key must contain {seconds}');
+      final placeholderSpecs = <String, String>{
+        'incomingCallTriggersIn': '{seconds}',
+        'armEscapeCall': '{seconds}',
+        'cancelCountdown': '{seconds}',
+        'callerDeleteConfirmBody': '{name}',
+        'semanticsDialDigit': '{digit}',
+      };
+      for (final entry in placeholderSpecs.entries) {
+        final key = entry.key;
+        final placeholder = entry.value;
+        expect(enMap[key], contains(placeholder),
+            reason: 'English $key must contain $placeholder');
+        expect(tlMap[key], contains(placeholder),
+            reason: 'Tagalog $key must contain $placeholder');
+        expect(cebMap[key], contains(placeholder),
+            reason: 'Cebuano $key must contain $placeholder');
       }
+
+      expect(cebMap['setupVoicePanicked'], 'TINGOG: NATARANTA');
+    });
+
+    test('Cebuano custom delay and Tagalog/Cebuano labels are consistent', () {
+      final enMap = jsonDecode(File('lib/l10n/app_en.arb').readAsStringSync())
+          as Map<String, dynamic>;
+      final tlMap = jsonDecode(File('lib/l10n/app_tl.arb').readAsStringSync())
+          as Map<String, dynamic>;
+      final cebMap = jsonDecode(File('lib/l10n/app_ceb.arb').readAsStringSync())
+          as Map<String, dynamic>;
+
+      expect(cebMap['setupDelayCustom'], 'Pinasahi');
+      expect(cebMap['setupDelayCustom'], isNot('Pasahon'));
+
+      expect(enMap['keypad'], 'Keypad');
+      expect(tlMap['keypad'], 'Keypad');
+      expect(cebMap['keypad'], 'Keypad');
+
+      expect(enMap['speaker'], 'Speaker');
+      expect(tlMap['speaker'], 'Speaker');
+      expect(cebMap['speaker'], 'Speaker');
+    });
+
+    test('Task 5 ARB keys exist across English, Tagalog, and Cebuano', () {
+      final enMap = jsonDecode(File('lib/l10n/app_en.arb').readAsStringSync())
+          as Map<String, dynamic>;
+      final tlMap = jsonDecode(File('lib/l10n/app_tl.arb').readAsStringSync())
+          as Map<String, dynamic>;
+      final cebMap = jsonDecode(File('lib/l10n/app_ceb.arb').readAsStringSync())
+          as Map<String, dynamic>;
+
+      const requiredKeys = [
+        'countdownBannerBrand',
+        'countdownBannerStealth',
+        'customCallerSaveFailed',
+        'unitSecondsShort',
+        'unitMinutesShort',
+        'voiceOpenSettings',
+        'voiceNameRequired',
+        'setupClearRecordedVoice',
+        'easterEggRelMarites',
+        'easterEggRelLechon',
+        'easterEggRelTraffic',
+      ];
+
+      for (final key in requiredKeys) {
+        expect(enMap[key], isA<String>(), reason: 'en missing $key');
+        expect((enMap[key] as String).trim(), isNotEmpty);
+        expect(tlMap[key], isA<String>(), reason: 'tl missing $key');
+        expect((tlMap[key] as String).trim(), isNotEmpty);
+        expect(cebMap[key], isA<String>(), reason: 'ceb missing $key');
+        expect((cebMap[key] as String).trim(), isNotEmpty);
+      }
+
+      expect(enMap['countdownBannerBrand'], 'PHANTOM EXIT');
+      expect(tlMap['countdownBannerBrand'], 'PHANTOM EXIT');
+      expect(cebMap['countdownBannerBrand'], 'PHANTOM EXIT');
+      expect(enMap['countdownBannerStealth'], 'STEALTH ACTIVE');
+      expect(tlMap['countdownBannerStealth'], 'AKTIBO ANG STEALTH');
+      expect(cebMap['countdownBannerStealth'], 'AKTIBO ANG STEALTH');
+    });
+
+    test(
+        'screens do not leave hardcoded English literals without AppLocalizations',
+        () {
+      final countdownSource =
+          File('lib/screens/countdown_screen.dart').readAsStringSync();
+      final stealthSource =
+          File('lib/screens/stealth_trigger.dart').readAsStringSync();
+      final voiceSource = File('lib/screens/voice_script_manager_screen.dart')
+          .readAsStringSync();
+
+      expect(countdownSource, contains('l10n?.countdownStandingBy'));
+      expect(countdownSource, contains('l10n?.countdownSilent'));
+      expect(countdownSource, contains('l10n?.countdownKeepOpen'));
+      expect(countdownSource, isNot(contains('PHANTOM EXIT')));
+      expect(countdownSource, isNot(contains('STEALTH ACTIVE')));
+
+      expect(stealthSource, contains('l10n?.customCallerSaveFailed'));
+      expect(
+        stealthSource,
+        isNot(contains(": 'Could not save caller. Please try again.'")),
+      );
+      expect(stealthSource, contains('l10n?.setupClearRecordedVoice'));
+      expect(stealthSource, isNot(contains("const Text('Clear')")));
+      expect(stealthSource, contains('l10n?.unitSecondsShort'));
+      expect(stealthSource, contains('l10n?.unitMinutesShort'));
+      expect(stealthSource, contains('l10n?.personaLandlord'));
+      expect(stealthSource, contains('l10n?.personaOffice'));
+      expect(stealthSource, contains('l10n?.easterEggRelMarites'));
+      expect(stealthSource, contains('l10n?.easterEggRelLechon'));
+      expect(stealthSource, contains('l10n?.easterEggRelTraffic'));
+
+      expect(voiceSource, contains('l10n?.voiceOpenSettings'));
+      expect(voiceSource, isNot(contains("const Text('Open Settings')")));
+      expect(voiceSource, contains('l10n?.voiceNameRequired'));
+      expect(
+        voiceSource,
+        isNot(
+          contains("emptyNameError: 'Please enter a name for this recording.'"),
+        ),
+      );
     });
   });
 
@@ -316,6 +436,255 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.byType(StealthTriggerScreen), findsOneWidget);
+      }
+    });
+
+    testWidgets(
+        'CountdownScreen renders localized calm status across en, tl, and ceb',
+        (tester) async {
+      final expectedStandingBy = {
+        'en': 'Standing by...',
+        'tl': 'Nakaantabay...',
+        'ceb': 'Naghulat...',
+      };
+      for (final entry in expectedStandingBy.entries) {
+        await tester.pumpWidget(
+          _buildLocalizedScreen(
+            CountdownScreen(
+              delaySeconds: 30,
+              onCancel: () {},
+              onPreviewIncoming: () {},
+            ),
+            Locale(entry.key),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text(entry.value), findsOneWidget);
+        expect(find.textContaining('PHANTOM EXIT'), findsNothing);
+      }
+    });
+
+    testWidgets(
+        'StealthTriggerScreen renders localized delay units, empty caller state, and Easter Egg relationships across en, tl, and ceb',
+        (tester) async {
+      final expectedClear = {
+        'en': 'Clear',
+        'tl': 'Alisin',
+        'ceb': 'Tangtanga',
+      };
+      final expectedCustomDelay = {
+        'en': 'Custom · 45 sec',
+        'tl': 'Pasadya · 45 seg',
+        'ceb': 'Pinasahi · 45 seg',
+      };
+      final expectedLandlord = {
+        'en': 'Landlord (Maintenance)',
+        'tl': 'May-ari ng Bahay (Maintenance)',
+        'ceb': 'Tag-iya sa Balay (Maintenance)',
+      };
+      final expectedOffice = {
+        'en': 'Office Dispatch',
+        'tl': 'Opisina / Dispatch',
+        'ceb': 'Opisina / Dispatch',
+      };
+      final expectedMaritesRel = {
+        'en': 'Neighborhood Intel',
+        'tl': 'Balitang Barangay',
+        'ceb': 'Balita sa Silong',
+      };
+      final expectedLechonRel = {
+        'en': 'Cebu Priority',
+        'tl': 'Prayoridad sa Cebu',
+        'ceb': 'Prayoridad sa Sugbo',
+      };
+      final expectedTrafficRel = {
+        'en': 'Banilad Gridlock',
+        'tl': 'Trapiko sa Banilad',
+        'ceb': 'Trapiko sa Banilad',
+      };
+
+      for (final code in ['en', 'tl', 'ceb']) {
+        final provider = CallProvider(
+          audioService: _MockAudioService(),
+          assetProbe: (_) async => true,
+        );
+        addTearDown(provider.dispose);
+        provider.setLocale(Locale(code));
+        provider.setDelaySeconds(45);
+        provider.selectRecordedVoice(
+          scenarioId: 'rec_1',
+          filePath: '/tmp/rec_1.m4a',
+        );
+        provider.unlockEasterEgg();
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<CallProvider>.value(
+            value: provider,
+            child: _buildLocalizedScreen(
+              const StealthTriggerScreen(),
+              Locale(code),
+              key: ValueKey<String>('stealth_$code'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(expectedClear[code]!), findsOneWidget);
+        expect(find.text(expectedCustomDelay[code]!), findsOneWidget);
+
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(StealthTriggerScreen)),
+        )!;
+        expect(find.text(l10n.setupNoCallerSelected), findsOneWidget);
+        final semantics = tester.ensureSemantics();
+        try {
+          final callerCard = find.bySemanticsLabel(
+            RegExp('^${RegExp.escape(l10n.setupChooseCaller)}'),
+          );
+          await tester.ensureVisible(callerCard);
+          await tester.tap(callerCard);
+          await tester.pumpAndSettle();
+
+          expect(find.text(expectedLandlord[code]!), findsNothing);
+          expect(find.text(expectedOffice[code]!), findsNothing);
+          expect(
+            find.textContaining(expectedMaritesRel[code]!),
+            findsOneWidget,
+          );
+          expect(
+            find.textContaining(expectedLechonRel[code]!),
+            findsOneWidget,
+          );
+          expect(
+            find.textContaining(expectedTrafficRel[code]!),
+            findsOneWidget,
+          );
+        } finally {
+          semantics.dispose();
+        }
+      }
+    });
+
+    testWidgets(
+        'VoiceScriptManagerScreen localizes Open Settings CTA and empty name error across en, tl, and ceb',
+        (tester) async {
+      final expectedOpenSettings = {
+        'en': 'Open Settings',
+        'tl': 'Buksan ang Settings',
+        'ceb': 'Ablihi ang Settings',
+      };
+      final expectedNameError = {
+        'en': 'Please enter a name for this recording.',
+        'tl': 'Maglagay ng pangalan para sa recording na ito.',
+        'ceb': 'Palihug isulat ang ngalan niini nga recording.',
+      };
+      final expectedCreate = {
+        'en': 'Create Recording',
+        'tl': 'Gumawa ng Recording',
+        'ceb': 'Paghimo og Recording',
+      };
+
+      for (final code in ['en', 'tl', 'ceb']) {
+        final recorder = FakeVoiceRecorder()
+          ..permission = MicPermissionStatus.permanentlyDenied;
+        final store = VoiceScenarioStore(
+          backend: InMemoryMetadataBackend(),
+          storage: FakeRecordingFileStorage(),
+        );
+        final audio = RecordingAudioService();
+        final controller = VoiceScriptManagerController(
+          recorder: recorder,
+          store: store,
+          audio: audio,
+        );
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          _buildLocalizedScreen(
+            VoiceScriptManagerScreen(
+              key: ValueKey<String>(code),
+              controller: controller,
+              onOpenSettings: () async => true,
+            ),
+            Locale(code),
+            key: ValueKey<String>('voice_app_$code'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(expectedCreate[code]!));
+        await tester.pumpAndSettle();
+
+        expect(find.text(expectedOpenSettings[code]!), findsOneWidget);
+
+        recorder.permission = MicPermissionStatus.granted;
+        await tester.runAsync(() => controller.startRecording());
+        await tester.runAsync(() => controller.stopRecording());
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.save_rounded));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byType(FilledButton).last);
+        await tester.pump();
+        expect(find.text(expectedNameError[code]!), findsOneWidget);
+
+        Navigator.of(tester.element(find.byType(FilledButton).last)).pop();
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets(
+        'CountdownScreen and StealthTriggerScreen render at 320x568 @ 2.0x with zero overflow in en, tl, and ceb',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      for (final code in ['en', 'tl', 'ceb']) {
+        final provider = CallProvider(
+          audioService: _MockAudioService(),
+          assetProbe: (_) async => true,
+        );
+        addTearDown(provider.dispose);
+        provider.setLocale(Locale(code));
+        provider.setDelaySeconds(90);
+        provider.selectRecordedVoice(
+          scenarioId: 'rec_1',
+          filePath: '/tmp/rec_1.m4a',
+        );
+        provider.unlockEasterEgg();
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<CallProvider>.value(
+            value: provider,
+            child: _buildLocalizedScreen(
+              const StealthTriggerScreen(),
+              Locale(code),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(
+          _buildLocalizedScreen(
+            CountdownScreen(
+              delaySeconds: 90,
+              remainingSeconds: 45,
+              onCancel: () {},
+              onPreviewIncoming: () {},
+            ),
+            Locale(code),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
       }
     });
   });

@@ -68,13 +68,13 @@ class AppLocalizationsCeb extends AppLocalizations {
   String get unmute => 'i-unmute';
 
   @override
-  String get keypad => 'keypad';
+  String get keypad => 'Keypad';
 
   @override
   String get hideKeypad => 'Itago ang Keypad';
 
   @override
-  String get speaker => 'speaker';
+  String get speaker => 'Speaker';
 
   @override
   String get addCall => 'dugang tawag';
@@ -162,7 +162,7 @@ class AppLocalizationsCeb extends AppLocalizations {
   String get ringtoneModern2 => 'Moderno 2';
 
   @override
-  String get setupDelayCustom => 'Pasahon';
+  String get setupDelayCustom => 'Pinasahi';
 
   @override
   String get setupDelayCustomTitle => 'Pinasahi nga delay sa tawag';
@@ -177,13 +177,27 @@ class AppLocalizationsCeb extends AppLocalizations {
   String get setupIncomingCall => 'MOSULOD NGA TAWAG';
 
   @override
+  String get setupNoCallerSelected => 'Walay napiling kontak';
+
+  @override
+  String get setupNoCallerHint =>
+      'Pagdugang og custom nga caller aron makasugod.';
+
+  @override
+  String get setupNoCallersAvailable => 'Wala pa kay nadugang nga caller.';
+
+  @override
+  String get setupCallerRequired =>
+      'Pagdugang og caller sa dili pa magsugod og simulated nga tawag.';
+
+  @override
   String get setupPreview => 'TAN-AWA';
 
   @override
   String get setupEmergencyContact => 'Kontak sa emerhensya';
 
   @override
-  String get setupVoicePanicked => 'TINGOG: NAKALIBANG';
+  String get setupVoicePanicked => 'TINGOG: NATARANTA';
 
   @override
   String get setupRingtone => 'Tingog sa Tawag';
@@ -301,7 +315,7 @@ class AppLocalizationsCeb extends AppLocalizations {
 
   @override
   String get setupAudioMissingVoice =>
-      'Walay recording sa tingog alang niini nga motawag. Ang script ra sa screen ang ipakita.';
+      'Wala pay napiling voice recording. Pag-record og mubo nga clip aron naa kay madungog nga tinuod nga tingog inig tubag nimo.';
 
   @override
   String get countdownKeepOpen =>
@@ -467,4 +481,177 @@ class AppLocalizationsCeb extends AppLocalizations {
   @override
   String get setupAutoEndVoiceLabel =>
       'Awtomatikong undangon kon mahuman ang tingog';
+
+  @override
+  String get callerAddNew => 'Pagdugang og pinasahing motawag';
+
+  @override
+  String get callerCreateTitle => 'Bag-ong pinasahing motawag';
+
+  @override
+  String get callerEditTitle => 'Usba ang motawag';
+
+  @override
+  String get callerNameLabel => 'Ngalan sa motawag';
+
+  @override
+  String get callerNameHint => 'pan. Ate Grace';
+
+  @override
+  String get callerNumberLabel => 'Numero sa telepono';
+
+  @override
+  String get callerNumberHint => 'pan. 09534672896';
+
+  @override
+  String get callerNumberInvalid =>
+      'Ibutang ang eksaktong 11 ka digit (pan. 09534672896).';
+
+  @override
+  String get callerPhotoTitle => 'Litrato sa motawag';
+
+  @override
+  String get callerPhotoSubtitle => 'Pagdugang og litrato gikan sa gallery';
+
+  @override
+  String get callerPhotoAddAction => 'Pagdugang og litrato';
+
+  @override
+  String get callerPhotoChangeAction => 'Ilisan';
+
+  @override
+  String get callerPhotoRemoveAction => 'Tangtanga';
+
+  @override
+  String get callerPhotoPickFailed =>
+      'Dili maablihan ang mga litrato. Sulayi pag-usab.';
+
+  @override
+  String get callerPhotoSaveFailed =>
+      'Dili ma-save ang napiling litrato. Sulayi pag-usab.';
+
+  @override
+  String get callerRelationshipLabel => 'Relasyon (opsyonal)';
+
+  @override
+  String get callerRelationshipHint => 'pan. Pamilya, Trabaho, Silingan';
+
+  @override
+  String get callerSaveAction => 'I-save ang motawag';
+
+  @override
+  String get callerDeleteAction => 'Papason';
+
+  @override
+  String get callerDeleteConfirmTitle => 'Papason ang pinasahing motawag?';
+
+  @override
+  String callerDeleteConfirmBody(String name) {
+    return 'Tangtangon si $name gikan sa imong naka-save nga mga motawag?';
+  }
+
+  @override
+  String get callerNameRequired => 'Isulat ang ngalan sa motawag';
+
+  @override
+  String get callerCustomBadge => 'Pinasahi';
+
+  @override
+  String get callerComedyBadge => 'Cebu Easter Egg';
+
+  @override
+  String get setupCallSkinLabel => 'Estilo sa screen sa tawag';
+
+  @override
+  String get callSkinGhostBuster => 'GhostBuster';
+
+  @override
+  String get callSkinAndroid => 'Android';
+
+  @override
+  String get callSkinIos => 'iOS';
+
+  @override
+  String get easterEggUnlockedToast => 'Na-unlock na ang Cebu Easter Egg Pack!';
+
+  @override
+  String get easterEggPackTitle => 'Cebu Comedy Pack';
+
+  @override
+  String get easterEggPackSubtitle =>
+      'Mga bonus nga motawag ug script sa Hacktoberfest Cebu 2026';
+
+  @override
+  String get semanticsDeclineCall => 'Balibari ang tawag';
+
+  @override
+  String get semanticsAnswerCall => 'Tubaga ang tawag';
+
+  @override
+  String get semanticsEndCall => 'Undanga ang tawag';
+
+  @override
+  String get semanticsToggleMute => 'I-toggle ang mute';
+
+  @override
+  String get semanticsToggleKeypad => 'I-toggle ang keypad';
+
+  @override
+  String get semanticsToggleSpeaker => 'I-toggle ang speaker';
+
+  @override
+  String get semanticsToggleScript => 'I-toggle ang emergency nga script';
+
+  @override
+  String get semanticsHideKeypad => 'Itago ang keypad';
+
+  @override
+  String semanticsDialDigit(String digit) {
+    return 'I-dial ang $digit';
+  }
+
+  @override
+  String get semanticsProximityScreenDimmed =>
+      'Ngitngit ang screen samtang duol ang telepono sa imong dunggan';
+
+  @override
+  String get countdownBannerBrand => 'PHANTOM EXIT';
+
+  @override
+  String get countdownBannerStealth => 'AKTIBO ANG STEALTH';
+
+  @override
+  String get customCallerSaveFailed =>
+      'Dili ma-save ang manawag. Palihug sulayi pag-usab.';
+
+  @override
+  String get unitSecondsShort => 'seg';
+
+  @override
+  String get unitMinutesShort => 'min';
+
+  @override
+  String get voiceOpenSettings => 'Ablihi ang Settings';
+
+  @override
+  String get voiceNameRequired =>
+      'Palihug isulat ang ngalan niini nga recording.';
+
+  @override
+  String get setupClearRecordedVoice => 'Tangtanga';
+
+  @override
+  String get easterEggRelMarites => 'Balita sa Silong';
+
+  @override
+  String get easterEggRelLechon => 'Prayoridad sa Sugbo';
+
+  @override
+  String get easterEggRelTraffic => 'Trapiko sa Banilad';
+
+  @override
+  String get answer => 'Tubaga';
+
+  @override
+  String get activeCallMutedStatus => 'Naka-mute';
 }

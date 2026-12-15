@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 /// Reusable horizontal gesture-slider widget scaffold (e.g., slide-to-answer).
 class SlideButton extends StatefulWidget {
   final String label;
+  final String? semanticsLabel;
   final VoidCallback onSlideComplete;
   final Color backgroundColor;
   final Color sliderColor;
@@ -13,9 +14,11 @@ class SlideButton extends StatefulWidget {
   const SlideButton({
     super.key,
     this.label = 'slide to answer',
+    this.semanticsLabel,
     required this.onSlideComplete,
     this.backgroundColor = const Color(0x33FFFFFF),
-    this.sliderColor = const Color(0xFF34C759), // iOS style green
+    this.sliderColor =
+        const Color(0xFF1E8449), // WCAG-AA green (>= 4.7:1 with white)
     this.iconColor = Colors.white,
     this.height = 70.0,
     this.width = 280.0,
@@ -30,10 +33,17 @@ class _SlideButtonState extends State<SlideButton> {
 
   @override
   Widget build(BuildContext context) {
-    final double maxDrag = widget.width - widget.height;
+    final double maxDrag =
+        (widget.width - widget.height).clamp(0.0, double.infinity);
+    final double labelOpacity =
+        maxDrag > 0 ? (1.0 - (_dragPosition / maxDrag)).clamp(0.0, 1.0) : 1.0;
+    final String? effectiveSemanticsLabel =
+        widget.semanticsLabel != null && widget.semanticsLabel != widget.label
+            ? widget.semanticsLabel
+            : null;
 
     return Semantics(
-      label: '${widget.label}. Double tap or slide across to answer',
+      label: effectiveSemanticsLabel,
       button: true,
       onTap: widget.onSlideComplete,
       child: Container(
@@ -45,17 +55,30 @@ class _SlideButtonState extends State<SlideButton> {
         ),
         child: Stack(
           children: [
-            // Centered instructional label
-            Center(
-              child: Opacity(
-                opacity: (1.0 - (_dragPosition / maxDrag)).clamp(0.0, 1.0),
-                child: Text(
-                  widget.label,
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: 0.5,
+            // Centered instructional label padded to clear the draggable thumb
+            Positioned.fill(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: widget.height + 12,
+                  right: 16,
+                ),
+                child: Center(
+                  child: Opacity(
+                    opacity: labelOpacity,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        widget.label,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -79,6 +102,13 @@ class _SlideButtonState extends State<SlideButton> {
                     widget.onSlideComplete();
                   } else {
                     // Animate back to start
+                    setState(() {
+                      _dragPosition = 0.0;
+                    });
+                  }
+                },
+                onHorizontalDragCancel: () {
+                  if (_dragPosition != 0.0) {
                     setState(() {
                       _dragPosition = 0.0;
                     });

@@ -95,12 +95,37 @@ class VoiceScenarioStore {
 
   final ScenarioMetadataBackend _backend;
   final RecordingFileStorage _storage;
+  Future<void>? _mutationTail;
 
   VoiceScenarioStore({
     ScenarioMetadataBackend? backend,
     RecordingFileStorage? storage,
   })  : _backend = backend ?? SharedPreferencesMetadataBackend(),
         _storage = storage ?? AppPrivateRecordingStorage();
+
+  Future<T> _enqueueMutation<T>(Future<T> Function() action) {
+    final previous = _mutationTail;
+    final completer = Completer<void>();
+    _mutationTail = completer.future;
+
+    Future<T> run() async {
+      try {
+        return await action();
+      } finally {
+        if (!completer.isCompleted) {
+          completer.complete();
+        }
+        if (identical(_mutationTail, completer.future)) {
+          _mutationTail = null;
+        }
+      }
+    }
+
+    if (previous == null) {
+      return run();
+    }
+    return previous.then((_) => run());
+  }
 
   /// Absolute directory where new recordings should be written.
   Future<String> recordingsDirectory() => _storage.recordingsDirectoryPath();
@@ -124,17 +149,19 @@ class VoiceScenarioStore {
   }
 
   /// Adds or replaces a scenario (matched by id) and persists the list.
-  Future<List<VoiceScenario>> upsert(VoiceScenario scenario) async {
-    final all = await loadAll();
-    final index = all.indexWhere((s) => s.id == scenario.id);
-    if (index >= 0) {
-      all[index] = scenario;
-    } else {
-      all.add(scenario);
-    }
-    all.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    await _saveAll(all);
-    return all;
+  Future<List<VoiceScenario>> upsert(VoiceScenario scenario) {
+    return _enqueueMutation(() async {
+      final all = await loadAll();
+      final index = all.indexWhere((s) => s.id == scenario.id);
+      if (index >= 0) {
+        all[index] = scenario;
+      } else {
+        all.add(scenario);
+      }
+      all.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      await _saveAll(all);
+      return all;
+    });
   }
 
   /// Renames and/or re-describes an existing scenario.
@@ -142,23 +169,27 @@ class VoiceScenarioStore {
     String id, {
     required String name,
     String? description,
-  }) async {
-    final all = await loadAll();
-    final index = all.indexWhere((s) => s.id == id);
-    if (index < 0) return all;
-    all[index] = all[index].copyWith(name: name, description: description);
-    await _saveAll(all);
-    return all;
+  }) {
+    return _enqueueMutation(() async {
+      final all = await loadAll();
+      final index = all.indexWhere((s) => s.id == id);
+      if (index < 0) return all;
+      all[index] = all[index].copyWith(name: name, description: description);
+      await _saveAll(all);
+      return all;
+    });
   }
 
   /// Deletes a scenario's metadata and its audio file. Safe if already gone.
-  Future<List<VoiceScenario>> delete(String id) async {
-    final all = await loadAll();
-    final index = all.indexWhere((s) => s.id == id);
-    if (index < 0) return all;
-    final removed = all.removeAt(index);
-    await _saveAll(all);
-    await _storage.deleteFile(removed.filePath);
-    return all;
+  Future<List<VoiceScenario>> delete(String id) {
+    return _enqueueMutation(() async {
+      final all = await loadAll();
+      final index = all.indexWhere((s) => s.id == id);
+      if (index < 0) return all;
+      final removed = all.removeAt(index);
+      await _saveAll(all);
+      await _storage.deleteFile(removed.filePath);
+      return all;
+    });
   }
 }
