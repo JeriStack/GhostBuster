@@ -1,0 +1,18 @@
+# GhostBuster Code Owners
+# Reviews are automatically requested from the listed maintainers on matching paths.
+
+# Default owner for the repository
+* @JeriStack
+
+# Security, privacy, and governance policies
+/SECURITY.md @JeriStack
+/CODE_OF_CONDUCT.md @JeriStack
+/CONTRIBUTING.md @JeriStack
+/.github/ @JeriStack
+
+# Release signing, permissions, and native platform bridges
+/frontend-client/android/app/src/main/AndroidManifest.xml @JeriStack
+/frontend-client/android/app/build.gradle @JeriStack
+/frontend-client/android/app/proguard-rules.pro @JeriStack
+/frontend-client/android/app/src/main/kotlin/ @JeriStack
+/frontend-client/ios/Runner/ @JeriStack

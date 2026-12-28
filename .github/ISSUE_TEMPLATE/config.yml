@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a Question or Share Ideas (GitHub Discussions)
+    url: https://github.com/JeriStack/GhostBuster/discussions
+    about: General usage questions, setup help, feature brainstorming, and community show-and-tell.
+  - name: Read the Documentation & FAQ (GitHub Wiki)
+    url: https://github.com/JeriStack/GhostBuster/wiki
+    about: Guides for Stealth Blackout Mode, Voice Script Manager, localization, and troubleshooting.
+  - name: Report a Security Vulnerability Privately
+    url: https://github.com/JeriStack/GhostBuster/security/advisories/new
+    about: Please report security or privacy vulnerabilities privately instead of opening a public issue.

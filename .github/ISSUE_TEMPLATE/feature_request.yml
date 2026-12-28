@@ -1,0 +1,58 @@
+name: Feature Request
+description: Propose a new feature, realism upgrade, or usability improvement for GhostBuster
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        We welcome ideas that make **GhostBuster** more realistic, accessible, and fun while preserving its **100% offline-first, zero-telemetry** architecture.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What real-world situation or limitation does this solve?
+      placeholder: "I want to..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this working in the app (or CLI tooling).
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Primary Area
+      options:
+        - Call UI / Realism
+        - Stealth Blackout & Triggering
+        - Audio, Ringtones & Voice Script Manager
+        - Contacts & Personalization
+        - Accessibility & Localization (EN / TL / CEB)
+        - Platform / Hardware (Android / iOS / Web)
+        - Developer Tooling & CI
+    validations:
+      required: true
+
+  - type: textarea
+    id: privacy_impact
+    attributes:
+      label: Offline-First & Privacy Impact
+      description: Confirm whether this requires any new OS permissions, local storage, or bundled assets. Features requiring cloud backends, network permissions in release builds, or real telephony/caller-ID spoofing are out of scope.
+      placeholder: "Works 100% offline using existing local storage; requires no new permissions."
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Would you like to help implement this?
+      options:
+        - label: I'm interested in opening a PR for this feature.
+          required: false

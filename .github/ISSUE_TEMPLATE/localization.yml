@@ -1,0 +1,50 @@
+name: Localization / Translation
+description: Fix Tagalog (tl), Cebuano (ceb), or English (en) wording, or propose a new language ARB file
+title: "[L10n]: "
+labels: ["l10n"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        GhostBuster maintains **100% ARB key parity** across `frontend-client/lib/l10n/app_en.arb`, `app_tl.arb`, and `app_ceb.arb`. Use this form to suggest natural phrasing improvements or offer a new language!
+
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options:
+        - English (en)
+        - Tagalog / Filipino (tl)
+        - Cebuano / Bisaya (ceb)
+        - New language proposal
+    validations:
+      required: true
+
+  - type: input
+    id: arb_key
+    attributes:
+      label: Screen or ARB Key(s)
+      description: Name the screen/label or specific ARB key(s) from frontend-client/lib/l10n/.
+      placeholder: "e.g., setupArmStealthCta or Incoming Call screen"
+    validations:
+      required: true
+
+  - type: textarea
+    id: current_vs_suggested
+    attributes:
+      label: Current vs. Suggested Wording
+      description: Show the current text (if applicable) and your suggested improvement, plus any regional/natural phrasing notes.
+      value: |
+        **Current:**
+        **Suggested:**
+        **Notes:**
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: pr_ready
+    attributes:
+      label: Contribution
+      options:
+        - label: I'd like to submit a PR updating the ARB files and running `flutter gen-l10n`.
+          required: false
