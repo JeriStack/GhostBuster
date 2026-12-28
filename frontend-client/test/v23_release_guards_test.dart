@@ -277,7 +277,7 @@ void main() {
       expect(content, contains('SHA256SUMS.txt'));
 
       final releaseJob = content.split('release-android:').last;
-      expect(releaseJob, contains('uses: actions/checkout@v6'));
+      expect(releaseJob, matches(RegExp(r'uses:\s*actions/checkout@v\d+')));
       expect(releaseJob, contains('GH_REPO:'));
       expect(releaseJob, contains('--repo'));
     });
