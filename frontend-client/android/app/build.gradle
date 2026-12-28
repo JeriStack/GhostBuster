@@ -64,7 +64,7 @@ if (System.getenv('GHOSTBUSTER_REQUIRE_RELEASE_SIGNING') == 'true' && !hasReleas
 
 android {
     namespace "com.ghostbuster.app"
-    compileSdk flutter.compileSdkVersion
+    compileSdk Math.max(flutter.compileSdkVersion, 37)
     // ndkVersion flutter.ndkVersion
 
     compileOptions {
