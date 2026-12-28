@@ -83,17 +83,22 @@ flowchart TB
 ```text
 GhostBuster/
 ├── .github/
+│   ├── ISSUE_TEMPLATE/                 # Structured YAML forms (bug, feature, l10n) & routing config
 │   ├── scripts/
 │   │   └── check_repo_hygiene.py       # Docs links, secrets & conflict-marker CI guard
 │   ├── workflows/
 │   │   ├── flutter-ci.yml              # 4-job Node 24 CI: Flutter, Android APK, Python & hygiene
-│   │   └── android-release.yml         # Tag/manual signed R8 APK + AAB + SHA256SUMS release pipeline
-│   ├── dependabot.yml                  # Weekly grouped GitHub Actions updates (targets develop)
-│   └── pull_request_template.md        # PR verification & privacy checklist
+│   │   ├── android-release.yml         # Tag/manual signed R8 APK + AAB + SHA256SUMS release pipeline
+│   │   └── web-demo.yml                # GitHub Pages live Flutter web preview deployment
+│   ├── CODEOWNERS                      # Automatic maintainer review routing for sensitive paths
+│   ├── dependabot.yml                  # Weekly grouped Actions, Flutter pub & Gradle updates (targets develop)
+│   ├── pull_request_template.md        # PR verification & privacy checklist
+│   └── release.yml                     # Categorized auto-generated GitHub release notes
 ├── docs/                               # Categorized living documentation hub
 │   ├── README.md                       # Documentation index
 │   ├── assets/
-│   │   └── ghostbuster-mascot.jpg      # Official GhostBuster mascot artwork
+│   │   ├── ghostbuster-mascot.jpg      # Official GhostBuster mascot artwork
+│   │   └── social-preview.png          # 1280×640 GitHub Open Graph social banner
 │   ├── architecture/
 │   │   └── overview.md                 # Architecture, state machine, persistence & lifecycle
 │   ├── features/
@@ -129,11 +134,13 @@ GhostBuster/
 │   ├── output_assets/                  # Unreviewed local outputs (git-ignored)
 │   └── README.md                       # Audio tooling & consent guide
 ├── backend-server/                     # Optional FastAPI + SQLite companion (not required offline)
+├── CHANGELOG.md                        # Versioned release history (Keep a Changelog)
 ├── CODE_OF_CONDUCT.md                  # Community standards & enforcement contacts
 ├── CONTRIBUTING.md                     # Branching, Conventional Commits & PR checklist
 ├── LICENSE                             # MIT License
 ├── README.md                           # Root project documentation
-└── SECURITY.md                         # Private vulnerability reporting & privacy guarantees
+├── SECURITY.md                         # Private vulnerability reporting & privacy guarantees
+└── SUPPORT.md                          # Help channels, Discussions & issue routing
 ```
 
 ---
@@ -377,6 +384,8 @@ python .github/scripts/check_repo_hygiene.py
 - [`frontend-client/README.md`](frontend-client/README.md) — Flutter client guide and localization workflow.
 - [`frontend-client/assets/audio/README.md`](frontend-client/assets/audio/README.md) — Bundled Pixabay ringtone licenses and audio rules.
 - [`backend-tools/README.md`](backend-tools/README.md) — Offline Python voice-asset CLI and consent guidelines.
+- [`CHANGELOG.md`](CHANGELOG.md) — Versioned release history and highlights.
+- [`SUPPORT.md`](SUPPORT.md) — Where to ask questions, browse docs, and report issues.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) · [`SECURITY.md`](SECURITY.md) — Governance, community standards, and vulnerability reporting.
 
 ---
@@ -387,6 +396,7 @@ python .github/scripts/check_repo_hygiene.py
 - **Lead Maintainer:** Jeril Mark Estinsu
 - **Core Maintainer:** Kevin Quijano
 - **Contact / Security:** [jerilpalin@gmail.com](mailto:jerilpalin@gmail.com)
+- **Community & Help:** [GitHub Discussions](https://github.com/JeriStack/GhostBuster/discussions) · [Contributors](https://github.com/JeriStack/GhostBuster/graphs/contributors)
 
 ---
 
