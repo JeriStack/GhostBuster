@@ -13,15 +13,15 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: any # Use the version pinned by flutter_localizations.
-  provider: ^6.1.2
-  cupertino_icons: ^1.0.8
+  provider: ^6.1.6
+  cupertino_icons: ^2.0.0
   audioplayers: ^6.8.1
-  http: ^1.2.0
+  http: ^1.7.0
   # In-app voice recording + local-only persistence (no cloud, no backend).
-  record: ^7.1.2
-  path_provider: ^2.1.4
+  record: ^7.2.0
+  path_provider: ^2.1.7
   shared_preferences: ^2.3.2
-  permission_handler: ^11.3.1
+  permission_handler: ^13.1.1
   image_picker: ^1.2.4
 
 dev_dependencies:
@@ -30,7 +30,7 @@ dev_dependencies:
   # Deterministic fake clock for timer tests. Already a transitive dependency of
   # flutter_test; `any` keeps the version the Flutter SDK pins (currently 1.3.3).
   fake_async: any
-  flutter_lints: ^3.0.0
+  flutter_lints: ^6.0.0
 
 dependency_overrides:
   path_provider_android: 2.2.15
