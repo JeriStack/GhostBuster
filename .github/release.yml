@@ -1,0 +1,40 @@
+changelog:
+  exclude:
+    labels:
+      - duplicate
+      - invalid
+      - wontfix
+    authors:
+      - dependabot
+  categories:
+    - title: Breaking Changes
+      labels:
+        - breaking
+    - title: New Features & UI/UX
+      labels:
+        - enhancement
+        - ui/ux
+        - audio
+    - title: Bug Fixes
+      labels:
+        - bug
+    - title: Platform, Privacy & Security
+      labels:
+        - android
+        - ios
+        - privacy
+    - title: Accessibility & Localization
+      labels:
+        - accessibility
+        - l10n
+    - title: Documentation
+      labels:
+        - documentation
+    - title: CI, Release & Dependencies
+      labels:
+        - release
+        - dependencies
+        - github_actions
+    - title: Other Changes
+      labels:
+        - "*"

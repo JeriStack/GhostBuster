@@ -11,3 +11,29 @@ updates:
           - "*"
     commit-message:
       prefix: "ci(deps)"
+
+  - package-ecosystem: "pub"
+    directory: "/frontend-client"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      flutter-dependencies:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "deps(flutter)"
+
+  - package-ecosystem: "gradle"
+    directory: "/frontend-client/android"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      android-gradle:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "deps(android)"

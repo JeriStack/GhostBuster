@@ -1,0 +1,97 @@
+name: Bug Report
+description: Report a crash, audio/vibration glitch, UI bug, or unexpected behavior in GhostBuster
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve **GhostBuster**! Please fill out the details below so maintainers can reproduce and fix the issue quickly.
+
+        > **Security issue?** Do **not** open a public issue. Use [Private Vulnerability Reporting](https://github.com/JeriStack/GhostBuster/security/advisories/new) or see `SECURITY.md`.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      description: Where did this bug occur?
+      options:
+        - Android (Physical device)
+        - Android (Emulator)
+        - iOS (Physical device)
+        - iOS (Simulator)
+        - Web (Chrome / Desktop / Mobile browser)
+        - Python dev tooling (backend-tools)
+    validations:
+      required: true
+
+  - type: input
+    id: device_os
+    attributes:
+      label: Device Model & OS Version
+      description: Helps diagnose OEM audio routing, DND, or proximity sensor quirks.
+      placeholder: "e.g., OPPO CPH2591 · Android 14, or iPhone 15 · iOS 18, or Chrome 131 on Windows 11"
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: GhostBuster Version / Commit
+      description: App version (see pubspec.yaml or release tag) or branch/commit hash.
+      placeholder: "e.g., v2.3.0+1 or develop@aefbd11"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly and concisely.
+      placeholder: "When the countdown finished while Do Not Disturb was enabled, no ringtone played..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Exact steps to trigger the issue.
+      value: |
+        1. Open GhostBuster and configure ...
+        2. Tap ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: audio_sensors
+    attributes:
+      label: Audio, Permissions, DND & Sensor Context (Optional)
+      description: Relevant when reporting ringtone, earpiece/speaker, vibration, microphone, or proximity issues.
+      placeholder: "Ringer mode (Ring/Vibrate/Silent), DND on/off, Bluetooth headset connected, mic permission granted/denied, selected ringtone or custom recording..."
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots or Logs (Optional)
+      description: Paste relevant console/logcat output or drag-and-drop screenshots. Please remove any personal phone numbers or private audio paths.
+      render: text
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission Checks
+      options:
+        - label: I searched existing issues and Discussions to confirm this isn't a duplicate.
+          required: true
+        - label: I confirmed no real personal data, private voice clips, or secrets are included in this report.
+          required: true
