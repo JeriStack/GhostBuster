@@ -398,6 +398,14 @@ python .github/scripts/check_repo_hygiene.py
 - **Contact / Security:** [jerilpalin@gmail.com](mailto:jerilpalin@gmail.com)
 - **Community & Help:** [GitHub Discussions](https://github.com/JeriStack/GhostBuster/discussions) · [Contributors](https://github.com/JeriStack/GhostBuster/graphs/contributors)
 
+### Contributors
+
+Thanks to everyone who has helped build and improve GhostBuster:
+
+<a href="https://github.com/JeriStack/GhostBuster/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=JeriStack/GhostBuster" alt="GhostBuster Contributors" />
+</a>
+
 ---
 
 ## Legal & Ethical Policy
